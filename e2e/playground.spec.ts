@@ -44,7 +44,7 @@ test("a Playground program runs to its output, with no case selector and no Expe
   await seedProgram(page, id, { ...createStoredProgram([say]), title: "Say hi" });
   await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   await expect(page.getByTestId("output-row")).toHaveText(["hi"]);
   await expect(page.getByTestId("case-selector")).toHaveCount(0);

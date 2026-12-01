@@ -59,11 +59,11 @@ test.describe("FizzBuzz", () => {
 
   test("Run", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
-    await page.getByRole("button", { name: "▶ Run" }).click();
-    await page.getByRole("button", { name: "❚❚ Pause" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.locator('[data-chart-node="fzb-if03-001"]').click();
     for (let pass = 0; pass < 3; pass += 1) {
-      await page.getByRole("button", { name: "Skip ▶▶" }).click();
+      await page.getByRole("button", { name: "Skip", exact: true }).click();
       await expect(page.getByTestId("variables")).toContainText(`i ← ${pass + 1}`);
     }
     await expect(page.getByTestId("narration")).toHaveText("Checking i % 3 == 0");
@@ -239,7 +239,7 @@ test.describe("Block editor", () => {
   test("Run led to an empty slot", async ({ page }) => {
     await insert(page, "if");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "▶ Run" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(editor(page).locator("[data-value-line]")).toHaveAttribute("aria-invalid", "true");
     await expect(editor(page).getByTestId("explanation")).toContainText("Fill in this field.");
     await page.screenshot({ path: shot("editor-led"), animations: "disabled" });

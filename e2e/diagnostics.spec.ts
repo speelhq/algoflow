@@ -44,7 +44,7 @@ test("a draft shows its text and no dot, until Run leads to it", async ({ page }
   await expect(page.getByTestId("red-dot")).toHaveCount(0);
   await page.getByTestId("tab-python").click();
   await expect(page.getByTestId("python-line").nth(1)).toHaveText("2x = 1 +");
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator('[data-chart-node="dgn-asg1-001"]')).toHaveAttribute(
     "data-selected",
     "true",
@@ -68,7 +68,7 @@ test("once Run leads to a target's text that writes no target, its line underlin
   };
   await seedProgram(page, "fizzbuzz", createStoredProgram([assign]));
   await page.goto("/#/p/fizzbuzz");
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   const editor = page.getByTestId("block-editor");
   await expect(editor.getByTestId("explanation")).toContainText(
     "Only a variable or an item of a list",

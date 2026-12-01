@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // Run with diagnostics leads to the first one's owner: a statement is selected with its message,
-// and a function's diagnostic selects nothing, since the selection holds a statement only.
+// and a function's diagnostic selects nothing, since the selection holds a statement only. Run
+// opens a collapsed panel on `Result`.
 import { afterEach, describe, expect, it } from "vitest";
 import { ast, createTestId } from "@/blocks/testing";
 import { useEditor } from "@/store/editor";
+import { useLayout } from "@/store/layout";
 import { useProgram } from "@/store/program";
 import { useRun } from "@/store/run";
 import { clickChartNode, startRun } from "./actions";
@@ -37,5 +39,21 @@ describe("Run with diagnostics", () => {
     expect(useRun.getState().status).toBe("idle");
     clickChartNode(twice.id);
     expect(useEditor.getState().selectedId).toBeNull();
+  });
+});
+
+describe("Run", () => {
+  afterEach(() => {
+    useRun.getState().stop();
+    useLayout.getState().setCollapsed(false);
+  });
+
+  it("opens a collapsed panel on the Result tab", () => {
+    useProgram.setState({ program: program([print(num(1))]) });
+    useEditor.getState().setTab("python");
+    useLayout.getState().setCollapsed(true);
+    startRun();
+    expect(useLayout.getState().collapsed).toBe(false);
+    expect(useEditor.getState().tab).toBe("result");
   });
 });

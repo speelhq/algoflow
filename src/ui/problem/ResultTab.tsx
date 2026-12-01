@@ -1,8 +1,8 @@
 // The `Result` tab for one case: the case selector (the same choice as the Input
-// chart nodes) with `Submit` beside it, the variables of the shown frame, and `Output` beside
-// `Expected`; the
-// chosen case's verdict and its first differing row once the run has ended there.
-// Before any run: the selector, the chosen case's `Expected`, and `result.empty`.
+// chart nodes) with `Submit` beside it, and in run mode the narration under `Step` and the
+// variables of the shown frame, over `Output` beside `Expected`; the chosen case's verdict and
+// its first differing row once the run has ended there. In build mode: the selector, and `Output`
+// beside the chosen case's `Expected`.
 import { useMemo } from "react";
 import type { Challenge } from "@/challenges";
 import { firstDifferingRow, resultRows } from "@/challenges/rows";
@@ -23,6 +23,7 @@ import {
 import { Button } from "@/ui/primitives/button";
 import { startSubmit } from "./actions";
 import { caseText } from "./caseText";
+import { Narration } from "./Narration";
 import { ResultRows } from "./ResultRows";
 import { SubmissionView } from "./SubmissionView";
 
@@ -136,7 +137,12 @@ function RunResult({ challenge }: { challenge: Challenge | undefined }) {
 
   return (
     <div className="space-y-4" data-testid="result-tab">
-      {building ? <p className="text-muted-foreground">{t("result.empty")}</p> : <Variables />}
+      {!building && (
+        <>
+          <Narration />
+          <Variables />
+        </>
+      )}
       {verdict && (
         <p
           className={cn(

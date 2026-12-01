@@ -42,6 +42,9 @@
   --font-heading: var(--font-sans);
   --font-sans: var(--typeface-words);
   --font-mono: var(--typeface-code);
+  /* Below this canvas width, the run bar's Stop and speed show their icons alone, as
+     `@max-canvas-narrow:` does on the canvas's container (`run.md`, Run bar, Controls). */
+  --container-canvas-narrow: 800px;
   /* No ligature, which would draw `!=` as `≠` (`pages.md`, Typefaces). */
   --font-mono--font-feature-settings: "calt" 0, "liga" 0;
   --color-ring: var(--ring);

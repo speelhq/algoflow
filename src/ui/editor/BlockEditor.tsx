@@ -480,15 +480,16 @@ export function BlockEditor({ id }: { id: NodeId }) {
       }}
     >
       <div ref={setAnchor} className="pointer-events-none size-full" aria-hidden />
-      {/* On the chart node's right, where the chart makes room, and inside the canvas, so the
-          panel's statement stays readable; it moves only down or up to fit. */}
+      {/* On the chart node's right, where the chart makes room, and inside the chart's area, above
+          the bar below the chart, so the panel's statement stays readable; it moves only down or
+          up to fit. */}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
           anchor={anchor}
           side="right"
           align="start"
           sideOffset={EDITOR_GAP}
-          collisionBoundary={anchor?.closest("[data-canvas]") ?? "clipping-ancestors"}
+          collisionBoundary={anchor?.closest("[data-chart-area]") ?? "clipping-ancestors"}
           collisionPadding={EDITOR_GAP}
           collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
           className="isolate z-50"

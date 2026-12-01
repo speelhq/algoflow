@@ -37,7 +37,7 @@ test("FizzBuzz from the list to Accepted, Python, and the next problem", async (
   await expect(page).toHaveTitle("FizzBuzz — AlgoFlow");
   await expect(page.getByTestId("chart")).toContainText("i % 15 == 0?");
 
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("position")).toBeVisible();
   await dragToEnd(page);
   const text = (await page.getByTestId("position-text").textContent()) ?? "";
@@ -47,7 +47,7 @@ test("FizzBuzz from the list to Accepted, Python, and the next problem", async (
   // While running Submit is disabled.
   await expect(page.getByRole("button", { name: "✓ Submit" })).toBeDisabled();
 
-  await page.getByRole("button", { name: "■ Stop" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
   await page.getByTestId("tab-result").click();
   await page.getByRole("button", { name: "✓ Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Accepted");
@@ -102,7 +102,7 @@ test("Wrong Answer shows the rows only, and Watch opens at the first difference"
   await page.getByRole("button", { name: "▶ Watch this case" }).click();
   await expect(page.getByTestId("case-selector")).toContainText("n ← 1");
   await expect(page.getByTestId("narration")).toHaveText("This printed line 1");
-  await expect(page.getByRole("button", { name: "▶ Play" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(page.getByTestId("submission")).toHaveCount(0);
   await expect(page.getByTestId("output-row").first()).toHaveText("FizzBuzz1");
 });
