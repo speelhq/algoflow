@@ -451,7 +451,7 @@ While the pre-run, a Seek, or a Skip works through its batches, `busy`
 is true.
 
 While `busy` is true, the play button, Step, and Play do nothing, except
-that during a Skip the play button reads `❚❚ Pause` and cancels the
+that during a Skip the play button reads `Pause` and cancels the
 Skip. They do nothing because a control that took over the runner would
 restart the pre-run, or leave a Seek at a step the position bar doesn't
 show.

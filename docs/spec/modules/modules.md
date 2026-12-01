@@ -116,9 +116,10 @@ The Module page (`#/m/<name>`) has three parts:
 - The top bar holds `← Modules`, the name, undo, redo, and `⋯` with Help.
 - The panel holds the tabs `Result` and `Python` (`pages.md`, Tabs).
   `Result` has `Test` (Cases) beside its case selector.
-- The canvas holds the path bar (`chart.md`, Charts and the path bar) and
-  the run bar with `▶ Run` (`run.md`, Run bar). The path bar's `▾` lists
-  the module's functions and classes, `Add function`, and `Add class`.
+- The canvas holds the chart, the run bar over its top right (`run.md`,
+  Run bar), and the bar below it with the path bar (`chart.md`, Charts
+  and the path bar) and the zoom. The path bar's `▾` lists the module's
+  functions and classes, `Add function`, and `Add class`.
 
 `#/m/<name>/<fn>` opens the page showing that function.
 

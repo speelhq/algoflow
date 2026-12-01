@@ -56,9 +56,9 @@ holds the same key with the Japanese text (`pages.md`, Catalogs).
 The spec writes a control's label in one of two ways:
 
 - When a sentence lists what the screen shows, it writes the label in
-  full, with its symbol. For example: `▶ Run`.
+  full, with its symbol. For example: `← Problems`.
 - Any other sentence names the control without its symbol. For example:
-  `Run`.
+  `Problems`.
 
 ## Statements
 

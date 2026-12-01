@@ -81,12 +81,13 @@ The panel (Panel) is on the left. Its width:
 - is resizable from 280 px to 50 % of the viewport width
 - persists under `algoflow:layout`
 
-The canvas is on the right. It holds, from top to bottom:
+The canvas is on the right. It holds:
 
-- the path bar (`chart.md`, Charts and the path bar)
 - the chart, or a class's attribute table
-- the narration line, in run mode (`run.md`, Narration)
-- the run bar (`run.md`, Run bar)
+- the run bar, over the chart's top right (`run.md`, Run bar)
+- below the chart, one bar that holds the path bar at its left
+  (`chart.md`, Charts and the path bar) and the zoom at its right
+  (`chart.md`, Zoom and highlight)
 
 The layout store keeps the requested panel width with the lower bound
 applied. One pure function applies the upper bound where the width is set
@@ -112,17 +113,18 @@ The Problem page, during a run, looks like this:
 ┌──────────────────────────────────────────────────────────────────────┐
 │ ← Problems  FizzBuzz                                         ↶ ↷  ⋯ │
 ├─────────────────────┬────────────────────────────────────────────────┤
-│ Problem Result Py…  │ ▾ main                                         │
-│                     │                 ● Start                        │
-│ Case n ← 15 ▾ Submit│                 Input n ← 15 ▾                 │
-│ Variables           │                 i ← 1                          │
-│  n ← 15   i ← 3     │            ◇ i < n + 1? ──No──▶ ● End          │
-│ Output   Expected   │              Yes                               │
-│  1        1         │            ◇ i % 15 == 0? ✗                    │
-│  2        2         │              No …                              │
+│ Problem Result Py…  │                ┌─────────────────────────────┐ │
+│                     │                │ Pause |◀ ▶| ⤼ ▶▶  Stop  ◔ ▾ │ │
+│ Case n ← 15 ▾ Submit│                │ ━━●━━━━━━━━━  step 23 of 124│ │
+│ Step                │                └─────────────────────────────┘ │
+│  3 % 15 == 0? No    │                 ● Start                        │
+│ Variables           │                 Input n ← 15 ▾                 │
+│  n ← 15   i ← 3     │                 i ← 1                          │
+│ Output   Expected   │            ◇ i < n + 1? ──No──▶ ● End          │
+│  1        1         │              Yes                               │
+│  2        2         │            ◇ i % 15 == 0? ✗                    │
 │           Fizz      ├────────────────────────────────────────────────┤
-│                     │ 3 % 15 == 0? No                                │
-│                     │ ❚❚ |◀ ▶| ⤼ ▶▶ ━●━ 23 of 124  Slow Normal Fast ■│
+│                     │ ▾ main                              −  100%  + │
 └─────────────────────┴────────────────────────────────────────────────┘
 ```
 
@@ -261,7 +263,8 @@ The panel's tabs depend on the page:
 - a Playground program and a Module page: `Result` and `Python`
 
 A page opens on its first tab. `Run`, `Submit`, and `Test`
-(`modules.md`, Cases) select `Result`.
+(`modules.md`, Cases) select `Result`. `Run` also opens the panel when
+it is collapsed (`run.md`, Run bar, Starting a run).
 
 Nothing selects `Python` or returns to `Problem` automatically, because
 Python shown by default, or as a fragment per block, would teach syntax
@@ -341,14 +344,25 @@ shouldn't hold.
 
 ### Result tab
 
-The `Result` tab shows one case. It holds:
+The `Result` tab shows one case. In run mode, it holds, from the top:
 
 - the case selector, which shows the same choice as the Input chart nodes
-  (`chart.md`, Input chart nodes), with `✓ Submit` (`run.md`, Submission)
+  (`chart.md`, Input chart nodes), with `Submit` (`run.md`, Submission)
   beside it on a Problem page
+- the narration (`run.md`, Narration), under the label `Step`
 - `Variables`: the variables of the shown frame (`run.md`, Call stack),
   with one view each (`views.md`)
-- `Output`, the lines printed so far
+- the verdict (below), over `Output`, the lines printed so far, and
+  `Expected`
+
+The narration stands above `Variables`, because it names the values that
+`Variables` shows.
+
+In build mode, the tab holds the case selector with `Submit`, and
+`Output` beside `Expected`. `Step` and `Variables` show only in run mode,
+as the run bar's second row does (`run.md`, Run bar, Controls). Showing
+them in build mode, empty or with `Run to see the values`, was rejected,
+because before a run they hold nothing to read.
 
 In run mode, the page disables the case selector.
 
@@ -370,10 +384,6 @@ output row that differs, or else the first variable row that differs.
 After a submission, the tab adds what `run.md`, Submission, states.
 
 A Playground program has no case selector and no `Expected`.
-
-Before any run, the tab shows `Run to see the values` (`result.empty`),
-and on a Problem page also the case selector with `✓ Submit` and the
-chosen case's `Expected`.
 
 ### Python tab
 
@@ -505,7 +515,7 @@ names:
 For example: `problem.undo.label` is `Undo`, and `problem.undo.icon` is
 `↶`.
 
-A label that holds its symbol, such as `▶ Run`, is one text.
+A label that holds its symbol, such as `Next problem →`, is one text.
 
 A control or field whose only text is its label has a key of its own,
 such as `chart.path`.
@@ -710,13 +720,28 @@ Narration).
 The typefaces tell a program's code from the words around it:
 
 - JetBrains Mono draws every chart node's text, a caption included, and
-  code that stands alone: a notation, a value line, a value list entry's
-  symbol, a value on one line (Values on one line), the `Python` tab, a
-  challenge text's `` `code` `` (Panel, Problem tab), and the keys that
-  the explanation line names.
-- Geist draws words: a catalog's text, a caption in its field, and a
-  sentence with the code it holds, such as the narration and the
+  code: a notation, a value line, a value list entry's symbol, a value on
+  one line (Values on one line), the `Python` tab, a challenge text's
+  `` `code` `` (Panel, Problem tab), and the code in the narration and in
+  the explanation line (below).
+- Geist draws words: a catalog's text, a caption in its field, and the
+  words of a sentence that holds code, such as the narration and the
   explanation line.
+
+The narration and the explanation line draw their code as the `Problem`
+tab draws a challenge text's `` `code` ``, so code looks the same in
+every sentence of the page. Their code is:
+
+- in the narration (`run.md`, Narration): each part of the sentence that
+  holds a notation, a name, a location, or a value on one line
+- in the explanation line (`editor.md`, Explanation line): a key to type,
+  a variable's or a function's name, an operation's notation, the
+  statement where a variable first gets a value, a word that matches
+  nothing, and the closest name to it
+
+A label, a `help` text, a kind, a count, and `Yes` or `No` are words.
+An error's message is words throughout, because the block editor and
+the chart draw the same message in Geist.
 
 These were rejected:
 
