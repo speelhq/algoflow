@@ -421,13 +421,13 @@ for two parameters of one name.
 
 ## Zoom and highlight
 
-The chart fits its width to the canvas, and the learner zooms it. The
-chart highlights the statement of the step, or of the error.
+The chart opens at 100 %, and the learner zooms it. The chart
+highlights the statement of the step, or of the error.
 
-The chart fits its width on open, at 100 % at most, and scrolls
-vertically. Fitting never enlarges the chart, because a chart of three
-chart nodes fitted to 960 px would draw its text larger than anything
-else on the page.
+The chart opens at 100 %, and a chart wider than the canvas scrolls
+sideways. Fitting the width on open was rejected, because the scale then
+changes with the chart and with the panel's width, and no control
+returns to it after a zoom.
 
 The zoom's controls, at the right of the bar below the chart, apart
 from the run bar that takes the chart's top right (`run.md`, Run bar):
@@ -436,6 +436,14 @@ from the run bar that takes the chart's top right (`run.md`, Run bar):
   25 % and 200 %
 - `100%` shows the current scale, and clicking it resets the scale to
   100 %
+
+Ctrl with the wheel over the chart zooms the chart about the pointer,
+within 25 % and 200 %, and doesn't zoom the page.
+
+The pointer's point keeps its place only along an axis that scrolls at
+the new scale. A chart narrower than the canvas stays centered, and a
+chart shorter than the canvas keeps the room above it for the run bar,
+because the canvas can't scroll along that axis.
 
 The chart highlights the chart node of the owner of the `nodeId` of the
 step's event (Shapes; `run.md`, Path and marks), because an expression
