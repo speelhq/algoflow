@@ -190,20 +190,23 @@ each `expr`, `target`, and `exprs` slot, in the order of the slots
 (Notation, Drawing). The Python column is the exact emitted text, and
 `<x>` stands for an emitted slot.
 
-| key        | category | slots                  | hints                       | notation                                       | Python                                                                              |
-| ---------- | -------- | ---------------------- | --------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `assign`   | basic    | target, value          | `variable`, `value`         | `{target} ← {value}`                           | `<target> = <value>`                                                                |
-| `if`       | control  | cond, then, else       | `condition`                 | `{cond}` (its diamond, `chart.md`, Shapes)     | `if <cond>:` … `else:` (else omitted when empty; empty region → `pass`)             |
-| `for`      | control  | var, start, stop, body | `variable`, `start`, `stop` | `{var} ← {start}`, its init (Chart form)       | `for <var> in range(<stop>):` when start is `num` 0, else `range(<start>, <stop>):` |
-| `foreach`  | list     | var, list, body        | `variable`, `list`          | `for {var} in {list}`                          | `for <var> in <list>:`                                                              |
-| `while`    | control  | cond, body             | `condition`                 | `{cond}` (its diamond)                         | `while <cond>:`                                                                     |
-| `break`    | control  |                        |                             | `break`                                        | `break`                                                                             |
-| `continue` | control  |                        |                             | `continue`                                     | `continue`                                                                          |
-| `print`    | basic    | args                   | `values`                    | `print({args})`                                | `print(<a>, <b>)`                                                                   |
-| `return`   | function | value?                 | `value`                     | `return {value}`, drawn `return` with no value | `return <value>` / `return`                                                         |
-| `expr`     | basic    | expr                   | `call`                      | `{expr}`                                       | `<expr>`                                                                            |
-| `swap`     | list     | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                               |
-| `delete`   | list     | target                 | `item`                      | `del {target}`                                 | `del <target>`                                                                      |
+| key        | category | slots                  | hints                       | notation                                       | Python                                                                                   |
+| ---------- | -------- | ---------------------- | --------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `assign`   | basic    | target, value          | `variable`, `value`         | `{target} ← {value}`                           | `<target> = <value>`                                                                     |
+| `if`       | control  | cond, then, else       | `condition`                 | `{cond}` (its diamond, `chart.md`, Shapes)     | `if <cond>:` … `elif <cond>:` / `else:` (else omitted when empty; empty region → `pass`) |
+| `for`      | control  | var, start, stop, body | `variable`, `start`, `stop` | `{var} ← {start}`, its init (Chart form)       | `for <var> in range(<stop>):` when start is `num` 0, else `range(<start>, <stop>):`      |
+| `foreach`  | list     | var, list, body        | `variable`, `list`          | `for {var} in {list}`                          | `for <var> in <list>:`                                                                   |
+| `while`    | control  | cond, body             | `condition`                 | `{cond}` (its diamond)                         | `while <cond>:`                                                                          |
+| `break`    | control  |                        |                             | `break`                                        | `break`                                                                                  |
+| `continue` | control  |                        |                             | `continue`                                     | `continue`                                                                               |
+| `print`    | basic    | args                   | `values`                    | `print({args})`                                | `print(<a>, <b>)`                                                                        |
+| `return`   | function | value?                 | `value`                     | `return {value}`, drawn `return` with no value | `return <value>` / `return`                                                              |
+| `expr`     | basic    | expr                   | `call`                      | `{expr}`                                       | `<expr>`                                                                                 |
+| `swap`     | list     | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                                    |
+| `delete`   | list     | target                 | `item`                      | `del {target}`                                 | `del <target>`                                                                           |
+
+`if` writes its `else` region as `elif` where `emitter.md`, Block
+definitions, says, and as `else:` otherwise.
 
 A new `for`'s variable is `i`, the first of its names.
 

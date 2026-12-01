@@ -18,6 +18,7 @@ The line map follows these rules:
 
 - Its lines are 1-based and inclusive.
 - A compound statement maps to its header line.
+- An `if` written as `elif` maps to its `elif` line.
 - `else:` has no entry.
 
 ## The generated language
@@ -137,18 +138,20 @@ The emitter writes each literal as its Python text:
 ## Block definitions
 
 This section states what a block definition's `python()` returns and
-receives, and how the emitter writes a target and a statement with a
-caption.
+receives, how the emitter writes a target and a statement with a
+caption, and where it writes `elif`.
 
 A block definition writes the Python of its blocks with `python()`:
 
 - A statement block definition's `python()` returns `PyLine[]`, where
-  `PyLine = string | { region: Stmt[] }`.
+  `PyLine = string | { region: Stmt[] } | { stmt: Stmt; lines: PyLine[] }`.
 - An expression block definition's `python()` returns text.
 
 The emitter flattens the lines. It:
 
 - indents each `{ region }` entry by one level
+- writes each `{ stmt, lines }` entry's lines at the current indentation,
+  as the lines of `stmt`, with `stmt`'s caption and map entry
 - writes `pass` for an empty region
 - records the line map as it goes
 
@@ -169,6 +172,29 @@ emitter writes the comment line `# <caption>` at the statement's
 indentation.
 
 The map entry of a statement with a caption starts at its comment line.
+
+An `if` whose `else` region holds exactly one statement, and that
+statement is an `if`, writes the inner `if` as `elif <cond>:` at its own
+indentation. An `else` region that holds anything else is written as
+`else:`. Writing `else:` with the inner `if` indented under it was
+rejected, because each further decision of a chain would then stand one
+level deeper than Python writes it. For example, the solution of
+`fizzbuzz`:
+
+```python
+for i in range(1, n + 1):
+    if i % 15 == 0:
+        print("FizzBuzz")
+    elif i % 3 == 0:
+        print("Fizz")
+    elif i % 5 == 0:
+        print("Buzz")
+    else:
+        print(i)
+```
+
+The comment line of an `if` written as `elif` with a caption stands
+above its `elif` line, at the indentation of the chain's first `if`.
 
 ## Modules
 
