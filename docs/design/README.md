@@ -34,6 +34,7 @@ The Design artifact holds these pages:
 | -------------------- | ------------------------------------------------------------ |
 | `Screens`            | a design of each screen and state, in the table below        |
 | `Block editor lines` | the block editor's lines, one per statement block definition |
+| `Chart branches`     | the chart's branches and conditions, in build mode and in run mode |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
@@ -116,3 +117,13 @@ A design with no screenshot draws a screen that isn't built yet.
 | Design                                            | Screenshot | Spec (`docs/spec/`) |
 | ------------------------------------------------- | ---------- | ------------------- |
 | Block editor: a label and its fields on each line | `editor-empty.png`, `editor-led.png`, `editor-loop.png` | `editor.md`, Block editor; Value line, Drafts; `blocks.md`, Editor lines |
+
+## Chart branches
+
+| Design                                                                     | Screenshot  | Spec (`docs/spec/`) |
+| -------------------------------------------------------------------------- | ----------- | ------------------- |
+| Branches 1 Build: FizzBuzz, an elif chain, each result right below its check | `build.png` | `chart.md`, Shapes; Editing on the chart, Connectors |
+| Branches 2 Run: FizzBuzz, the path down the checks                          |             | `run.md`, Path and marks |
+| Branches 3 Build: leap year, Yes straight down and No to the right          | `branch-and-or.png` | `chart.md`, Shapes, Diamonds; Shapes, Branches |
+| Branches 4 Run: leap year 1900, which comparison decided                    |             | `run.md`, Path and marks |
+| Branches 5 Run: leap year 2024, a comparison never checked                  |             | `run.md`, Path and marks |
