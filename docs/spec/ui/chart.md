@@ -132,9 +132,9 @@ A chart node has one of five shapes:
 - `junction`: a point where edges join
 - `box` or `diamond`: a statement block or a generated chart node
 
-No chart node's text comes from a catalog. `Start`, `End`, the `Input`
-of an Input chart node, and a diamond's `?` are the same in every
-locale, as a notation is, and a caption is the learner's own text
+No chart node's text comes from a catalog. `Start`, `End`, and the
+`Input` of an Input chart node are the same in every locale, as a
+notation is, and a caption is the learner's own text
 (`editor.md`, Captions). Translating `Start`, `End`, and `Input` was
 rejected, because a chart node would then hold the learner's language
 beside the notation, in two typefaces (`pages.md`, Typefaces).
@@ -142,12 +142,12 @@ beside the notation, in two typefaces (`pages.md`, Typefaces).
 A statement block's chart nodes take their shapes from its block
 definition's `chart` field (`blocks.md`, Chart form):
 
-| `chart`  | Rendering                                                                                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| absent   | a rounded box with the block's notation (`blocks.md`, Notation)                                                                                                                                                           |
-| `branch` | a diamond with the condition; the `yes` region to the right joined by a `Yes` edge, the `no` region below joined by a `No` edge, both merging below; an empty `no` region is a bare `No` edge                            |
-| `checked`| a diamond with the condition; `Yes` leads down into the body, whose last chart node returns by a back edge to the loop's top, a junction above the diamond; `No` leads on past the loop                                                        |
-| `counted`| three generated chart nodes around the body: `i ← start`, the diamond `i < stop?`, and `i ← i + 1` (texts of the block definition's `counted`, `blocks.md`, Chart form), drawn gray; the body and the back edge as for `checked` |
+| `chart`  | Rendering |
+| -------- | --------- |
+| absent   | a rounded box with the block's notation (`blocks.md`, Notation) |
+| `branch` | a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads straight down into the `yes` region, and `No` leaves the diamond's right corner and turns down into the `no` region, both regions starting on one row and merging below (Shapes, Branches); an empty region is a bare edge |
+| `checked`| a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads down into the body, whose last chart node returns by a back edge to the loop's top, a junction above the diamond; `No` leads on past the loop |
+| `counted`| three generated chart nodes around the body: `i ← start`, the diamond `i < stop`, and `i ← i + 1` (texts of the block definition's `counted`, `blocks.md`, Chart form), their text drawn gray; the body and the back edge as for `checked` |
 | `jump`   | a box with the notation whose edge leaves by the right and runs down a lane inside the extent of the innermost loop around it, in place of an edge to the next chart node: for `exit` past the loop, joining its `No` lane; for `next` into its next pass, at the update chart node of a `counted` loop and at the start of the back edge of a `checked` loop; the edge carries the connector after it (Editing on the chart); outside every loop, a box as for an absent `chart` |
 
 The owner of a block or a function is the statement block or function that
@@ -172,7 +172,7 @@ order. The loop-limit pair of JIS X 0121 and ISO 5807, the counted
 loop of Japanese textbooks and the FE exam, was rejected, and so was a
 dashed container, because both hide the check.
 
-The check reads `i < stop?` and shows the bound as the learner wrote
+The check reads `i < stop` and shows the bound as the learner wrote
 it, as the emitted `range` does. An inclusive `Repeat i from 1 to n`
 and a display-only `Is i <= n?` were rejected, because they would mix
 `<` and `<=` across loops.
@@ -193,23 +193,140 @@ the connector after it.
 
 ### Diamonds
 
-The text of a `branch` or `checked` diamond is its condition as the
-chart writes it (`blocks.md`, Notation), followed by `?`. For example:
-`i < n + 1?`, `i % 15 == 0?`. A block with a caption shows its caption
-instead (`editor.md`, Captions). A
-condition template writes a condition in words. For example:
-`is divisible by`, `equals`.
-Condition templates were rejected, because they name only the
-conditions they list, and they would write a condition in words beside
-the notation that every other chart node uses, while the condition
-followed by `?`, with no `Is` in front, reads the same in every language.
+Every `branch` and `checked` diamond, and the diamond of a `counted`
+loop's check, is 48 px wide and 34 px high, whatever its condition. A
+diamond sized to its text was rejected, because a long condition then
+widens the diamond and moves every edge around it, while the diamond
+still holds two lines at most.
 
-A diamond is 1.4 times as wide as its text. When its text is wider
-than 150 px, the chart draws it on two lines. The chart splits the
-text only at a space, and a space inside a variable is never a split
-point, so a text without a split point stays on one line. The chart
-splits the text where the longer line is shortest, because that split
-keeps the diamond near the width of the boxes around it.
+The text of a diamond is its condition as the chart writes it
+(`blocks.md`, Notation), without `?`, because the diamond shows that the
+row asks a question, and a `?` after the condition reads as part of the
+code. For example: `i < n + 1`, `i % 15 == 0`.
+
+The narration keeps the question and its answer (`run.md`, Narration,
+Conditions). A block with a caption shows its caption instead
+(`editor.md`, Captions).
+
+A condition template writes a condition in words. For example:
+`is divisible by`, `equals`. Condition templates were rejected, because
+they name only the conditions they list, and they would write a
+condition in words beside the notation that every other chart node uses,
+while the condition as code reads the same in every language.
+
+A diamond's condition stands on the diamond's right, 12 px from its
+right corner, above the `No` edge that leaves that corner, with its last
+line's baseline 12 px above the edge. Right of the condition is a column
+16 px wide for marks, 16 px from the condition's longest line. The column
+is kept in build mode too, so nothing moves when a run starts. These
+were rejected:
+
+- the condition on the diamond's left, because in a chain each inner
+  check's condition then stands between the outer `Yes` region and the
+  inner diamond, and widens the chart by the condition's length at every
+  check
+- the condition on the `Yes` edge, as UML's activity diagrams write a
+  guard, because the edge would then grow with the condition's length
+- the conditions in a lane apart from the chart with a number on each
+  diamond, because the learner would then match each number to its
+  condition
+- the condition inside a box with a small diamond beside it, because the
+  diamond is the shape that marks a decision in every flowchart the
+  learner meets
+
+The chart writes each operand of the condition's `and` and `or` on its
+own line, from left to right, with the operator at the start of its
+line, all lines at one left edge, 20 px apart. An operand that is itself `and` or `or` is split the same way. An
+operator inside parentheses or a call isn't a split point. A condition
+without `and` and `or` stays on one line, and so do a caption and a
+draft. These were rejected:
+
+- a split at any space where the longer line is shortest, because it can
+  break a comparison in two, as in `year % 4 == 0 and year % ` and
+  `100 != 0 or year % 400 == 0`
+- an indent that shows which operands `and` binds, because that is a
+  notation that the `Python` tab doesn't write, and an indent in Python
+  marks a block
+
+### Branches
+
+Every branch splits at its diamond: `Yes` leads straight down from the
+diamond's bottom corner, and `No` leaves its right corner, runs right,
+and turns down. Both regions start on one row, the row where the `Yes`
+edge ends, whatever they hold, and merge below, because the two regions
+are alternatives of one decision. These were rejected:
+
+- a `yes` region to the right of the whole `no` column, because it draws
+  the first check's result farthest from it, beside the next check, and
+  widens the chart by one column per check
+- a fork on a bar below the diamond, `Yes` to the left and `No` to the
+  right, because the branch then splits on a line below the decision
+  instead of at the diamond
+
+The `No` edge turns down 16 px past the condition's marks' column, or
+where it leaves 40 px between the two regions, whichever is farther. A
+`Return` in the `yes` region adds a lane between them for its edge to
+`End`. The regions merge on a junction below the diamond, 48 px
+below the lower region's last chart node.
+
+A chain is a branch whose `no` region holds exactly one statement, and
+that statement's chart form is `branch`. This is the `else` that Python
+writes as `elif`. The chart has one branch block, and a chain needs no
+rule of its own: the inner branch stands at the top of the outer `no`
+region, so the checks step down to the right in the order Python checks
+them, each with its result right below it. These were rejected:
+
+- each check with its `yes` region on its own row, to its right, because
+  the learner's eye goes right to the result and back left to the next
+  check, and a two-way branch then looks different from a chain
+- the checks in one row joined by `No` edges, because each check's
+  condition then stands on the `No` edge that comes into its diamond, and
+  reads as the label of that edge
+- one column per clause, `if`, each `elif`, and `else`, under one bar,
+  because the columns then look like alternatives checked at once, while
+  Python checks them in order and stops at the first that holds
+- the chain's regions on one shared row below its last check, because
+  each earlier result then moves far down from its own check on a long
+  `Yes` edge
+
+### Edges
+
+An edge with a connector (Editing on the chart, Connectors) is 48 px,
+the 24 px connector with line above and below it. An edge without a
+connector is 24 px, the line alone, as from `Start` to the first Input
+chart node, and from a `counted` loop's `i ← start` to its diamond, with
+the loop's top junction 10 px below `i ← start`. The edge that enters a
+`checked` loop carries a connector, so it is 48 px, with the loop's top
+junction 14 px above the diamond. A branch's `Yes` edge and the edge
+from a region's last chart node to its merge each carry a connector, so
+each is 48 px. When one region ends higher than the other, the edge from
+its last chart node runs on down to the merge's row, with its connector
+where a 48 px edge has it.
+
+The edge into a diamond whose condition has more than one line is
+longer: its connector stays where it stands on any edge, and the line
+below the connector grows by 20 px, the pitch of one line, for each line
+past the first, so the condition's first line stays clear of the chart
+node above. When a region of a branch starts with such a diamond, both
+of the branch's edges grow by that length, so both regions still start
+on one row.
+
+An edge ends in an arrowhead where it reaches a chart node or a loop's
+top from its back edge. An edge that reaches any other junction has no
+arrowhead, because the edge goes on through the junction.
+
+`Yes` and `No` stand 18 px right of their edge, beside its connector. A
+loop's `No`, whose edge has no connector before it leaves the loop,
+stands in the middle of the part of its edge past the condition and its
+marks' column, on the condition's last line.
+
+The chart's canvas is `--muted`. An edge and its arrowhead are 1 px
+`--foreground` at 15%, and the taken path stays `--taken` at 2 px. A
+chart node is `--background` with a 1 px ring in the edges' color,
+because a `--border` ring is too faint on the `--muted` canvas.
+
+On the taken path a chart node's ring is `--taken` at 1.5 px, and the
+current chart node's ring is `--selection` at 2 px.
 
 ## Editing on the chart
 
@@ -224,6 +341,12 @@ A `+` connector sits on every edge:
   region
 - between chart nodes
 - on an empty `Yes`, `No`, or body region
+
+A connector is a 24 px circle in `--background` with a 1 px ring in
+the edges' color and a plus in `--foreground` at 75%, centered on the
+straight part of its edge, the arrowhead left out, and touching the
+edge. A branch's `No` connector stands on the row of its `Yes`
+connector, on the part of the `No` edge that runs down.
 
 Clicking a connector opens the block menu (`editor.md`, Block menu) and
 inserts the chosen block at that edge. A palette was rejected, because
@@ -322,4 +445,5 @@ node of the failing block's owner (`run.md`, Errors).
 
 A test lays out every challenge solution and checks that no two chart
 nodes overlap and that the solution's loops and branches take the shapes
-that Shapes states.
+that Shapes states. In every branch of a challenge solution, both
+regions start on one row, and no condition overlaps a chart node.

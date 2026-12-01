@@ -475,9 +475,8 @@ locale (`chart.md`, Shapes):
 | --------- | ----------------------- | ------------------------- | -------------------- |
 | `for`     | `{var} ← {start}`       | `{var} < {stop}`          | `{var} ← {var} + 1`  |
 
-The chart draws a check the way it asks every diamond's condition
-(`chart.md`, Shapes), so a diamond's `?` follows one rule. For example:
-`i < n + 1?`.
+The chart draws a check as it draws every diamond's condition
+(`chart.md`, Shapes, Diamonds). For example: `i < n + 1`.
 
 A counted loop's own notation names it in the block menu. `for`'s
 notation is its init.
@@ -508,11 +507,10 @@ own label, or `line.<line>`, a label of the line's own.
 fill.
 
 A line's notation writes no keyword of its block, such as `print(` or
-`return`, and no `?`. Writing the keyword was rejected, because the
+`return`. Writing the keyword was rejected, because the
 line's label already says what the line is.
 
-A `for`'s lines are its init and its check (Chart form), without the
-check's `?`.
+A `for`'s lines are its init and its check (Chart form).
 
 Reading the lines from the block's notation was rejected, because the
 notation writes the keywords that a line leaves out, such as `print(`,
