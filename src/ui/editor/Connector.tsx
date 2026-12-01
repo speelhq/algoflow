@@ -92,7 +92,7 @@ export function Connector({ place, first }: { place: Place; first: boolean }) {
               aria-label={t("chart.connector.label")}
               data-testid="connector"
               data-place={`${place.parent}/${place.slot}/${place.index}`}
-              className="flex size-[18px] cursor-pointer items-center justify-center rounded-full border border-dashed border-selection bg-background text-xs leading-none text-selection hover:bg-selection/10"
+              className="flex size-6 cursor-pointer items-center justify-center rounded-full border border-chart-line bg-background text-base leading-none text-foreground/75 hover:bg-accent"
             />
           }
         >

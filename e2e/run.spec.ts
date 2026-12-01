@@ -146,15 +146,19 @@ test.describe("running FizzBuzz", () => {
   }) => {
     const play = page.getByTestId("run-bar").getByRole("button").first();
     const before = await play.boundingBox();
+    const chart = page.getByTestId("chart");
     const start = page.locator("[data-chart-node]").first();
-    const top = (await start.boundingBox())?.y;
+    const top = (await chart.boundingBox())?.y;
+    const startTop = (await start.boundingBox())?.y;
     await runPaused(page);
     expect(await play.boundingBox()).toEqual(before);
-    // On open, the run bar in run mode covers no part of the chart, which stays where it was.
+    // On open, the run bar in run mode covers no part of the chart, which stays where it was. A
+    // taken chart node's ring is half a pixel wider, so its box may grow by that much.
     const bar = await page.getByTestId("run-bar").boundingBox();
     const node = await start.boundingBox();
-    if (!bar || !node || top === undefined) throw new Error("not drawn");
-    expect(node.y).toBe(top);
+    if (!bar || !node || top === undefined || startTop === undefined) throw new Error("not drawn");
+    expect((await chart.boundingBox())?.y).toBe(top);
+    expect(Math.abs(node.y - startTop)).toBeLessThanOrEqual(0.5);
     expect(bar.y + bar.height).toBeLessThanOrEqual(node.y);
   });
   test("once the run has ended, a click on a slot opens the editor on that slot", async ({

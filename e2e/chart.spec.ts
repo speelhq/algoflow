@@ -18,17 +18,44 @@ test("an empty main draws Start, the Input chart node, and End under a path bar 
   await expect(page.getByTestId("path-segment")).toHaveText("main");
 });
 
-test("FizzBuzz draws its loop's generated chart nodes, diamonds as questions, and Yes/No edges", async ({
+test("FizzBuzz draws its loop's generated chart nodes, diamonds with their conditions, and Yes/No edges", async ({
   page,
 }) => {
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
   const chart = page.getByTestId("chart");
-  for (const text of ["i ← 1", "i < n + 1?", "i ← i + 1", "i % 15 == 0?"]) {
+  // Each text whole, so a diamond's condition stands without `?`.
+  for (const text of [/^i ← 1$/, /^i < n \+ 1$/, /^i ← i \+ 1$/, /^i % 15 == 0$/]) {
     await expect(chart.locator("text", { hasText: text }).first()).toBeVisible();
   }
   await expect(chart.locator("text", { hasText: /^Yes$/ })).toHaveCount(4);
   await expect(chart.locator("text", { hasText: /^No$/ })).toHaveCount(4);
+});
+
+test("no connector covers a Yes or a No (chart.md, Shapes, Edges)", async ({ page }) => {
+  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  await page.goto("/#/p/fizzbuzz");
+  await page.getByTestId("connector").first().waitFor();
+  const overlaps = await page.evaluate(() => {
+    const rings = [...document.querySelectorAll('[data-testid="connector"]')].map((ring) =>
+      ring.getBoundingClientRect(),
+    );
+    const labels = [...document.querySelectorAll('[data-testid="chart"] > text')].filter((text) =>
+      /^(Yes|No)$/.test(text.textContent ?? ""),
+    );
+    return {
+      labels: labels.length,
+      covered: labels.flatMap((label) => {
+        const box = label.getBoundingClientRect();
+        const ring = rings.find(
+          (r) =>
+            r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom,
+        );
+        return ring ? [label.textContent] : [];
+      }),
+    };
+  });
+  expect(overlaps).toEqual({ labels: 8, covered: [] });
 });
 
 test("clicking a chart node selects its statement and highlights its Python lines", async ({
@@ -73,7 +100,7 @@ test("Show solution draws the solution read-only; Back to my program returns", a
   await page.getByRole("button", { name: "Show solution" }).click();
   await expect(page.getByTestId("solution-band")).toContainText("Solution");
   await expect(page.getByTestId("connector")).toHaveCount(0);
-  await expect(page.getByTestId("chart")).toContainText("i % 15 == 0?");
+  await expect(page.getByTestId("chart")).toContainText("i % 15 == 0");
   await expect(page.getByTestId("input-chart-node")).toHaveCount(0);
   await page.getByRole("button", { name: "Back to my program" }).click();
   await expect(page.getByTestId("solution-band")).toHaveCount(0);
@@ -97,7 +124,7 @@ test("Load into my program replaces the program with the solution as one undoabl
   await page.getByRole("button", { name: "Show solution" }).click();
   await page.getByRole("button", { name: "Load into my program" }).click();
   await expect(page.getByTestId("solution-band")).toHaveCount(0);
-  await expect(page.getByTestId("chart")).toContainText("i % 15 == 0?");
+  await expect(page.getByTestId("chart")).toContainText("i % 15 == 0");
   await expect(page.getByTestId("connector").first()).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByTestId("chart").locator("[data-chart-node]")).toHaveCount(3);

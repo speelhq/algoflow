@@ -9,15 +9,17 @@ import { allStmts, getRoutineDef, bodyRegions, routineStmts } from "@/lang/walk"
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import { ast, createTestId } from "@/blocks/testing";
 import {
+  ARROW,
   estimatedWidth,
   layout,
   LINE,
+  rightOfAxis,
   type ChartEdge,
   type ChartLayout,
   type ChartNode,
   type Measure,
 } from "./layout";
-import { CHART_TEXT } from "./text";
+import { CHART_TEXT, joinSpans } from "./text";
 import { getLayout } from "./testing";
 
 const { assign, num, str, bin, v, print, for_, while_, if_, ret, brk, cont, program } = ast;
@@ -187,7 +189,33 @@ function flows(stmt: Stmt): boolean {
 const byId = (chart: ChartLayout) => new Map(chart.nodes.map((node) => [node.id, node]));
 const center = (node: ChartNode) => node.x + node.w / 2;
 
-function rectsOverlap(a: ChartNode, b: ChartNode, inflate: number): boolean {
+type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * The box a diamond's condition takes on the diamond's right, from its first line to its last
+ * and on through the marks' column, 16 px from the longest line and 16 px wide; none for another
+ * chart node.
+ */
+function textBox(node: ChartNode): Box | undefined {
+  if (node.shape !== "diamond" || node.spans.length === 0) return undefined;
+  // The space that ends a line takes no room.
+  const drawn = node.spans.filter((span) => span.text.trim() !== "");
+  const left = Math.min(...drawn.map((span) => node.x + span.dx));
+  const right = Math.max(...drawn.map((span) => node.x + span.dx + span.w)) + 32;
+  const middle = node.y + node.h / 2;
+  const top = middle + Math.min(...node.spans.map((span) => span.dy)) - LINE / 2;
+  const bottom = middle + Math.max(...node.spans.map((span) => span.dy)) + LINE / 2;
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** How much longer the edge into a chart node is: 20 px for each line of its text past the first. */
+const rise = (node: ChartNode) =>
+  node.shape === "diamond" ? LINE * (new Set(node.spans.map((span) => span.dy)).size - 1) : 0;
+
+/** A chart node's box and its text's box. */
+const boxes = (node: ChartNode): Box[] => [node, ...(textBox(node) ? [textBox(node) as Box] : [])];
+
+function rectsOverlap(a: Box, b: Box, inflate: number): boolean {
   return (
     a.x - inflate < b.x + b.w + inflate &&
     b.x - inflate < a.x + a.w + inflate &&
@@ -196,8 +224,8 @@ function rectsOverlap(a: ChartNode, b: ChartNode, inflate: number): boolean {
   );
 }
 
-/** An axis-parallel segment meets the interior of `node` (a chart node) shrunk by 1 px. */
-function crosses(a: { x: number; y: number }, b: { x: number; y: number }, node: ChartNode) {
+/** An axis-parallel segment meets the interior of `node` (a chart node's box) shrunk by 1 px. */
+function crosses(a: { x: number; y: number }, b: { x: number; y: number }, node: Box) {
   if (node.w === 0) return false;
   const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
   const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
@@ -213,6 +241,13 @@ function backEdges(chart: ChartLayout, top: ChartNode): ChartEdge[] {
     if (y === undefined) throw new Error(`no chart node ${edge.from}`);
     return y > top.y;
   });
+}
+
+/** The box around a segment, inflated by 1 px so that `crosses()` finds a point on it. */
+function toBox(a: { x: number; y: number }, b: { x: number; y: number }): Box {
+  const x = Math.min(a.x, b.x) - 2;
+  const y = Math.min(a.y, b.y) - 2;
+  return { x, y, w: Math.abs(b.x - a.x) + 4, h: Math.abs(b.y - a.y) + 4 };
 }
 
 function segments(edge: ChartEdge) {
@@ -239,10 +274,11 @@ describe.each([
             : [stmt.id];
         for (const id of ids) expect(nodes.get(id)?.owner, id).toBe(stmt.id);
       }
-      for (const node of chart.nodes) {
-        expect(node.x).toBeGreaterThanOrEqual(0);
-        expect(node.x + node.w).toBeLessThanOrEqual(chart.width);
-        expect(node.y + node.h).toBeLessThanOrEqual(chart.height);
+      for (const box of chart.nodes.flatMap(boxes)) {
+        expect(box.x).toBeGreaterThanOrEqual(-1e-9);
+        expect(box.x + box.w).toBeLessThanOrEqual(chart.width + 1e-9);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.h).toBeLessThanOrEqual(chart.height);
       }
       for (const edge of chart.edges) {
         for (const point of [...edge.points, edge.anchor]) {
@@ -254,13 +290,20 @@ describe.each([
     },
   );
 
-  it.each(CASES.map((c) => [c.name, c] as const))("%s: no two nodes overlap", (_n, c) => {
-    const drawn = lay(c, measure).nodes.filter((node) => node.w > 0);
-    for (const [i, a] of drawn.entries()) {
-      for (const b of drawn.slice(i + 1))
-        expect(rectsOverlap(a, b, 4), `${a.id} / ${b.id}`).toBe(false);
-    }
-  });
+  it.each(CASES.map((c) => [c.name, c] as const))(
+    "%s: no two nodes overlap, a diamond's text included",
+    (_n, c) => {
+      const drawn = lay(c, measure).nodes.filter((node) => node.w > 0);
+      for (const [i, a] of drawn.entries()) {
+        for (const b of drawn.slice(i + 1)) {
+          for (const boxA of boxes(a)) {
+            for (const boxB of boxes(b))
+              expect(rectsOverlap(boxA, boxB, 4), `${a.id} / ${b.id}`).toBe(false);
+          }
+        }
+      }
+    },
+  );
 
   it.each(CASES.map((c) => [c.name, c] as const))(
     "%s: edges are orthogonal, join their nodes, and cross no other node",
@@ -279,6 +322,9 @@ describe.each([
             if (node.id !== edge.from && node.id !== edge.to) {
               expect(crosses(a, b, node), `${edge.id} through ${node.id}`).toBe(false);
             }
+            const text = textBox(node);
+            if (text)
+              expect(crosses(a, b, text), `${edge.id} through ${node.id}'s text`).toBe(false);
           }
         }
         for (const node of chart.nodes) {
@@ -335,34 +381,62 @@ describe.each([
           const [no] = labeledEdges(stmt.id, "no");
           if (!d || !yes || !no) throw new Error(`branch ${stmt.id}`);
           expect(d.shape).toBe("diamond");
-          expect(yes.points[0]).toEqual({ x: d.x + d.w, y: d.y + d.h / 2 }); // Yes leaves by the right vertex
-          expect(no.points[0]).toEqual({ x: center(d), y: d.y + d.h }); // No by the bottom vertex
-          const yesTo = nodes.get(yes.to);
-          const noTo = nodes.get(no.to);
-          if (yesTo?.role !== "merge") expect(center(yesTo ?? d)).toBeGreaterThan(d.x + d.w);
-          if (noTo?.role !== "merge") expect(center(noTo ?? d)).toBe(center(d));
+          // Yes leads straight down from the bottom corner, and No leaves the right corner and
+          // turns down past the condition and its marks' column.
+          const middle = d.y + d.h / 2;
+          expect(yes.points[0]).toEqual({ x: center(d), y: d.y + d.h });
+          expect(yes.points[1]?.x).toBe(center(d));
+          const xNo = no.points[1]?.x ?? 0;
+          expect(no.points.slice(0, 2)).toEqual([
+            { x: d.x + d.w, y: middle },
+            { x: xNo, y: middle },
+          ]);
+          const text = textBox(d);
+          if (text) expect(xNo).toBeGreaterThanOrEqual(text.x + text.w + 16 - 1e-9);
+          expect(no.points[2]?.x).toBe(xNo);
+          // The No connector stands on the row of the Yes connector, 20 px below the diamond.
+          expect(yes.anchor).toEqual({ x: center(d), y: d.y + d.h + 20 });
+          expect(no.anchor).toEqual({ x: xNo, y: d.y + d.h + 20 });
+          // Both regions start on one row, at least 48 px below the diamond (`chart.md`,
+          // Verification).
+          const starts = [yes, no].flatMap((edge) => {
+            const to = nodes.get(edge.to);
+            return to && to.role !== "merge" ? [to] : [];
+          });
+          for (const to of starts) {
+            expect(to.y - (d.y + d.h), to.id).toBe(48 + Math.max(...starts.map(rise)));
+          }
+          if (starts.length === 2) expect(starts[0]?.y).toBe(starts[1]?.y);
+          const yesStart = nodes.get(yes.to);
+          if (yesStart?.role !== "merge") expect(yesStart && center(yesStart)).toBe(center(d));
+          const noStart = nodes.get(no.to);
+          if (noStart?.role !== "merge") expect(noStart && center(noStart)).toBe(xNo);
           const merge = nodes.get(`${stmt.id}:merge`);
           if (merge) {
             expect(center(merge)).toBe(center(d));
             for (const node of under) expect(node.y + node.h).toBeLessThan(merge.y);
-            const bare =
-              bodyRegions(stmt).find((region) => region.slot === form.branch.no)?.stmts.length ===
-              0;
-            if (bare)
-              expect(no).toMatchObject({
-                to: merge.id,
-                points: [no.points[0], { x: center(d), y: merge.y }],
-              });
+            const lowest = Math.max(d.y + d.h, ...under.map((node) => node.y + node.h));
+            expect(merge.y).toBeGreaterThanOrEqual(lowest + 48);
+            if (yes.to === merge.id) {
+              expect(yes.points).toEqual([
+                { x: center(d), y: d.y + d.h },
+                { x: center(d), y: merge.y },
+              ]);
+            }
+            if (no.to === merge.id) {
+              expect(no.points.slice(2)).toEqual([
+                { x: xNo, y: merge.y },
+                { x: center(d), y: merge.y },
+              ]);
+            }
           }
           continue;
         }
         const counted = "counted" in form;
         const d = nodes.get(counted ? `${stmt.id}:check` : stmt.id);
         const top = nodes.get(`${stmt.id}:top`);
-        if (!d || !top) throw new Error(`loop ${stmt.id}`);
+        if (!d) throw new Error(`loop ${stmt.id}`);
         expect(d.shape).toBe("diamond");
-        expect(center(top)).toBe(center(d));
-        expect(top.y).toBeLessThan(d.y);
         const [yes] = labeledEdges(d.id, "yes");
         const [no] = labeledEdges(d.id, "no");
         if (!yes || !no) throw new Error(`loop ${stmt.id} edges`);
@@ -370,25 +444,95 @@ describe.each([
         expect(no.points[0]).toEqual({ x: d.x + d.w, y: d.y + d.h / 2 }); // No leaves to the right
         const bottom = Math.max(d.y + d.h, ...under.map((node) => node.y + node.h));
         expect(Math.max(...no.points.map((point) => point.y))).toBeGreaterThan(bottom);
-        const backs = backEdges(chart, top);
-        expect(backs.length).toBeLessThanOrEqual(1);
+        // The top is where the back edge joins: 14 px above the diamond on the edge that enters
+        // a checked loop, or 10 px below a counted loop's init. A checked loop without a back
+        // edge has no top.
+        const backs = top ? backEdges(chart, top) : [];
+        expect(backs.length).toBe(top ? 1 : 0);
+        if (top) {
+          expect(center(top)).toBe(center(d));
+          const init = nodes.get(`${stmt.id}:init`);
+          expect(top.y).toBe(init ? init.y + init.h + 10 : d.y - 14);
+        }
         for (const back of backs) {
           const lane = Math.min(...back.points.map((point) => point.x));
           for (const node of [d, ...under]) expect(lane).toBeLessThan(node.x);
-          expect(back.points.at(-1)).toEqual({ x: center(top), y: top.y });
+          expect(back.points.at(-1)).toEqual({ x: center(d), y: top?.y });
         }
         if (counted) {
           const init = nodes.get(`${stmt.id}:init`);
           const update = nodes.get(`${stmt.id}:update`);
           if (!init || !update) throw new Error(`counted ${stmt.id}`);
+          // The edge from the init to the diamond, with the top on it, is 24 px and its rise.
+          expect(d.y - (init.y + init.h)).toBe(24 + rise(d));
           expect([init.generated, d.generated, update.generated]).toEqual([true, true, true]);
           expect([center(init), center(update)]).toEqual([center(d), center(d)]);
-          expect(init.y + init.h).toBeLessThan(top.y);
+          expect(init.y + init.h).toBeLessThan(top?.y ?? 0);
           for (const node of under) expect(node.y + node.h).toBeLessThan(update.y);
           expect(backs.map((edge) => edge.from)).toEqual([update.id]);
         }
         const next = nodes.get(`${stmt.id}:next`);
         if (next) expect(backs.map((edge) => edge.from)).toEqual([next.id]);
+      }
+    },
+  );
+
+  it.each(CASES.map((c) => [c.name, c] as const))(
+    "%s: every diamond is 48 × 34 px, its text on its right above its No edge",
+    (_n, c) => {
+      for (const node of lay(c, measure).nodes.filter((each) => each.shape === "diamond")) {
+        expect([node.w, node.h]).toEqual([48, 34]);
+        const text = textBox(node);
+        if (!text) continue;
+        // 12 px from the right corner, the last line's middle 16 px above the middle.
+        expect(text.x - (node.x + node.w)).toBe(12);
+        expect(text.y + text.h - LINE / 2).toBe(node.y + node.h / 2 - 16);
+        expect(rightOfAxis(node)).toBeCloseTo(text.x + text.w - center(node));
+      }
+    },
+  );
+
+  it.each(CASES.map((c) => [c.name, c] as const))(
+    "%s: an edge with a connector is 48 px and one without is 24 px",
+    (_n, c) => {
+      const chart = lay(c, measure);
+      const nodes = byId(chart);
+      for (const edge of chart.edges) {
+        const from = nodes.get(edge.from);
+        const to = nodes.get(edge.to);
+        const [a, b] = edge.points;
+        // A straight edge from one chart node down to another.
+        if (!from || !to || !a || !b || edge.points.length !== 2 || a.x !== b.x) continue;
+        if (to.shape === "junction" || from.shape === "junction") continue;
+        // The edge into a diamond grows with its text's lines, and a branch's Yes edge with the
+        // first line of its No region too.
+        const length = to.y - (from.y + from.h);
+        const expected = (edge.place || edge.label ? 48 : 24) + rise(to);
+        if (edge.label) expect(length, edge.id).toBeGreaterThanOrEqual(expected);
+        else expect(length, edge.id).toBe(expected);
+      }
+    },
+  );
+
+  it.each(CASES.map((c) => [c.name, c] as const))(
+    "%s: a connector stands on 48 px of straight line, the arrowhead left out",
+    (_n, c) => {
+      // A branch's connectors stand on one row, which the shapes test checks.
+      const branches = new Set(
+        [...allStmts(caseBody(c))]
+          .filter((stmt) => "branch" in (getBlockDef(registryKey(stmt)).chart ?? {}))
+          .map((stmt) => stmt.id),
+      );
+      for (const edge of lay(c, measure).edges) {
+        if (!edge.place || (edge.label && branches.has(edge.from))) continue;
+        const all = segments(edge);
+        const index = all.findIndex(([a, b]) => crosses(edge.anchor, edge.anchor, toBox(a, b)));
+        const [a, b] = all[index] ?? [];
+        if (!a || !b) throw new Error(`no segment holds the connector of ${edge.id}`);
+        expect(Math.abs(b.x - a.x) + Math.abs(b.y - a.y), edge.id).toBeGreaterThanOrEqual(48);
+        const head = edge.arrow && index === all.length - 1 ? ARROW : 0;
+        const along = Math.abs(edge.anchor.x - a.x) + Math.abs(edge.anchor.y - a.y);
+        expect(along, edge.id).toBe((48 - head) / 2);
       }
     },
   );
@@ -488,6 +632,45 @@ describe("layout of jumps", () => {
   });
 });
 
+describe("layout of connectors and lanes", () => {
+  it("a checked loop's back edge carries the connector after a body that ends in a loop, below that loop", () => {
+    const inner = while_(createLessThan("x", 2), [assign("x", bin("+", v("x"), num(1)))]);
+    const outer = while_(createLessThan("x", 9), [inner]);
+    const chart = getLayout(program([assign("x", num(0)), outer]), {
+      routine: "main",
+      inputs: {},
+      measure: estimatedWidth,
+    });
+    const back = chart.edges.find((edge) => edge.to === `${outer.id}:top`);
+    const check = chart.nodes.find((node) => node.id === inner.id);
+    if (!back || !check) throw new Error("no back edge");
+    expect(back.place).toEqual({ parent: outer.id, slot: "body", index: 1 });
+    // On the axis below the inner loop, not on the inner loop's No lane.
+    expect(back.anchor.x).toBe(center(check));
+    const lowest = Math.max(...back.points.slice(0, -4).map((point) => point.y));
+    expect(back.anchor.y).toBe(lowest + 24);
+  });
+
+  it("a Return in the Yes region runs down a lane right of the axis, past the No region's edge", () => {
+    const branch = if_(createLessThan("x", 0), [ret(num(1))], [print(str("a long message here"))]);
+    const after = print(num(2));
+    const f = createFunction("f", [branch, after]);
+    const chart = getLayout(program([], { functions: [f] }), {
+      routine: f.id,
+      inputs: {},
+      measure: estimatedWidth,
+    });
+    const d = chart.nodes.find((node) => node.id === branch.id);
+    const merge = chart.nodes.find((node) => node.id === `${branch.id}:merge`);
+    const toEnd = chart.edges.find((edge) => edge.to === "end" && edge.from !== after.id);
+    if (!d || !merge || !toEnd) throw new Error("no return edge");
+    // Below the merge, the Return's row starts right of the axis, so it doesn't cross the flow
+    // that goes on from the merge.
+    const below = toEnd.points.filter((point) => point.y > merge.y);
+    expect(Math.min(...below.map((point) => point.x))).toBeGreaterThan(center(d));
+  });
+});
+
 describe("layout texts", () => {
   it("main: Start, one Input chart node per input with the chosen values, the statements, End", () => {
     const sum = CHALLENGES.find((challenge) => challenge.id === "sum-to-n");
@@ -507,19 +690,19 @@ describe("layout texts", () => {
     ).toBe("Input n ← 10");
     expect(chart.nodes.at(-1)?.text).toBe("End");
     const texts = chart.nodes.filter((node) => node.generated).map((node) => node.text);
-    expect(texts).toEqual(["i ← 1", "i < n + 1?", "i ← i + 1"]);
+    expect(texts).toEqual(["i ← 1", "i < n + 1", "i ← i + 1"]);
     // Every statement in the notation, the first value of `total` as every later one.
     const drawn = chart.nodes.slice(2, -1).filter((node) => node.shape !== "junction");
     expect(drawn.map((node) => node.text)).toEqual([
       "total ← 0",
       "i ← 1",
-      "i < n + 1?",
+      "i < n + 1",
       "total ← total + i",
       "i ← i + 1",
     ]);
   });
 
-  it("a diamond asks its condition; a function chart starts with its signature and has no inputs", () => {
+  it("a diamond is its condition without ?; a function chart starts with its signature and has no inputs", () => {
     const found = ret(v("x"));
     const fallback = ret(num(0));
     const check = if_(bin("==", bin("%", v("x"), num(15)), num(0)), [found]);
@@ -534,7 +717,7 @@ describe("layout texts", () => {
     );
     expect(chart.nodes[0]?.text).toBe("Start f(x)");
     expect(chart.nodes.some((node) => node.role === "input")).toBe(false);
-    expect(chart.nodes.find((node) => node.id === check.id)?.text).toBe("x % 15 == 0?");
+    expect(chart.nodes.find((node) => node.id === check.id)?.text).toBe("x % 15 == 0");
     const returns = chart.edges.filter((edge) => [found.id, fallback.id].includes(edge.from));
     expect(returns.map((edge) => edge.to)).toEqual(["end", "end"]); // a Return leads to End
   });
@@ -579,7 +762,7 @@ describe("layout texts", () => {
     expect(node(captioned.id)).toMatchObject({ text: "Show x", title: "print(x)" });
     expect(node(unfinished.id)).toMatchObject({ text: "print(values)" });
     expect(node(unfinished.id)?.title).toBeUndefined();
-    expect(node(`${loop.id}:check`)).toMatchObject({ text: "Three times", title: "i < 3?" });
+    expect(node(`${loop.id}:check`)).toMatchObject({ text: "Three times", title: "i < 3" });
     expect(node(`${loop.id}:init`)?.text).toBe("i ← 0");
     const startless = { ...for_("k", ast.empty(), num(3), []), caption: "Counting" };
     const unfinishedLoop = getLayout(program([startless]), {
@@ -587,34 +770,50 @@ describe("layout texts", () => {
       inputs: {},
       measure: estimatedWidth,
     });
-    expect(unfinishedLoop.nodes.find((n) => n.id === `${startless.id}:check`)?.text).toBe("k < 3?");
-    expect(node(check.id)).toMatchObject({ text: "Small?", title: "x < 2?" });
+    expect(unfinishedLoop.nodes.find((n) => n.id === `${startless.id}:check`)?.text).toBe("k < 3");
+    expect(node(check.id)).toMatchObject({ text: "Small?", title: "x < 2" });
   });
 
-  it("a long diamond's text is drawn on two lines, split at a space between words", () => {
+  it("a condition with and and or takes one line per operand, the lines starting together", () => {
     const measure: Measure = (span) => span.text.length * 7;
-    const createDivisibleCheck = (by: number) => bin("==", bin("%", v("i"), num(by)), num(0));
-    const check = if_(bin("and", createDivisibleCheck(15), bin("<", v("i"), ast.empty())), []);
-    const short = if_(createDivisibleCheck(15), []);
-    const chart = getLayout(program([assign("i", num(1)), check, short]), {
+    const createDivisibleCheck = (by: number) => bin("==", bin("%", v("year"), num(by)), num(0));
+    const leap = if_(
+      bin(
+        "or",
+        bin("and", createDivisibleCheck(4), bin("!=", bin("%", v("year"), num(100)), num(0))),
+        createDivisibleCheck(400),
+      ),
+      [],
+    );
+    const short = if_(bin("and", createDivisibleCheck(15), bin("<", v("year"), ast.empty())), []);
+    const chart = getLayout(program([assign("year", num(1900)), leap, short]), {
       routine: "main",
       inputs: {},
       measure,
     });
+    const node = (id: string) => chart.nodes.find((n) => n.id === id);
     const lines = (id: string) => {
-      const spans = chart.nodes.find((n) => n.id === id)?.spans ?? [];
-      return [-LINE / 2, LINE / 2].map((dy) =>
-        spans
-          .filter((span) => span.dy === dy)
-          .map((span) => span.text)
-          .join("")
-          .trimEnd(),
-      );
+      const spans = node(id)?.spans ?? [];
+      const dys = [...new Set(spans.map((span) => span.dy))];
+      return dys.map((dy) => {
+        const line = spans.filter((span) => span.dy === dy);
+        return { dx: line[0]?.dx, text: joinSpans(line).trimEnd() };
+      });
     };
-    expect(chart.nodes.find((n) => n.id === check.id)?.text).toBe("i % 15 == 0 and i < value?");
-    expect(lines(check.id)).toEqual(["i % 15 == 0", "and i < value?"]);
-    const one = chart.nodes.find((n) => n.id === short.id)?.spans ?? [];
-    expect(new Set(one.map((span) => span.dy))).toEqual(new Set([0]));
+    expect(node(leap.id)?.text).toBe("year % 4 == 0 and year % 100 != 0 or year % 400 == 0");
+    expect(lines(leap.id).map((line) => line.text)).toEqual([
+      "year % 4 == 0",
+      "and year % 100 != 0",
+      "or year % 400 == 0",
+    ]);
+    expect(new Set(lines(leap.id).map((line) => line.dx)).size).toBe(1);
+    expect(new Set(node(leap.id)?.spans.map((span) => span.dy))).toEqual(
+      new Set([-16 - 2 * LINE, -16 - LINE, -16]),
+    );
+    expect(lines(short.id).map((line) => line.text)).toEqual([
+      "year % 15 == 0",
+      "and year < value",
+    ]);
   });
 
   it("a variable's span is measured bold", () => {
@@ -639,7 +838,7 @@ describe("layout texts", () => {
     expect(chart.nodes.filter((node) => node.text !== "").map((node) => node.text)).toEqual([
       CHART_TEXT.start,
       "Show it",
-      "n < 3?",
+      "n < 3",
       CHART_TEXT.end,
     ]);
   });

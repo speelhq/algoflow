@@ -54,13 +54,13 @@ test("FizzBuzz is built from an empty chart by typing and choosing, and accepted
   await keys(page, "1");
   await page.keyboard.press("Enter");
   await expect(editor(page)).toHaveCount(0);
-  await expect(chart(page)).toContainText("i < n + 1?");
+  await expect(chart(page)).toContainText("i < n + 1");
 
   const fifteen = await insert(page, `${loop}/body/0`, "if");
   await keys(page, "i%15==0");
   await expect(editor(page).getByTestId("explanation")).toContainText("Equals");
   await page.keyboard.press("Enter");
-  await expect(chart(page)).toContainText("i % 15 == 0?");
+  await expect(chart(page)).toContainText("i % 15 == 0");
   await printText(page, `${fifteen}/then/0`, "FizzBuzz");
 
   const three = await insert(page, `${fifteen}/else/0`, "if");
@@ -102,7 +102,7 @@ test("a loop inside a loop is named j, its variable drawn as text", async ({ pag
   await expect(editor(page).getByTestId("editor-lines")).toContainText("j");
   await keys(page, "2");
   await page.keyboard.press("Enter");
-  await expect(chart(page)).toContainText("j < 2?");
+  await expect(chart(page)).toContainText("j < 2");
   await page.getByTestId("tab-python").click();
   await expect(page.getByTestId("python-code")).toContainText("for i in range(3):");
   await expect(page.getByTestId("python-code")).toContainText("    for j in range(2):");
@@ -150,8 +150,8 @@ test("a caption shows on its chart node and as a comment in Python", async ({ pa
   await expect(chart(page)).toContainText("Is i a multiple of 15?");
   // The chart node draws the caption in place of its condition, which its hover title keeps.
   const node = page.locator('[data-chart-node="fzb-if15-001"]');
-  await expect(node.locator("text", { hasText: "i % 15 == 0?" })).toHaveCount(0);
-  await expect(node.locator("title")).toHaveText("i % 15 == 0?");
+  await expect(node.locator("text", { hasText: "i % 15 == 0" })).toHaveCount(0);
+  await expect(node.locator("title")).toHaveText("i % 15 == 0");
   await page.keyboard.press("Escape");
   await page.getByTestId("tab-python").click();
   await expect(page.getByTestId("python-code")).toContainText("    # Is i a multiple of 15?");
@@ -545,7 +545,7 @@ test("an operator is switched by typing its keys: `=` after the `<` of `i < n` g
   await page.keyboard.press("ArrowLeft");
   await keys(page, "=");
   await expect(editor(page).locator("[data-value-line]").first()).toHaveValue("i <= n");
-  await expect(chart(page)).toContainText("i <= n?");
+  await expect(chart(page)).toContainText("i <= n");
 });
 
 test("the editor itself takes the keyboard on a block with no field to take it", async ({

@@ -125,14 +125,12 @@ export function ChartDrag(props: {
       {children({ dragged: dragged?.owner ?? null, refusal })}
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          // A generated chart node's ghost is gray, as the chart node is (`chart.md`, Shapes).
+          // A generated chart node's ghost has gray text, as the chart node has (`chart.md`, Shapes).
           <div
             data-testid="drag-ghost"
             className={cn(
-              "rounded-lg border px-3 py-2 whitespace-pre font-mono shadow-md",
-              dragged.generated
-                ? "border-muted-foreground/60 bg-muted text-muted-foreground"
-                : "bg-background text-foreground",
+              "rounded-lg border border-chart-line bg-background px-3 py-2 whitespace-pre font-mono shadow-md",
+              dragged.generated ? "text-muted-foreground" : "text-foreground",
             )}
           >
             {dragged.spans.map((nodeSpan, i) => (

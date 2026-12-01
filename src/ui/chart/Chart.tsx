@@ -1,5 +1,5 @@
 // The flowchart as SVG from `layout()`. Shapes come from `ChartNode.shape`
-// and never from a block type; generated chart nodes are gray. An HTML layer over the SVG,
+// and never from a block type; a generated chart node's text is gray. An HTML layer over the SVG,
 // under the same scale, holds the parts a learner interacts with (the Input chart nodes' menus,
 // the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
 // one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
@@ -17,7 +17,14 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/primitives/dropdown-menu";
 import { ChartDrag, DropZone, useNodeDrag, type DragState, type Moves } from "./drag";
-import type { ChartEdge, ChartLayout, ChartNode } from "./layout";
+import {
+  ARROW,
+  toMarkCenter,
+  toRowBox,
+  type ChartEdge,
+  type ChartLayout,
+  type ChartNode,
+} from "./layout";
 import { nodeFor, type Paint } from "./paint";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
@@ -84,7 +91,7 @@ export function ChartFrame(
   const { overlay, bar, zoom, overlayRef, children } = props;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-0 flex-1" data-chart-area>
+      <div className="relative min-h-0 flex-1 bg-muted" data-chart-area>
         {children}
         <div ref={overlayRef} className="absolute z-10" style={OVERLAY_INSET}>
           {overlay}
@@ -102,7 +109,7 @@ function NodeShape({ node }: { node: ChartNode }) {
   const { x, y, w, h } = node;
   switch (node.shape) {
     case "junction":
-      return <circle cx={x} cy={y} r={3} className="fill-foreground" data-junction />;
+      return <circle cx={x} cy={y} r={3.5} className="fill-chart-line" data-junction />;
     case "diamond":
       return (
         <polygon
@@ -119,6 +126,15 @@ function NodeShape({ node }: { node: ChartNode }) {
   }
 }
 
+/**
+ * A transparent box over a diamond's row, from the diamond to its condition, so that a click
+ * between them selects the block as a click on either does.
+ */
+function RowHitArea({ node }: { node: ChartNode }) {
+  const { x, y, w, h } = toRowBox(node);
+  return <rect x={x} y={y} width={w} height={h} fill="transparent" />;
+}
+
 type Look = {
   flagged: boolean;
   outline: "selected" | "hovered" | null;
@@ -128,10 +144,12 @@ type Look = {
   breakpoint: boolean;
 };
 
-/** ✓ or ✗ at a diamond's upper right. */
+/**
+ * ✓ or ✗ in the marks' column right of a diamond's condition, on its last line (`chart.md`, Shapes,
+ * Diamonds).
+ */
 function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
-  const cx = node.x + node.w * 0.75 + 14;
-  const cy = node.y + 4;
+  const { x: cx, y: cy } = toMarkCenter(node);
   return (
     <g className={mark ? "text-taken" : "text-destructive"}>
       <circle cx={cx} cy={cy} r={8} className="fill-background stroke-current" />
@@ -148,14 +166,19 @@ function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
   );
 }
 
-/** The breakpoint: a dot at the chart node's left, its word above the chart node's corner. */
+/**
+ * The breakpoint: a dot at the chart node's left, and its word above the chart node's top left
+ * corner, or above a diamond's condition, clear of the edge that comes into the diamond.
+ */
 function Breakpoint({ node }: { node: ChartNode }) {
+  const box = toRowBox(node);
+  const textLeft = Math.min(...node.spans.map((span) => node.x + span.dx));
   return (
     <g data-testid="breakpoint">
       <circle cx={node.x - 9} cy={node.y + node.h / 2} r={5} className="fill-destructive" />
       <text
-        x={node.x - 14}
-        y={node.y - 4}
+        x={node.shape === "diamond" ? textLeft : node.x - 14}
+        y={box.y - 4}
         textAnchor="start"
         dominantBaseline="auto"
         className="fill-muted-foreground text-[11px]"
@@ -178,19 +201,20 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
       data-selected={outline === "selected" || undefined}
       data-current={current ?? undefined}
       className={cn(
-        "[&_[data-shape]]:fill-background [&_[data-shape]]:stroke-foreground [&_[data-shape]]:stroke-[1.25]",
-        node.shape === "input" && "[&_[data-shape]]:fill-muted",
-        node.generated && "[&_[data-shape]]:fill-muted [&_[data-shape]]:stroke-muted-foreground/60",
+        "[&_[data-shape]]:fill-background [&_[data-shape]]:stroke-1",
+        "[&_[data-shape]]:stroke-chart-line",
         node.owner !== null && "cursor-pointer",
         outline === "selected" && "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[2.5]",
         outline === "hovered" &&
           "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[1.5] [&_[data-shape]]:[stroke-dasharray:4_3]",
-        taken && "[&_[data-shape]]:stroke-taken [&_[data-junction]]:fill-taken",
-        current === "running" && "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[3]",
-        current === "error" && "[&_[data-shape]]:stroke-destructive [&_[data-shape]]:stroke-[3]",
+        taken &&
+          "[&_[data-shape]]:stroke-taken [&_[data-shape]]:stroke-[1.5] [&_[data-junction]]:fill-taken",
+        current === "running" && "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-2",
+        current === "error" && "[&_[data-shape]]:stroke-destructive [&_[data-shape]]:stroke-2",
       )}
     >
       {node.title !== undefined && <title>{node.title}</title>}
+      {node.shape === "diamond" && <RowHitArea node={node} />}
       <NodeShape node={node} />
       {node.spans.length > 0 && (
         // `font-mono` holds the feature settings that each span inherits; each span sets its own font.
@@ -273,17 +297,16 @@ function InputMenu(props: { label: string; cases: NonNullable<Props["cases"]> })
   );
 }
 
-/** A `Yes` / `No` label beside the first segment of its edge. */
+/** A `Yes` / `No` label where the layout puts it (`chart.md`, Shapes, Edges). */
 function EdgeLabel({ edge }: { edge: ChartEdge }) {
-  const [a, b] = edge.points;
-  if (!edge.label || !a || !b) return null;
-  const across = a.y === b.y;
+  const at = edge.labelAt;
+  if (!edge.label || !at) return null;
   return (
     <text
-      x={across ? (a.x + b.x) / 2 : a.x + 6}
-      y={across ? a.y - 6 : (a.y + b.y) / 2}
-      textAnchor={across ? "middle" : "start"}
-      dominantBaseline={across ? "auto" : "central"}
+      x={at.x}
+      y={at.y}
+      textAnchor={at.align}
+      dominantBaseline="central"
       className="fill-muted-foreground text-[11px]"
     >
       {t(edge.label === "yes" ? "chart.yes" : "chart.no")}
@@ -297,9 +320,11 @@ function EdgeView({ edge, taken }: { edge: ChartEdge; taken: boolean }) {
       <polyline
         points={edge.points.map((p) => `${p.x},${p.y}`).join(" ")}
         fill="none"
-        markerEnd={taken ? "url(#chart-arrow-taken)" : "url(#chart-arrow)"}
-        className={taken ? "stroke-taken" : "stroke-foreground/80"}
-        strokeWidth={taken ? 2 : 1.25}
+        markerEnd={
+          edge.arrow ? (taken ? "url(#chart-arrow-taken)" : "url(#chart-arrow)") : undefined
+        }
+        className={taken ? "stroke-taken" : "stroke-chart-line"}
+        strokeWidth={taken ? 2 : 1}
       />
       <EdgeLabel edge={edge} />
     </>
@@ -315,19 +340,21 @@ function Arrowheads() {
         viewBox="0 0 10 10"
         refX="10"
         refY="5"
-        markerWidth="7"
-        markerHeight="7"
+        markerWidth={ARROW}
+        markerHeight={ARROW}
+        markerUnits="userSpaceOnUse"
         orient="auto-start-reverse"
       >
-        <path d="M 0 0 L 10 5 L 0 10 z" className="fill-foreground/80" />
+        <path d="M 0 0 L 10 5 L 0 10 z" className="fill-chart-line" />
       </marker>
       <marker
         id="chart-arrow-taken"
         viewBox="0 0 10 10"
         refX="10"
         refY="5"
-        markerWidth="6"
-        markerHeight="6"
+        markerWidth={ARROW + 2}
+        markerHeight={ARROW + 2}
+        markerUnits="userSpaceOnUse"
         orient="auto-start-reverse"
       >
         <path d="M 0 0 L 10 5 L 0 10 z" className="fill-taken" />
@@ -344,10 +371,11 @@ function HoverMessage(props: {
   children: ReactNode;
 }) {
   const { node, owner, hover, children } = props;
+  const box = toRowBox(node);
   return (
     <div
       className="pointer-events-auto absolute w-72 rounded-lg border bg-background p-2 shadow-md"
-      style={{ left: node.x + node.w + 12, top: node.y }}
+      style={{ left: box.x + box.w + 12, top: box.y }}
       data-testid="diagnostic-message"
       onMouseEnter={() => hover(owner)}
       onMouseLeave={() => hover(null)}
@@ -462,6 +490,8 @@ export function Chart(props: Props) {
     bar,
   } = props;
   const edited = editor && selectedId ? nodeFor(chart.nodes, selectedId) : undefined;
+  // The editor stands right of the chart node's row, a diamond's condition included.
+  const editedBox = edited && toRowBox(edited);
   const scroller = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const canvasWidth = useElementSize(scroller).width;
@@ -480,8 +510,8 @@ export function Chart(props: Props) {
   const editorRoom = useEditorRoom(scroller, {
     canvasWidth,
     contentWidth: offset + width,
-    widthForEditor: edited
-      ? offset + (PAD + edited.x + edited.w) * scale + EDITOR_WIDTH + 2 * EDITOR_GAP
+    widthForEditor: editedBox
+      ? offset + (PAD + editedBox.x + editedBox.w) * scale + EDITOR_WIDTH + 2 * EDITOR_GAP
       : null,
   });
   useClickToSelect(svg, onSelect);
@@ -565,14 +595,14 @@ export function Chart(props: Props) {
                         {flags.message(messageOwner)}
                       </HoverMessage>
                     )}
-                    {edited && (
+                    {editedBox && (
                       <div
                         className="absolute"
                         style={{
-                          left: edited.x,
-                          top: edited.y,
-                          width: edited.w,
-                          height: edited.h,
+                          left: editedBox.x,
+                          top: editedBox.y,
+                          width: editedBox.w,
+                          height: editedBox.h,
                         }}
                         data-testid="editor-anchor"
                       >

@@ -14,7 +14,7 @@ import {
   joinSpans,
   placeholderValue,
   slotSpans,
-  questionSpans,
+  conditionLines,
   holdsDraft,
   notationSpans,
   notationText,
@@ -204,7 +204,7 @@ describe("notation", () => {
     expect(notationText(set, P)).toBe("total ← total + {");
     expect(holdsDraft(set)).toBe(true);
     expect(notationText(print(num(1), ast.draft("x y")), P)).toBe("print(1, x y)");
-    expect(joinSpans(questionSpans(if_(ast.draft("i <"), []), P))).toBe("i <?");
+    expect(conditionLines(if_(ast.draft("i <"), []), P).map(joinSpans)).toEqual(["i <"]);
   });
 
   it("writes a statement's empty slot as the slot's hint, a loop's empty variable as any other", () => {
@@ -248,21 +248,51 @@ describe("notation", () => {
   it("adds no capital to a block", () => {
     expect(notationText(print(v("i")), P)).toBe("print(i)");
     expect(notationText(ast.brk(), P)).toBe("break");
-    expect(joinSpans(questionSpans(if_(bin("<", v("i"), v("n")), []), P))).toBe("i < n?");
+    expect(conditionLines(if_(bin("<", v("i"), v("n")), []), P).map(joinSpans)).toEqual(["i < n"]);
   });
 });
 
 describe("diamonds and generated chart nodes", () => {
-  it("a diamond is its condition followed by ?, or its hint without it while it is empty", () => {
-    expect(joinSpans(questionSpans(if_(parseExpr("i % 15 == 0"), []), P))).toBe("i % 15 == 0?");
-    expect(joinSpans(questionSpans(if_(parseExpr("abs(x) < 3"), []), P))).toBe("abs(x) < 3?");
-    expect(joinSpans(questionSpans(if_(empty(), []), P))).toBe("condition");
-    expect(questionSpans(while_(empty(), []), P)).toMatchObject([{ hint: true }]);
-    // The condition's spans name its slot; the `?` names none.
-    expect(questionSpans(if_(v("ok"), []), P).map((span) => span.slot)).toEqual([
-      "cond",
-      undefined,
+  it("a diamond's text is its condition without ?, or its hint while it is empty", () => {
+    const lines = (cond: Expr) => conditionLines(if_(cond, []), P).map(joinSpans);
+    expect(lines(parseExpr("i % 15 == 0"))).toEqual(["i % 15 == 0"]);
+    expect(lines(parseExpr("abs(x) < 3"))).toEqual(["abs(x) < 3"]);
+    expect(lines(empty())).toEqual(["condition"]);
+    expect(conditionLines(while_(empty(), []), P)).toMatchObject([[{ hint: true }]]);
+    // Every span names the condition's slot.
+    expect(conditionLines(if_(parseExpr("ok and n < 3"), []), P).flat()).toSatisfy(
+      (spans: { slot?: string }[]) => spans.every((span) => span.slot === "cond"),
+    );
+  });
+
+  it("writes each operand of and and or on its own line, the operator first (chart.md, Shapes, Diamonds)", () => {
+    // The space after an operand stays at the end of its line, so the lines read on as one text.
+    const lines = (code: string) =>
+      conditionLines(if_(parseExpr(code), []), P).map((line) => joinSpans(line).trimEnd());
+    expect(lines("year % 4 == 0 and year % 100 != 0 or year % 400 == 0")).toEqual([
+      "year % 4 == 0",
+      "and year % 100 != 0",
+      "or year % 400 == 0",
     ]);
+    // An operand that is itself `and` or `or` splits the same way, on either side.
+    expect(lines("a or b and c")).toEqual(["a", "or b", "and c"]);
+    // An operator inside parentheses or a call is no split point.
+    expect(lines("(a or b) and c")).toEqual(["(a or b)", "and c"]);
+    expect(lines("abs(a or b) < 3")).toEqual(["abs(a or b) < 3"]);
+    expect(lines("not (a and b)")).toEqual(["not (a and b)"]);
+    expect(lines("i < n")).toEqual(["i < n"]);
+    expect(
+      conditionLines(if_(parseExpr("a and b"), []), P)
+        .map(joinSpans)
+        .join(""),
+    ).toBe("a and b");
+    // An empty operand is its hint, on its own line.
+    expect(lines("a").length).toBe(1);
+    expect(
+      conditionLines(if_(bin("and", v("a"), empty()), []), P).map((line) =>
+        joinSpans(line).trimEnd(),
+      ),
+    ).toEqual(["a", "and value"]);
   });
 
   it("a counted loop's generated chart nodes carry the loop's own slots", () => {
@@ -270,8 +300,8 @@ describe("diamonds and generated chart nodes", () => {
     const generatedText = (which: "init" | "check" | "update") =>
       joinSpans(generatedSpans(loop, which, P));
     expect(generatedText("init")).toBe("i ← 1");
-    // The check is asked as every diamond asks its condition.
-    expect(generatedText("check")).toBe("i < n + 1?");
+    // The check is drawn as every diamond's condition is, without `?`.
+    expect(generatedText("check")).toBe("i < n + 1");
     expect(generatedText("update")).toBe("i ← i + 1");
     expect(notationText(loop, P)).toBe("i ← 1");
   });
