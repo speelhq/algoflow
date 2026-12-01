@@ -24,6 +24,31 @@ describe("emit (emitter.md)", () => {
     expect(Object.values(map).some((m) => m.start === 3)).toBe(false);
   });
 
+  it("an if written as elif maps to its elif line, its caption's comment above it", () => {
+    const last = print(v("c"));
+    const inner = { ...if_(v("b"), [print(v("b"))], [last]), caption: "Then b" };
+    const outer = { ...if_(v("a"), [print(v("a"))], [inner]), caption: "First a" };
+    const { code, map } = emit(program([for_("i", num(0), num(3), [outer])]), {});
+    expect(code).toBe(
+      [
+        "for i in range(3):",
+        "    # First a",
+        "    if a:",
+        "        print(a)",
+        "    # Then b",
+        "    elif b:",
+        "        print(b)",
+        "    else:",
+        "        print(c)",
+        "",
+      ].join("\n"),
+    );
+    expect(map[outer.id]).toEqual({ start: 2, end: 3 });
+    expect(map[inner.id]).toEqual({ start: 5, end: 6 });
+    expect(map[last.id]).toEqual({ start: 9, end: 9 });
+    expect(Object.values(map).some((m) => m.start === 8)).toBe(false);
+  });
+
   it("sections separated by one blank line, two around functions", () => {
     const prog = program([assign("d", call("randint", num(1), num(6)))], {
       inputs: [{ name: "n", kind: "number" }],

@@ -81,7 +81,11 @@ class Writer {
   }
 
   stmt(stmt: Stmt, indent: number): void {
-    const pyLines = getBlockDef(registryKey(stmt)).python(stmt, ctx) as PyLine[];
+    this.stmtLines(stmt, getBlockDef(registryKey(stmt)).python(stmt, ctx) as PyLine[], indent);
+  }
+
+  /** `pyLines` as the lines of `stmt`, with its caption and its map entry. */
+  stmtLines(stmt: Stmt, pyLines: PyLine[], indent: number): void {
     // A captioned statement's lines start at the comment holding its caption.
     const captioned = stmt.caption === undefined ? undefined : this.lines.length + 1;
     if (stmt.caption !== undefined) this.line(`# ${stmt.caption}`, indent);
@@ -94,8 +98,10 @@ class Writer {
           first = false;
         }
         this.line(pyLine, indent);
-      } else {
+      } else if ("region" in pyLine) {
         this.region(pyLine.region, indent + 1);
+      } else {
+        this.stmtLines(pyLine.stmt, pyLine.lines, indent);
       }
     }
   }

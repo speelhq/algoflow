@@ -158,7 +158,8 @@ export type ExprRunner = (block: Expr, ctx: RunContext) => Generator<Event, Valu
 
 // ---------------------------------------------------------------- emitter
 
-export type PyLine = string | { region: Stmt[] };
+/** A line, a region indented one level, or another statement's lines at this indentation. */
+export type PyLine = string | { region: Stmt[] } | { stmt: Stmt; lines: PyLine[] };
 export type Side = "left" | "right";
 export type EmitContext = {
   expr(expr: Expr): string;

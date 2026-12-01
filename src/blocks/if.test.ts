@@ -4,7 +4,7 @@ import { ifStmt } from "./if";
 import { ast, eventTypes, runAll, varData, hints } from "./testing";
 import { blockNotation } from "./registry";
 
-const { if_, assign, num, bin, v, for_, brk, program } = ast;
+const { if_, assign, print, num, str, bin, v, for_, brk, program } = ast;
 const lines = (main: Parameters<typeof program>[0]) =>
   emit(program(main), {}).code.trimEnd().split("\n");
 
@@ -15,6 +15,39 @@ describe("if (blocks.md)", () => {
     ).toEqual(["if a < b:", "    x = 1", "else:", "    x = 2"]);
     expect(lines([if_(v("ok"), [assign("x", num(1))])])).toEqual(["if ok:", "    x = 1"]);
     expect(lines([if_(v("ok"), [])])).toEqual(["if ok:", "    pass"]);
+  });
+
+  it("writes an else region that holds only an if as elif, and any other as else:", () => {
+    const check = (d: number) => bin("==", bin("%", v("i"), num(d)), num(0));
+    const chain = if_(
+      check(15),
+      [print(str("FizzBuzz"))],
+      [if_(check(3), [print(str("Fizz"))], [if_(check(5), [print(str("Buzz"))], [print(v("i"))])])],
+    );
+    expect(lines([chain])).toEqual([
+      "if i % 15 == 0:",
+      '    print("FizzBuzz")',
+      "elif i % 3 == 0:",
+      '    print("Fizz")',
+      "elif i % 5 == 0:",
+      '    print("Buzz")',
+      "else:",
+      "    print(i)",
+    ]);
+    expect(lines([if_(v("a"), [], [if_(v("b"), [])])])).toEqual([
+      "if a:",
+      "    pass",
+      "elif b:",
+      "    pass",
+    ]);
+    expect(lines([if_(v("a"), [], [if_(v("b"), []), assign("x", num(1))])])).toEqual([
+      "if a:",
+      "    pass",
+      "else:",
+      "    if b:",
+      "        pass",
+      "    x = 1",
+    ]);
   });
 
   it("compare event, then only the taken branch runs", () => {
