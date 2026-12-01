@@ -426,8 +426,6 @@ chart node opens the editor focused on its slot.
 A chart node draws nothing for an `exprs` slot with no item, or for an
 optional slot with no value.
 
-A diamond whose condition is empty shows its hint without `?`.
-
 ## Value list
 
 The value list is the list below a value line. It offers the entries that
@@ -647,7 +645,7 @@ The learner types the caption in the editor's caption field
 The application never translates the caption and never asks for it.
 
 A chart node whose block has a caption shows the caption alone, in place
-of its notation or its question. While a slot of the block holds a draft,
+of its notation or its condition. While a slot of the block holds a draft,
 the chart node shows its notation instead, with each draft's text or
 each empty slot's hint.
 
@@ -655,7 +653,7 @@ A counted loop with a caption shows it on its check, and its other
 generated chart nodes keep their text.
 
 Hovering a chart node whose block has a caption shows the text that the
-caption replaces: its notation, its question, or, for a counted loop, its
+caption replaces: its notation, its condition, or, for a counted loop, its
 check.
 
 The `Python` tab writes the caption as a comment above the statement

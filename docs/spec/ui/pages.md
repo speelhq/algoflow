@@ -120,9 +120,9 @@ The Problem page, during a run, looks like this:
 │  3 % 15 == 0? No    │                 ● Start                        │
 │ Variables           │                 Input n ← 15 ▾                 │
 │  n ← 15   i ← 3     │                 i ← 1                          │
-│ Output   Expected   │            ◇ i < n + 1? ──No──▶ ● End          │
-│  1        1         │              Yes                               │
-│  2        2         │            ◇ i % 15 == 0? ✗                    │
+│ Output   Expected   │                 ◇ i < n + 1 ──No──▶ ● End      │
+│  1        1         │                  │ Yes                         │
+│  2        2         │                 ◇ i % 15 == 0 ✗                │
 │           Fizz      ├────────────────────────────────────────────────┤
 │                     │ ▾ main                              −  100%  + │
 └─────────────────────┴────────────────────────────────────────────────┘
@@ -764,7 +764,8 @@ The end-to-end suite draws, in each locale:
 
 - one screenshot per screen state: Problems, the first launch, Build,
   Run, Wrong Answer, Accepted, Solution, the Python tab, Run inside a
-  function, Playground, a Playground program, Modules, and Module
+  function, Playground, a Playground program, a branch whose condition
+  has `and` and `or`, Modules, and Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while
