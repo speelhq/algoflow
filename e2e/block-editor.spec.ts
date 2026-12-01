@@ -304,7 +304,7 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await expect(chart(page)).toContainText("nums[0] ← x");
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   await expect(page.getByTestId("variables")).toContainText("nums ← [9, 9, 2, 7]");
   await expect(page.getByTestId("variables")).toContainText("x ← 9");
@@ -337,7 +337,7 @@ test("an item target is typed by keys alone, as the chart writes it", async ({ p
   await expect(chart(page)).toContainText("nums[j + 1] ← nums[j]");
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   await expect(page.getByTestId("variables")).toContainText("nums ← [3, 3, 2]");
 });
@@ -376,7 +376,7 @@ test("an item of a variable of no known kind is set by keys alone; no other valu
   await expect(chart(page)).toContainText("row[1] ← 9");
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   await expect(page.getByTestId("variables")).toContainText("grid ← [[1, 9], [3, 4]]");
 });
@@ -421,14 +421,14 @@ test("a swap of two items and one of two variables are typed as the chart writes
   await expect(editor(page)).toBeVisible();
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "▶ Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   const variables = page.getByTestId("variables");
   await expect(variables).toContainText("nums ← [3, 2, 1]");
   await expect(variables).toContainText("x ← 2");
   await expect(variables).toContainText("y ← 1");
   // The last step is the end of the run; two before it, the exchange of the items.
-  const back = page.getByRole("button", { name: "|◀ Back" });
+  const back = page.getByRole("button", { name: "Back", exact: true });
   await back.click();
   await expect(page.getByTestId("narration")).toHaveText("Running x ↔ y");
   await back.click();
@@ -453,9 +453,10 @@ test("the editor stays where it is while its list changes, within the canvas", a
     line: (await line.boundingBox())?.y,
   });
   const before = await place();
-  const canvas = await page.getByTestId("canvas").boundingBox();
+  // The editor stays above the bar below the chart.
+  const area = await page.locator("[data-chart-area]").boundingBox();
   const box = await popup.boundingBox();
-  expect(box && canvas && box.y + box.height <= canvas.y + canvas.height).toBe(true);
+  expect(box && area && box.y + box.height <= area.y + area.height).toBe(true);
 
   // Rows whose explanations differ in length move neither the editor nor the row pointed at.
   const rows = editor(page).locator("[data-row]");

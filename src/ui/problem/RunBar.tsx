@@ -1,27 +1,89 @@
-// The run bar at the foot of the canvas: `▶ Run` in build mode; while running one play
-// button in its place (`Pause`, `Play`, or `Replay` at the last step), Back, Step, Skip,
-// the position bar `step k of N`, which seeks to any step, the three speeds, and Stop. A
-// pre-run that hit the event limit is reported above it, with the error's own hint.
-import { errorText, t } from "@/i18n/t";
-import { SPEED_NAMES, SPEEDS, useLayout } from "@/store/layout";
+// The run bar over the chart's top right (`run.md`, Run bar). Its first row holds, in both
+// modes, the play button (`Run`, or while running `Pause`, `Play`, or `Replay` at the last step),
+// Back, Step, and Skip as icons, Stop, and the speed's menu; in build mode all but the play button
+// and the speed are disabled, so no button moves when a run starts. While running, a second row
+// holds the position bar `step k of N`, which seeks to any step, and a pre-run that hit the event
+// limit is reported under it, with the error's own hint. In a narrow canvas, Stop and the speed
+// show their icons alone.
+import type { ReactNode } from "react";
+import {
+  ChevronDownIcon,
+  GaugeIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  SkipBackIcon,
+  SkipForwardIcon,
+  FastForwardIcon,
+  SquareIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { errorText, t, type MessageKey } from "@/i18n/t";
+import { SPEED_NAMES, SPEEDS, useLayout, type SpeedName } from "@/store/layout";
 import { isRunMode, useMode } from "@/store/mode";
-import { useRun } from "@/store/run";
-import { cn } from "@/lib/utils";
+import { useRun, type RunState } from "@/store/run";
 import { Button } from "@/ui/primitives/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/ui/primitives/dropdown-menu";
 import { Slider } from "@/ui/primitives/slider";
 import { togglePlay } from "./actions";
+
+/** The run bar's heights in px, which decide the room the chart keeps above it. */
+const RUN_BAR = { padding: 4, row: 36, positionRow: 28, border: 1 } as const;
+
+/**
+ * The run bar's height in run mode, which the chart keeps free above it, so on open the run bar
+ * covers no part of the chart and the chart stays in place when a run starts (`run.md`, Run bar).
+ */
+export const RUN_BAR_ROOM =
+  2 * (RUN_BAR.border + RUN_BAR.padding) + RUN_BAR.row + RUN_BAR.positionRow;
 
 function firstValue(value: number | readonly number[]): number {
   return typeof value === "number" ? value : (value[0] ?? 0);
 }
 
-const PLAY_LABEL = {
-  idle: "run.run",
-  playing: "run.pause",
-  paused: "run.play",
-  done: "run.replay",
-  error: "run.replay",
-} as const;
+const PLAY: Record<RunState["status"], { key: MessageKey; icon: LucideIcon }> = {
+  idle: { key: "run.run", icon: PlayIcon },
+  playing: { key: "run.pause", icon: PauseIcon },
+  paused: { key: "run.play", icon: PlayIcon },
+  done: { key: "run.replay", icon: RotateCcwIcon },
+  error: { key: "run.replay", icon: RotateCcwIcon },
+};
+
+/**
+ * A button of the run bar with its tooltip, which says why it can't act while it is disabled. The
+ * tooltip is on a wrapper, because a disabled button takes no pointer.
+ */
+function Control(props: {
+  tooltip: string | undefined;
+  disabled: boolean;
+  children: ReactNode;
+  label?: string;
+  className?: string;
+  variant?: "default" | "ghost";
+  onClick: () => void;
+}) {
+  const { tooltip, disabled, children, label, className, variant = "ghost", onClick } = props;
+  return (
+    <span title={tooltip} className="inline-flex">
+      <Button
+        variant={variant}
+        size={label === undefined ? "default" : "icon"}
+        className={className}
+        disabled={disabled}
+        aria-label={label}
+        onClick={onClick}
+      >
+        {children}
+      </Button>
+    </span>
+  );
+}
 
 /** `Run`, or while running the button that makes the run go on or stop. */
 function PlayButton() {
@@ -29,37 +91,69 @@ function PlayButton() {
   const busy = useRun((s) => s.busy);
   // While the pre-run or a Seek works, the run cannot start or go on yet.
   const waiting = busy && (status === "idle" || status === "paused");
+  const { key, icon: Icon } = PLAY[status];
   return (
-    <Button className="w-28" disabled={waiting} onClick={togglePlay}>
-      {t(PLAY_LABEL[status])}
-    </Button>
+    <Control
+      tooltip={waiting ? t("run.disabled.preparing") : undefined}
+      disabled={waiting}
+      variant="default"
+      className="w-24"
+      onClick={togglePlay}
+    >
+      <Icon className="fill-current" />
+      {t(key)}
+    </Control>
   );
 }
 
+/** Back, Step, or Skip: an icon whose tooltip gives its name and key, or why it can't act. */
+function StepControl(props: {
+  name: "back" | "step" | "skip";
+  icon: LucideIcon;
+  why: string | null;
+  onClick: () => void;
+}) {
+  const { name, icon: Icon, why, onClick } = props;
+  return (
+    <Control
+      tooltip={why ?? t(`run.${name}.help`)}
+      disabled={why !== null}
+      label={t(`run.${name}.label`)}
+      onClick={onClick}
+    >
+      <Icon />
+    </Control>
+  );
+}
+
+/** The speed's menu: the current speed, and `Slow`, `Normal`, and `Fast` to choose from. */
 function Speed() {
   const speed = useLayout((s) => s.speed);
   const setSpeed = useLayout((s) => s.setSpeed);
+  const current = SPEED_NAMES.find((name) => SPEEDS[name] === speed) ?? "normal";
   return (
-    <div
-      className="flex items-center rounded-md border p-0.5"
-      role="group"
-      aria-label={t("run.speed")}
-    >
-      {SPEED_NAMES.map((name) => (
-        <button
-          key={name}
-          type="button"
-          aria-pressed={speed === SPEEDS[name]}
-          className={cn(
-            "rounded px-2 py-1 text-sm",
-            speed === SPEEDS[name] ? "bg-foreground text-background" : "hover:bg-muted",
-          )}
-          onClick={() => setSpeed(SPEEDS[name])}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" title={t("run.speed")} data-testid="speed" />}
+      >
+        <GaugeIcon />
+        <span className="sr-only">{t("run.speed")}</span>
+        <span className="@max-canvas-narrow:sr-only">{t(`run.speeds.${current}`)}</span>
+        <ChevronDownIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuRadioGroup
+          value={current}
+          onValueChange={(value: SpeedName) => setSpeed(SPEEDS[value])}
         >
-          {t(`run.speeds.${name}`)}
-        </button>
-      ))}
-    </div>
+          {SPEED_NAMES.map((name) => (
+            <DropdownMenuRadioItem key={name} value={name}>
+              {t(`run.speeds.${name}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -74,53 +168,67 @@ export function RunBar() {
   const stop = useRun((s) => s.stop);
   const mode = useMode();
   const runMode = isRunMode(mode);
-  const ended = mode === "ended";
+  const notRunning = runMode ? null : t("run.disabled.notRunning");
+  const ended = notRunning ?? (mode === "ended" ? t("run.disabled.ended") : null);
   const limitError =
     outcome?.type === "error" && outcome.error.code === "E_EVENT_LIMIT" ? outcome.error : null;
 
   return (
-    <div className="shrink-0 border-t bg-background" data-testid="run-bar">
+    <div
+      className="flex flex-col rounded-lg border bg-background shadow-sm"
+      style={{ padding: RUN_BAR.padding }}
+      data-testid="run-bar"
+    >
+      <div className="flex items-center gap-0.5" style={{ height: RUN_BAR.row }}>
+        <PlayButton />
+        <StepControl
+          name="back"
+          icon={SkipBackIcon}
+          why={notRunning ?? (step === 0 ? t("run.disabled.firstStep") : null)}
+          onClick={() => void back()}
+        />
+        <StepControl name="step" icon={SkipForwardIcon} why={ended} onClick={stepOnce} />
+        <StepControl name="skip" icon={FastForwardIcon} why={ended} onClick={() => void skip()} />
+        <div className="min-w-4 flex-1" />
+        <Control tooltip={notRunning ?? undefined} disabled={notRunning !== null} onClick={stop}>
+          <SquareIcon />
+          <span className="@max-canvas-narrow:sr-only">{t("run.stop")}</span>
+        </Control>
+        <div className="mx-1 h-5 w-px bg-border" />
+        <Speed />
+      </div>
+      {runMode && (
+        // As wide as the first row and no wider, so the first row stays in place.
+        <div
+          className="flex w-0 min-w-full items-center gap-3 px-2"
+          style={{ height: RUN_BAR.positionRow }}
+        >
+          <Slider
+            className="min-w-16 flex-1"
+            min={0}
+            max={total}
+            value={[step]}
+            onValueChange={(value) => void seek(firstValue(value))}
+            aria-label={t("run.position.label")}
+            data-testid="position"
+          />
+          <span
+            className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+            data-testid="position-text"
+          >
+            {t("run.position.text", { k: step, n: total })}
+          </span>
+        </div>
+      )}
       {runMode && limitError && (
         <p
           role="alert"
-          className="border-b bg-destructive/10 px-4 py-2 text-sm text-destructive"
+          className="mt-1 w-0 min-w-full rounded-md bg-destructive/10 px-2 py-1.5 text-sm text-destructive"
           data-testid="endless"
         >
           {t("run.endless", { message: errorText(limitError) })}
         </p>
       )}
-      <div className="flex h-14 items-center gap-2 px-4">
-        <PlayButton />
-        {runMode && (
-          <>
-            <Button variant="outline" disabled={step === 0} onClick={() => void back()}>
-              {t("run.back")}
-            </Button>
-            <Button variant="outline" disabled={ended} onClick={stepOnce}>
-              {t("run.step")}
-            </Button>
-            <Button variant="outline" disabled={ended} onClick={() => void skip()}>
-              {t("run.skip")}
-            </Button>
-            <Slider
-              className="mx-3 min-w-24 flex-1"
-              min={0}
-              max={total}
-              value={[step]}
-              onValueChange={(value) => void seek(firstValue(value))}
-              aria-label={t("run.position.label")}
-              data-testid="position"
-            />
-            <span className="text-sm whitespace-nowrap tabular-nums" data-testid="position-text">
-              {t("run.position.text", { k: step, n: total })}
-            </span>
-            <Speed />
-            <Button variant="outline" onClick={stop}>
-              {t("run.stop")}
-            </Button>
-          </>
-        )}
-      </div>
     </div>
   );
 }

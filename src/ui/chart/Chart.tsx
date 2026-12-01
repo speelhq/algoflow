@@ -1,13 +1,14 @@
 // The flowchart as SVG from `layout()`. Shapes come from `ChartNode.shape`
 // and never from a block type; generated chart nodes are gray. An HTML layer over the SVG,
 // under the same scale, holds the parts a learner interacts with (the Input chart nodes' menus,
-// the connectors, the editor) and a diagnostic's message beside its chart node.
-import { useMemo, useRef, type ReactNode } from "react";
+// the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
+// one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
+import { useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { t } from "@/i18n/t";
 import type { NodeId } from "@/lang/types";
 import { cn } from "@/lib/utils";
 import { EDITOR_GAP, EDITOR_WIDTH } from "@/ui/editor/size";
-import { useElementWidth } from "@/ui/hooks/useElementWidth";
+import { useElementSize } from "@/ui/hooks/useElementSize";
 import { Button } from "@/ui/primitives/button";
 import {
   DropdownMenu,
@@ -50,7 +51,52 @@ type Props = {
   moves?: Moves;
   /** Statements with a diagnostic to mark with a red dot, and what hovering one shows. */
   flags?: { owners: ReadonlySet<NodeId>; message: (owner: NodeId) => ReactNode };
+} & Frame;
+
+/** What the canvas puts around the chart. */
+type Frame = {
+  /** What floats over the chart's top right: the run bar. */
+  overlay: ReactNode;
+  /**
+   * The least height in px that the chart keeps free above it for the overlay, which the overlay
+   * may pass while it grows; a scroll carries the chart under it.
+   */
+  overlayRoom: number;
+  /** What the bar below the chart holds at its left: the path bar. */
+  bar: ReactNode;
 };
+
+/** The overlay's distance from the chart area's top and right edges, in px. */
+const OVERLAY_INSET = { top: 8, right: 16 } as const;
+
+/**
+ * The chart's area, with the overlay over its top right, and below it the bar of `bar` and the
+ * zoom. The block editor stays inside the area, above the bar. Without a chart yet, as while the
+ * fonts load, the frame holds the overlay and the bar alone.
+ */
+export function ChartFrame(
+  props: Pick<Frame, "overlay" | "bar"> & {
+    zoom?: Zoom;
+    overlayRef?: RefObject<HTMLDivElement | null>;
+    children?: ReactNode;
+  },
+) {
+  const { overlay, bar, zoom, overlayRef, children } = props;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative min-h-0 flex-1" data-chart-area>
+        {children}
+        <div ref={overlayRef} className="absolute z-10" style={OVERLAY_INSET}>
+          {overlay}
+        </div>
+      </div>
+      <div className="flex h-11 shrink-0 items-center gap-2 border-t bg-muted/40 px-3">
+        {bar}
+        {zoom && <ZoomControls zoom={zoom} />}
+      </div>
+    </div>
+  );
+}
 
 function NodeShape({ node }: { node: ChartNode }) {
   const { x, y, w, h } = node;
@@ -366,12 +412,12 @@ function InputMenus(props: { nodes: readonly ChartNode[]; cases: NonNullable<Pro
     ));
 }
 
-/** `−`, the current scale, and `+` in the chart's corner. */
+/** `−`, the current scale, and `+`, at the right of the bar below the chart. */
 function ZoomControls({ zoom }: { zoom: Zoom }) {
   return (
-    <div className="absolute top-3 right-4 flex gap-1" data-testid="zoom">
+    <div className="ml-auto flex gap-1" data-testid="zoom">
       <Button
-        variant="outline"
+        variant="ghost"
         size="icon-sm"
         aria-label={t("chart.zoomOut.label")}
         onClick={zoom.zoomOut}
@@ -379,7 +425,7 @@ function ZoomControls({ zoom }: { zoom: Zoom }) {
         {t("chart.zoomOut.icon")}
       </Button>
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
         aria-label={t("chart.zoomReset.label")}
         onClick={zoom.reset}
@@ -387,7 +433,7 @@ function ZoomControls({ zoom }: { zoom: Zoom }) {
         {t("chart.zoomReset.text", { n: Math.round(zoom.scale * 100) })}
       </Button>
       <Button
-        variant="outline"
+        variant="ghost"
         size="icon-sm"
         aria-label={t("chart.zoomIn.label")}
         onClick={zoom.zoomIn}
@@ -411,11 +457,18 @@ export function Chart(props: Props) {
     editor,
     moves,
     flags,
+    overlay,
+    overlayRoom,
+    bar,
   } = props;
   const edited = editor && selectedId ? nodeFor(chart.nodes, selectedId) : undefined;
   const scroller = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const canvasWidth = useElementWidth(scroller);
+  const canvasWidth = useElementSize(scroller).width;
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // The margin above the chart: the overlay's room, or its height while it grows past it.
+  const overlayHeight = useElementSize(overlayRef).height;
+  const top = OVERLAY_INSET.top + Math.max(overlayRoom, overlayHeight);
   // The chart's size in chart units, with its margin.
   const paddedSize = { width: chart.width + 2 * PAD, height: chart.height + 2 * PAD };
   const zoom = useZoom(canvasWidth, paddedSize.width);
@@ -463,14 +516,19 @@ export function Chart(props: Props) {
   return (
     <ChartDrag moves={moves} edges={chart.edges}>
       {(drag) => (
-        <div className="relative min-h-0 flex-1">
+        <ChartFrame overlay={overlay} bar={bar} zoom={zoom} overlayRef={overlayRef}>
           <div
             ref={scroller}
             className="absolute inset-0 overflow-auto [scrollbar-gutter:stable]"
+            // A run's current chart node scrolls into view below the margin, clear of the run bar.
+            style={{ scrollPaddingTop: top }}
             data-testid="chart-scroll"
           >
-            <div style={{ width: offset + width + editorRoom, height }}>
-              <div className="relative" style={{ marginLeft: offset, width, height }}>
+            <div style={{ width: offset + width + editorRoom, height: top + height }}>
+              <div
+                className="relative"
+                style={{ marginLeft: offset, marginTop: top, width, height }}
+              >
                 <svg
                   ref={svg}
                   width={width}
@@ -510,7 +568,12 @@ export function Chart(props: Props) {
                     {edited && (
                       <div
                         className="absolute"
-                        style={{ left: edited.x, top: edited.y, width: edited.w, height: edited.h }}
+                        style={{
+                          left: edited.x,
+                          top: edited.y,
+                          width: edited.w,
+                          height: edited.h,
+                        }}
                         data-testid="editor-anchor"
                       >
                         {editor}
@@ -530,8 +593,7 @@ export function Chart(props: Props) {
               </div>
             </div>
           </div>
-          <ZoomControls zoom={zoom} />
-        </div>
+        </ChartFrame>
       )}
     </ChartDrag>
   );

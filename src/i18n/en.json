@@ -160,8 +160,8 @@
   },
   "result": {
     "submit": "✓ Submit",
-    "empty": "Run to see the values",
     "case": "Case",
+    "step": "Step",
     "variables": "Variables",
     "output": "Output",
     "expected": "Expected",
@@ -551,24 +551,39 @@
     }
   },
   "run": {
-    "run": "▶ Run",
-    "replay": "↺ Replay",
-    "stop": "■ Stop",
+    "run": "Run",
+    "pause": "Pause",
+    "play": "Play",
+    "replay": "Replay",
+    "back": {
+      "label": "Back",
+      "help": "Back (←)"
+    },
+    "step": {
+      "label": "Step",
+      "help": "Step (→)"
+    },
+    "skip": {
+      "label": "Skip",
+      "help": "Skip (Ctrl/Cmd+→)"
+    },
+    "stop": "Stop",
+    "disabled": {
+      "notRunning": "Run the program first",
+      "firstStep": "This is the first step",
+      "ended": "The run has ended",
+      "preparing": "Getting the run ready…"
+    },
     "speeds": {
       "slow": "Slow",
       "normal": "Normal",
       "fast": "Fast"
     },
-    "back": "|◀ Back",
-    "play": "▶ Play",
-    "pause": "❚❚ Pause",
-    "step": "Step ▶|",
-    "skip": "Skip ▶▶",
+    "speed": "Speed",
     "position": {
       "text": "step {k} of {n}",
       "label": "Position"
     },
-    "speed": "Speed",
     "endless": "This run was stopped before it reached its end. {message}.",
     "narrate": {
       "enter": "Running {notation}",

@@ -6,6 +6,7 @@ import { validate } from "@/lang/validate";
 import type { NodeId } from "@/lang/types";
 import { isStatement, getOwner } from "@/lang/scope";
 import { useEditor } from "@/store/editor";
+import { useLayout } from "@/store/layout";
 import { currentMode } from "@/store/mode";
 import { useProgram } from "@/store/program";
 import { useProgress } from "@/store/progress";
@@ -34,10 +35,12 @@ function prepareRun(): boolean {
   return false;
 }
 
+/** Run, also `Watch this case`: selects `Result`, opening a collapsed panel, where the run is told. */
 export function startRun(opts?: { watch?: boolean }): void {
   if (!prepareRun()) return;
   useSubmission.getState().reset();
   useEditor.getState().setTab("result");
+  useLayout.getState().setCollapsed(false);
   void useRun.getState().run(opts);
 }
 

@@ -36,7 +36,7 @@ The Design artifact holds these pages:
 | `Block editor lines` | the block editor's lines, one per statement block definition |
 
 An issue or the spec names a design by its page and its title. For
-example: the design `5 Run: the moment on the chart, the state in Result`
+example: the design `20 Run: the controls over the chart, the step in Result`
 on the page `Screens`.
 
 ## Making a design
@@ -94,7 +94,6 @@ a screenshot can be laid beside its design.
 | 4E Build: after a list, what can be done with it               | `editor-list.png`        | `editor.md`, Value list; `blocks.md`, Value list entries |
 | 4F Build: an unnamed check, then And or Or                     | `editor-check.png`       | `chart.md`, Shapes; `editor.md`, Value list; `blocks.md`, Notation |
 | 4G Build: set one item of a list                               | `editor-item.png`        | `editor.md`, Value list; Name list; Explanation line |
-| 5 Run: the moment on the chart, the state in Result            | `run.png`                | `run.md`, Run bar; Path and marks; Narration; `pages.md`, Result tab |
 | 6 Submit: Wrong Answer, and a way to the cause                 | `wrong.png`              | `run.md`, Submission |
 | 7 Submit: Accepted, with what comes next                       | `accepted.png`           | `run.md`, Submission |
 | 8 Solution: read-only in the canvas                            | `solution.png`           | `pages.md`, Problem tab |
@@ -107,6 +106,8 @@ a screenshot can be laid beside its design.
 | 15 Build: a red dot, its message, and its fix                  | `diagnostic.png`         | `chart.md`, Editing on the chart |
 | 17 Playground program: a title, Run, and Export                | `playground-program.png` | `pages.md`, Pages and routes |
 | 18 Build: the + menu lists the program's own functions         | `block-menu-program.png` | `editor.md`, Block menu |
+| 19 Build: the run bar over the chart's top right               | `build.png`              | `pages.md`, Page layout; Result tab; `run.md`, Run bar |
+| 20 Run: the controls over the chart, the step in Result        | `run.png`                | `run.md`, Run bar; Path and marks; Narration; `pages.md`, Result tab |
 
 A design with no screenshot draws a screen that isn't built yet.
 

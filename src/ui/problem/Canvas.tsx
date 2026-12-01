@@ -1,6 +1,6 @@
-// The canvas: the solution band when the solution is shown, the path bar, the chart, while
-// running the narration line, and the run bar. The Input chart nodes show the chosen case and list
-// every case.
+// The canvas: the solution band when the solution is shown, the chart with the run bar over its
+// top right, and below the chart the bar of the path bar and the zoom. The Input chart nodes show
+// the chosen case and list every case.
 import { useCallback, useMemo } from "react";
 import type { Challenge } from "@/challenges";
 import { caseInputs } from "@/challenges/cases";
@@ -11,7 +11,7 @@ import { canEdit, isRunMode, useMode, type Mode } from "@/store/mode";
 import { useProgram } from "@/store/program";
 import { useShallow } from "zustand/react/shallow";
 import { useRun, type RunState } from "@/store/run";
-import { Chart } from "@/ui/chart/Chart";
+import { Chart, ChartFrame } from "@/ui/chart/Chart";
 import type { Moves } from "@/ui/chart/drag";
 import { layout, type ChartLayout } from "@/ui/chart/layout";
 import { measureText, useFontLoads } from "@/ui/chart/measure";
@@ -22,12 +22,11 @@ import { apply } from "@/ui/editor/edits";
 import { accepts, tryMove } from "@/ui/editor/moves";
 import { DiagnosticMessage, flaggedOwners } from "@/ui/editor/diagnostics";
 import { BlockEditor } from "@/ui/editor/BlockEditor";
-import { cn } from "@/lib/utils";
 import { Button } from "@/ui/primitives/button";
 import { narratePosition } from "@/ui/run/narrate";
 import { caseText } from "./caseText";
 import { clickChartNode } from "./actions";
-import { RunBar } from "./RunBar";
+import { RUN_BAR_ROOM, RunBar } from "./RunBar";
 
 /** Leaves the solution and replaces the learner's program with it, as one undoable edit. */
 function loadSolution(challenge: Challenge): void {
@@ -74,12 +73,15 @@ type ShownRun = Pick<
   | "breakpoint"
 >;
 
-/** What the chart draws and says in run mode; in build mode the editor shows a diagnostic. */
+/**
+ * What the chart draws in run mode, and whether the run stopped on an error there; in build mode
+ * the editor shows a diagnostic.
+ */
 function useRunPaint(
   chart: ChartLayout | null,
   program: Program,
   mode: Mode,
-): { paint?: Paint; narration: Narrated | null } {
+): { paint?: Paint; failed: boolean } {
   const run: ShownRun = useRun(
     useShallow((s) => ({
       status: s.status,
@@ -98,7 +100,7 @@ function useRunPaint(
     })),
   );
   return useMemo(() => {
-    if (!chart || !isRunMode(mode)) return { narration: null };
+    if (!chart || !isRunMode(mode)) return { failed: false };
     const painted = paint(chart, {
       finished: run.status === "done",
       activeId: run.activeId,
@@ -107,33 +109,8 @@ function useRunPaint(
       marks: run.marks,
       breakpoint: run.breakpoint,
     });
-    const told = narratePosition(run, program);
-    const narration = told && {
-      text: t(told.narration.key, told.narration.params),
-      error: told.error,
-    };
-    return { paint: painted, narration };
+    return { paint: painted, failed: narratePosition(run, program)?.error ?? false };
   }, [chart, run, program, mode]);
-}
-
-/** The sentence of the run's position, and whether it is an error's message. */
-type Narrated = { text: string; error: boolean };
-
-/** The narration line between the chart and the run bar: one sentence, in one place. */
-function NarrationLine({ narration }: { narration: Narrated | null }) {
-  return (
-    <p
-      role="status"
-      aria-live="polite"
-      data-testid={narration?.error ? "run-error" : "narration"}
-      className={cn(
-        "min-h-10 shrink-0 border-t bg-muted/30 px-4 py-2.5 text-[0.95rem]",
-        narration?.error && "text-destructive",
-      )}
-    >
-      {narration?.text}
-    </p>
-  );
 }
 
 export function Canvas({ challenge }: { challenge?: Challenge }) {
@@ -171,7 +148,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
       },
     [challenge, selectCase],
   );
-  const { paint: painted, narration: narrated } = useRunPaint(chart, mine, mode);
+  const { paint: painted, failed } = useRunPaint(chart, mine, mode);
   const empty = mine.main.length === 0;
   const flags = useMemo(() => {
     const flagged = flaggedOwners(mine, typing);
@@ -208,10 +185,9 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   );
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col" data-testid="canvas" data-canvas>
+    <section className="@container flex min-w-0 flex-1 flex-col" data-testid="canvas">
       {shown && <SolutionBand challenge={challenge} />}
-      <PathBar />
-      {chart && (
+      {chart ? (
         <Chart
           key={solution ? "solution" : "mine"}
           chart={chart}
@@ -220,15 +196,18 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
           onSelect={clickChartNode}
           cases={readOnly ? undefined : cases}
           paint={painted}
-          failed={narrated?.error ?? false}
+          failed={failed}
           connector={readOnly ? undefined : connector}
           moves={readOnly ? undefined : moves}
           flags={readOnly ? undefined : flags}
           editor={readOnly || !selectedId || !editing ? undefined : <BlockEditor id={selectedId} />}
+          overlay={<RunBar />}
+          overlayRoom={RUN_BAR_ROOM}
+          bar={<PathBar />}
         />
+      ) : (
+        <ChartFrame overlay={<RunBar />} bar={<PathBar />} />
       )}
-      {isRunMode(mode) && <NarrationLine narration={narrated} />}
-      <RunBar />
     </section>
   );
 }
