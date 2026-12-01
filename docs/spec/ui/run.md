@@ -7,11 +7,24 @@ shows, the call stack, and the submission.
 
 ## Run bar
 
-The run bar at the foot of the canvas holds the run's controls, because
-they are too long to float over the chart's corner without covering a
-loop's back edge.
+The run bar holds the run's controls. It floats over the chart's top
+right, so the controls stand beside the chart they drive. These were
+rejected:
 
-In build mode, the run bar holds `▶ Run`.
+- a band above the chart that holds the controls, because it takes
+  height from the chart and moves the chart when a run starts
+- a bar at the foot of the canvas, because the controls overflow it when
+  the learner widens the panel, and the narration it held stood apart
+  from the values it names (Narration)
+
+The run bar fits over the chart's corner because `Back`, `Step`,
+`Step over`, and `Skip` are icons and the speed is one menu (Controls).
+
+The chart keeps a margin above it at least as high as the run bar in run
+mode, so on open the run bar covers no part of the chart, and the chart
+stays in place when a run starts. A scroll carries the chart under the
+run bar. A margin only where the run bar would cover a chart node was
+rejected, so every chart starts at the same height.
 
 ### Starting a run
 
@@ -33,6 +46,10 @@ When no diagnostic is present, `Run` pre-runs the program
 (`interpreter.md`, Steps and batches) with the Input chart nodes' values
 and puts the page in run mode.
 
+`Run` selects the `Result` tab, and it opens the panel when the panel is
+collapsed (`pages.md`, Panel, Tabs), because the narration and the values
+of the run are there.
+
 Run mode disables editing. Editing stays disabled while paused, because
 an edited program replayed to the same step arrives somewhere else, and
 resynchronizing by node id breaks on the edited block.
@@ -43,32 +60,64 @@ and persists under `algoflow:layout`.
 A run starts playing, except that a run started by `Watch this case`
 starts paused (Submission, Watching a case).
 
-A run whose pre-run ends in `E_EVENT_LIMIT` reports it before playback.
-`run.endless` says that the run was stopped before it reached its end. A
-notice that the run never reached its end was rejected, because a run
-that is only long would send the learner looking for a loop that doesn't
-end.
+A run whose pre-run ends in `E_EVENT_LIMIT` reports it before playback,
+in the run bar under the position bar. `run.endless` says that the run
+was stopped before it reached its end. A notice that the run never
+reached its end was rejected, because a run that is only long would send
+the learner looking for a loop that doesn't end.
 
 `run.endless` is followed by the error's message (`pages.md`, Messages).
 The message holds the hint, so the catalog holds the hint once.
 
-### Controls in run mode
+### Controls
 
-In run mode, the run bar holds, from its left:
+The run bar's first row holds, from its left:
 
-- one play button in place of `▶ Run`: `❚❚ Pause` while playing,
-  `▶ Play` while paused, and `↺ Replay` at the run's last step, which
-  seeks to step 0 and plays
-- `|◀ Back`, `Step ▶|`, `Step over`, and `Skip ▶▶` (`interpreter.md`,
-  Controls)
-- the position bar `step k of N`, which the learner can drag to any step
-- the speed, as three choices: `Slow`, `Normal`, and `Fast`
-- `■ Stop`
+- the play button: `Run` in build mode, and in run mode `Pause` while
+  playing, `Play` while paused, and `Replay` at the run's last step,
+  which seeks to step 0 and plays
+- `Back`, `Step`, `Step over`, and `Skip` (`interpreter.md`, Controls)
+- `Stop`
+- the speed
 
 `Run` and `Play` are one button because both start playback, so the
 button pressed to start is the one that pauses.
 
+`Stop` stands away from the play button, so a press meant for `Pause`
+doesn't end the run.
+
 `Stop` returns to build mode.
+
+`Back`, `Step`, `Step over`, and `Skip` are icons, and their tooltips
+give their names and keys (`pages.md`, Keyboard).
+
+The `run.*` labels hold no symbol, because the run bar draws each
+control's symbol as an icon.
+
+In build mode, the run bar shows the same buttons, and it disables
+`Back`, `Step`, `Step over`, `Skip`, and `Stop`, so no button moves when
+a run starts. A smaller run bar in build mode, of `Run` and the speed
+alone, was rejected, because the play button would then either float
+away from the chart's right edge or move when a run starts.
+
+A disabled button's tooltip says why it can't act, because a disabled
+button gives no reason.
+
+In run mode, a second row holds the position bar, which the learner can
+drag to any step, and `step k of N`. The run bar keeps its top edge, so
+the first row stays in place.
+
+The speed is one button that names the current speed and opens a menu
+of `Slow`, `Normal`, and `Fast`. It works in build mode too. A button
+that moves to the next speed on each press was rejected, because it
+doesn't show which speed a press leads to.
+
+In a canvas narrower than 800 px, `Stop` and the speed show their icons
+without their words, so the run bar covers less of the chart.
+
+A `Run` in the taken-path color or the selection color was rejected,
+because those colors mark the path (Path and marks) and the current
+chart node.
 
 Once the run has ended, in `done` or `error`, clicking a chart node also
 returns to build mode and opens its owner's editor. A click edits after
@@ -173,13 +222,15 @@ stack). These alternatives were rejected:
 - a badge with the loop variable beside a loop's check, because it would
   be out of view while a long body runs and, for a `while`, would need a
   guess of what to show
-- a card at the chart's top right, because it covers `Yes` branches
+- a card of values at the chart's top right, because it covers `Yes`
+  branches. The run bar stands at that corner because its controls fit
+  in one or two rows (Run bar), which a card of every variable doesn't.
 - an output strip beside `End`, because it is out of view in a long chart
 - a trace table, because it serves instructors, not learners
 
 ## Narration
 
-In run mode, the narration line describes the event of the step
+In run mode, the narration describes the event of the step
 (`lastEvent`) in one sentence (`run.narrate.*`):
 
 | What happened | Sentence |
@@ -196,10 +247,15 @@ In run mode, the narration line describes the event of the step
 | the end of the run | `Finished in 124 steps` |
 | an error | the message (`pages.md`, Messages) |
 
-The narration line is one line between the chart and the run bar. A
-tooltip beside the current chart node was rejected, because it would
-move with every step, cover the chart node it describes, and leave the
-view near an edge.
+The narration stands in the `Result` tab, above `Variables`
+(`pages.md`, Panel, Result tab), because it names the values that
+`Variables` shows. These were rejected:
+
+- a narration line under the chart, because it stands apart from those
+  values
+- a tooltip beside the current chart node, because it would move with
+  every step, cover the chart node it describes, and leave the view near
+  an edge
 
 Values are written as `pages.md`, Values on one line, states.
 
@@ -236,7 +292,7 @@ A list that no variable of that frame references is `a list`
 A runtime error:
 
 - outlines the failing chart node in the error color
-- shows the message (`pages.md`, Messages) in the narration line, in the
+- shows the message (`pages.md`, Messages) in the narration, in the
   error color
 - stops playback
 - leaves the path bar on the failing frame's stack

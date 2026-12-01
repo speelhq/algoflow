@@ -9,7 +9,7 @@ the verification.
 
 ## Charts and the path bar
 
-The canvas shows one chart or attribute table, and the path bar above it
+The canvas shows one chart or attribute table, and the path bar below it
 lists every chart and attribute table and shows the path to the one
 shown.
 
@@ -66,9 +66,13 @@ parameters is where a beginner learns what a parameter is.
 
 ### The path bar
 
-The path bar is always present above the chart. Hiding it while `main`
-is the only chart was rejected, because it would take the `▾` list,
-with `Add function`, off the page.
+The path bar is always present. Hiding it while `main` is the only
+chart was rejected, because it would take the `▾` list, with
+`Add function`, off the page.
+
+The path bar stands at the left of the bar below the chart (`pages.md`,
+Page layout), because the run bar takes the chart's top right (`run.md`,
+Run bar).
 
 The path bar holds two things:
 
@@ -301,7 +305,8 @@ vertically. Fitting never enlarges the chart, because a chart of three
 chart nodes fitted to 960 px would draw its text larger than anything
 else on the page.
 
-The controls in the chart's corner:
+The zoom's controls, at the right of the bar below the chart, apart
+from the run bar that takes the chart's top right (`run.md`, Run bar):
 
 - `−` and `+` zoom the chart by a factor of 1.25 per click, between
   25 % and 200 %
