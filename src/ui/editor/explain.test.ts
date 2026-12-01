@@ -1,11 +1,12 @@
-// The explanation line explains what the list highlights or the caret is in.
+// The explanation line explains what the list highlights or the caret is in, its code marked
+// (`pages.md`, Typefaces).
 import { describe, expect, it } from "vitest";
 import type { Kind } from "@/lang/types";
 import { ast } from "@/blocks/testing";
 import { joinSpans } from "@/ui/chart/text";
 import { allEntries, exprLabel, createEntryExpr } from "./entries";
 import type { TextLine } from "./caret";
-import { explainEditor, explainLine, explainVariable } from "./explain";
+import { explainEditor, explainLine, explainVariable, type ExplanationSpan } from "./explain";
 import type { LineContext } from "./choices";
 
 const { assign, num, bin, v, for_, print, empty, program } = ast;
@@ -25,7 +26,11 @@ const ctx: LineContext = {
 const textLine = (text: string): TextLine => ({ text, start: text.length, end: text.length });
 
 const nameAndText = (explained: ReturnType<typeof explainLine>) =>
-  explained && [joinSpans(explained.name), explained.spans.map((span) => span.text).join("")];
+  explained && [joinSpans(explained.name), joinSpans(explained.spans)];
+
+/** The texts of the spans that are code. */
+const codeTexts = (spans: readonly ExplanationSpan[]) =>
+  spans.filter((span) => span.code).map((span) => span.text);
 
 const target = print(empty());
 const p = program(
@@ -45,7 +50,8 @@ describe("explanation line", () => {
       target.id,
     );
     expect(explained && joinSpans(explained.name)).toBe("Remainder");
-    expect(explained?.spans.at(-2)).toEqual({ text: "%", key: true });
+    expect(explained?.spans.at(-2)).toEqual({ text: "%", code: true });
+    expect(explained?.name.some((span) => span.code)).toBe(false);
     expect(nameAndText(explained)?.[1]).toMatch(/is 1\. Type %\.$/);
     const text = allEntries().find((entry) => entry.id === "str");
     if (!text) throw new Error("no Text");
@@ -56,29 +62,44 @@ describe("explanation line", () => {
   it("a loop's variable first gets a value in the loop around the statement, not an earlier one", () => {
     const read = print(v("i"));
     const p2 = program([for_("i", num(0), num(3), []), for_("i", num(5), num(8), [read])]);
-    expect(explainVariable(p2, read.id, "i")).toBe(
+    expect(joinSpans(explainVariable(p2, read.id, "i"))).toBe(
       "A number variable. It first gets a value in: i ← 5.",
     );
   });
 
   it("a variable: its kind and where it first gets a value; an input; a new name", () => {
-    expect(explainVariable(p, target.id, "i")).toBe(
-      "A number variable. It first gets a value in: i ← 1.",
-    );
-    expect(explainVariable(p, target.id, "total")).toBe(
+    const variable = explainVariable(p, target.id, "i");
+    expect(joinSpans(variable)).toBe("A number variable. It first gets a value in: i ← 1.");
+    // The statement is code, and the kind is a word.
+    expect(codeTexts(variable)).toEqual(["i ← 1"]);
+    expect(joinSpans(explainVariable(p, target.id, "total"))).toBe(
       "A number variable. It first gets a value in: total ← 0.",
     );
-    expect(explainVariable(p, target.id, "n")).toBe("A number input of the problem.");
-    expect(explainVariable(p, target.id, "found")).toBe(
+    const input = explainVariable(p, target.id, "n");
+    expect(joinSpans(input)).toBe("A number input of the problem.");
+    expect(codeTexts(input)).toEqual([]);
+    const fresh = explainVariable(p, target.id, "found");
+    expect(joinSpans(fresh)).toBe(
       "Choosing it makes a new variable found, which gets its value here.",
     );
+    expect(codeTexts(fresh)).toEqual(["found"]);
+    const named = explainLine(textLine("i"), ctx, { type: "variable", name: "i" }, p, target.id);
+    expect(named?.name).toEqual([{ text: "i", variable: true, code: true }]);
   });
 
   it("inside an operation's slot: its name and its template with that slot underlined", () => {
     const explained = explainLine(textLine("total + "), ctx, undefined, p, target.id);
     expect(nameAndText(explained)).toEqual(["Add", "total + value"]);
     // The empty slot is its hint, gray, and the caret's slot is underlined.
-    expect(explained?.spans.at(-1)).toEqual({ text: "value", hint: true, underline: true });
+    expect(explained?.spans.at(-1)).toEqual({
+      text: "value",
+      hint: true,
+      underline: true,
+      code: true,
+    });
+    // The operation's name is words, and its notation is code.
+    expect(explained?.name.some((span) => span.code)).toBe(false);
+    expect(explained?.spans.every((span) => span.code)).toBe(true);
     // A slot's value is parenthesized as the chart parenthesizes it.
     expect(nameAndText(explainLine(textLine("(i+n)//"), ctx, undefined, p, target.id))).toEqual([
       "Whole-number quotient",
@@ -101,7 +122,7 @@ describe("explanation line", () => {
     const [one, two] = [createEntryExpr(blank), createEntryExpr(blank)];
     expect(exprLabel(one, lists.kinds)).toBe("Empty list");
     const explained = explainLine(textLine(""), ctx, { type: "entry", entry: blank }, p, target.id);
-    expect(explained?.spans.filter((span) => "key" in span)).toEqual([{ text: "[]", key: true }]);
+    expect(explained && codeTexts(explained.spans)).toEqual(["[]"]);
     // Each made list has its own items, none shared with the block definition.
     expect(Reflect.get(one, "items")).not.toBe(Reflect.get(two, "items"));
   });
@@ -110,19 +131,23 @@ describe("explanation line", () => {
     const fn = { name: "double", params: ["x", "times"] };
     const explained = explainLine(textLine(""), ctx, { type: "function", fn }, p, target.id);
     expect(explained?.name).toEqual([
-      { text: "double(" },
-      { text: "x", hint: true },
-      { text: ", " },
-      { text: "times", hint: true },
-      { text: ")" },
+      { text: "double(", code: true },
+      { text: "x", hint: true, code: true },
+      { text: ", ", code: true },
+      { text: "times", hint: true, code: true },
+      { text: ")", code: true },
     ]);
   });
 
   it("a word that matches nothing: the closest name, or that nothing is like it", () => {
-    expect(nameAndText(explainLine(textLine("totl"), ctx, undefined, p, target.id))).toEqual([
-      "totl",
-      "Did you mean total?",
-    ]);
+    const typo = explainLine(textLine("totl"), ctx, undefined, p, target.id);
+    expect(nameAndText(typo)).toEqual(["totl", "Did you mean total?"]);
+    // The word typed and the closest name are code.
+    expect(typo && [...codeTexts(typo.name), ...codeTexts(typo.spans)]).toEqual(["totl", "total"]);
+    // An entry's label is words.
+    const label = explainLine(textLine("Trux"), ctx, undefined, p, target.id);
+    expect(label && joinSpans(label.spans)).toBe("Did you mean True?");
+    expect(label && codeTexts(label.spans)).toEqual([]);
     expect(nameAndText(explainLine(textLine("zzz"), ctx, undefined, p, target.id))?.[1]).toBe(
       "Nothing has this name. Check the spelling, or choose from the list.",
     );
@@ -137,12 +162,7 @@ describe("the explanation line on the editor itself (editor.md, Explanation line
   it("names Enter and Esc as the ways to close the editor, and how to remove the block", () => {
     const { name, spans } = explainEditor();
     expect(name).toEqual([]);
-    expect(spans.filter((span) => "key" in span).map((span) => span.text)).toEqual([
-      "Enter",
-      "Esc",
-      "Enter",
-      "Delete",
-    ]);
+    expect(codeTexts(spans)).toEqual(["Enter", "Esc", "Enter", "Delete"]);
     expect(spans.map((span) => span.text).join("")).toContain("click Delete (the trash icon)");
   });
 });

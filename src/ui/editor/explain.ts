@@ -1,6 +1,7 @@
 // The explanation line at the foot of the editor: what the list highlights or the caret
-// is in, as a name and spans of text; undefined leaves the block's help.
-import { errorText, t } from "@/i18n/t";
+// is in, as a name and spans of text, each span marked when it is code; undefined leaves the
+// block's help.
+import { errorText, t, type MessageKey, type Params } from "@/i18n/t";
 import { firstSetters, variableKinds, type Kinds } from "@/lang/kinds";
 import type { Diagnostic, Expr, Name, Kind, NodeId, Program } from "@/lang/types";
 import { findVisibleLoop, getHoldingRoutine } from "@/lang/scope";
@@ -19,15 +20,33 @@ import { exprLabel } from "./entries";
 import { caretMatches, caretOperation, caretWordRows, wordAt, type TextLine } from "./caret";
 import { PARENTHESES_KEY, type LineContext, type Row } from "./choices";
 import { blockNotation } from "@/blocks/registry";
+import { toSentenceParts } from "@/ui/text/sentence";
 
-/** A span of an explanation: a span of a block's text, or a key to type. */
-export type ExplanationSpan = NotationSpan | { text: string; key: true };
+/**
+ * A span of an explanation, marked `code` when it is code, drawn in JetBrains Mono: a key to type,
+ * a variable's or a function's name, an operation's notation, the statement where a variable first
+ * gets a value, a word that matches nothing, and the closest name to it (`pages.md`, Typefaces).
+ * Any other span is words.
+ */
+export type ExplanationSpan = NotationSpan & { code?: true };
 
 export type Explanation = {
   /** What is explained: a name, as spans, a variable's drawn as a variable; none for a refusal. */
-  name: NotationSpan[];
+  name: ExplanationSpan[];
   spans: ExplanationSpan[];
 };
+
+/** Spans as code. */
+function asCode(spans: readonly NotationSpan[]): ExplanationSpan[] {
+  return spans.map((span) => ({ ...span, code: true }));
+}
+
+/** A sentence of the catalog, each parameter that holds code marked as code. */
+function sentenceSpans(key: MessageKey, params: Params = {}): ExplanationSpan[] {
+  return toSentenceParts(key, params).map((part) =>
+    part.code ? { text: part.text, code: true } : { text: part.text },
+  );
+}
 
 /** A draft that Run or Submit led to: its error's message (`editor.md`, Value line, Drafts). */
 export function explainDraft(diagnostic: Diagnostic): Explanation {
@@ -47,7 +66,7 @@ export function helpSpans(text: string): ExplanationSpan[] {
   return text
     .split("`")
     .map((piece, i): ExplanationSpan =>
-      i % 2 === 1 ? { text: piece, key: true } : { text: piece },
+      i % 2 === 1 ? { text: piece, code: true } : { text: piece },
     )
     .filter((span) => span.text !== "");
 }
@@ -56,30 +75,32 @@ export function helpSpans(text: string): ExplanationSpan[] {
 export const kindName = (kind: Kind) => t(`editor.kind.${kind}`);
 
 /** A variable of the routine that holds statement `at`: its kind and where it is first set. */
-export function explainVariable(program: Program, at: NodeId, name: Name): string {
+export function explainVariable(program: Program, at: NodeId, name: Name): ExplanationSpan[] {
   const routine = getHoldingRoutine(program, at);
   const def = getRoutineDef(program, routine);
   const kind = variableKinds(program, routine).get(name);
   if (def === "main") {
     const input = program.inputs.find((candidate) => candidate.name === name);
-    if (input) return t("editor.explain.input", { kind: kindName(input.kind) });
-  } else if (def.params.includes(name)) return t("editor.explain.parameter");
+    if (input) return sentenceSpans("editor.explain.input", { kind: kindName(input.kind) });
+  } else if (def.params.includes(name)) return sentenceSpans("editor.explain.parameter");
   // A loop's variable is visible only inside its loop, which first gives it a value.
   const setter = findVisibleLoop(program, at, name) ?? firstSetters(program, routine).get(name);
-  if (!setter) return t("editor.explain.newVariable", { name });
+  if (!setter) return sentenceSpans("editor.explain.newVariable", { name });
   // A counted loop's notation is its init, where its variable first gets a value.
   const statement = notationText(setter, program);
   return kind
-    ? t("editor.explain.variable", { kind: kindName(kind), statement })
-    : t("editor.explain.variablePlain", { statement });
+    ? sentenceSpans("editor.explain.variable", { kind: kindName(kind), statement })
+    : sentenceSpans("editor.explain.variablePlain", { statement });
 }
 
 /** A name a list offers: a variable of the routine, or a new one it makes. */
 function explainName(program: Program, at: NodeId, name: Name, isNew: boolean): Explanation {
-  const text = isNew
-    ? t("editor.explain.newVariable", { name })
-    : explainVariable(program, at, name);
-  return { name: [{ text: name, variable: true }], spans: [{ text }] };
+  return {
+    name: [{ text: name, variable: true, code: true }],
+    spans: isNew
+      ? sentenceSpans("editor.explain.newVariable", { name })
+      : explainVariable(program, at, name),
+  };
 }
 
 /** A help followed, when keys insert what it explains, by how to type them. */
@@ -104,7 +125,7 @@ function explainRow(row: Row, program: Program, at: NodeId): Explanation {
         spans: typedHelp(t("editor.parentheses.help"), PARENTHESES_KEY),
       };
     case "function":
-      return { name: functionLabel(row.fn), spans: [{ text: t("editor.ownFunction") }] };
+      return { name: asCode(functionLabel(row.fn)), spans: [{ text: t("editor.ownFunction") }] };
   }
 }
 
@@ -134,26 +155,29 @@ function distance(a: string, b: string): number {
 
 /**
  * The closest name to a word that matches nothing, among the rows it can name: one letter in three
- * may differ, one at least (`editor.md`, Value line, Words).
+ * may differ, one at least (`editor.md`, Value line, Words). A variable's or a function's name is
+ * code, and an entry's label is words.
  */
-function closestName(word: string, rows: readonly Row[]): string | undefined {
+function closestName(
+  word: string,
+  rows: readonly Row[],
+): { name: string; code: boolean } | undefined {
   const allowed = Math.max(1, Math.floor(word.length / 3));
-  let best: { name: string; d: number } | undefined;
+  let best: { name: string; code: boolean; d: number } | undefined;
   for (const row of rows) {
-    const names =
+    const named =
       row.type === "variable"
-        ? [row.name]
+        ? { name: row.name, code: true }
         : row.type === "entry"
-          ? [row.entry.label]
+          ? { name: row.entry.label, code: false }
           : row.type === "function"
-            ? [row.fn.name]
-            : [];
-    for (const name of names) {
-      const d = distance(word, name);
-      if (d <= allowed && (!best || d < best.d)) best = { name, d };
-    }
+            ? { name: row.fn.name, code: true }
+            : undefined;
+    if (!named) continue;
+    const d = distance(word, named.name);
+    if (d <= allowed && (!best || d < best.d)) best = { ...named, d };
   }
-  return best?.name;
+  return best && { name: best.name, code: best.code };
 }
 
 /**
@@ -207,12 +231,12 @@ export function explainLine(
   if (word !== "" && caretMatches(line, ctx).length === 0) {
     const closest = closestName(word, caretWordRows(line, ctx));
     return {
-      name: [{ text: word }],
-      spans: [
-        {
-          text: closest ? t("editor.didYouMean", { name: closest }) : t("editor.nothingLike"),
-        },
-      ],
+      name: [{ text: word, code: true }],
+      spans: closest
+        ? sentenceSpans("editor.didYouMean", { name: closest.name }).map((span) =>
+            closest.code || !span.code ? span : { text: span.text },
+          )
+        : sentenceSpans("editor.nothingLike"),
     };
   }
   if (highlighted) return explainRow(highlighted, program, at);
@@ -231,6 +255,6 @@ export function explainOperation(
 ): Explanation {
   return {
     name: [{ text: exprLabel(inside.operation, kinds) }],
-    spans: operationSpans(inside.operation, inside.value, program),
+    spans: asCode(operationSpans(inside.operation, inside.value, program)),
   };
 }

@@ -597,7 +597,7 @@
       "loop": "Pass {pass}: {what} is {value}",
       "loopPlain": "Pass {pass}",
       "print": "Printed \"{text}\"",
-      "call": "Calling {fn}({args})",
+      "call": "Calling {call}",
       "return": "{fn} returned {value}",
       "done": "Finished in {steps} steps",
       "difference": {

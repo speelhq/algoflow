@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flatten } from "./flatten";
-import { errorText, getLocale, interpolate, setLocale, t, type MessageKey } from "./t";
+import { errorText, getLocale, interpolate, setLocale, t, tParts, type MessageKey } from "./t";
 
 describe("t", () => {
   afterEach(() => {
@@ -23,6 +23,18 @@ describe("t", () => {
   it("interpolates {name} params and leaves unknown placeholders alone", () => {
     expect(t("error.E_KEY", { key: 7 })).toBe("Key 7 does not exist");
     expect(interpolate("{a} and {b}", { a: "x" })).toBe("x and {b}");
+  });
+
+  it("cuts a text into its own words and each parameter's value, which join into t()'s text", () => {
+    const params = { what: "nums[2]", value: 5 };
+    const parts = tParts("run.narrate.read", params);
+    expect(parts).toEqual([
+      { text: "Read " },
+      { text: "nums[2]", param: "what" },
+      { text: ": " },
+      { text: "5", param: "value" },
+    ]);
+    expect(parts.map((part) => part.text).join("")).toBe(t("run.narrate.read", params));
   });
 
   it("does not read placeholders from Object.prototype", () => {

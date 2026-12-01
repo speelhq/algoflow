@@ -30,7 +30,14 @@ import { Popover } from "@/ui/primitives/popover";
 import { DiagnosticMessage, editorDiagnostics, ledDraft } from "./diagnostics";
 import { apply, applyTyped } from "./edits";
 import { EditorList } from "./EditorList";
-import { explainDraft, explainEditor, explainLine, helpSpans, type Explanation } from "./explain";
+import {
+  explainDraft,
+  explainEditor,
+  explainLine,
+  helpSpans,
+  type Explanation,
+  type ExplanationSpan,
+} from "./explain";
 import {
   editedLines,
   fieldBeside,
@@ -72,6 +79,7 @@ import {
   type Transition,
 } from "./session";
 import { Spans } from "./Spans";
+import { Code } from "@/ui/text/Code";
 import { ValueLine } from "./ValueLine";
 import { EDITOR_GAP, EDITOR_HEIGHT, EDITOR_WIDTH } from "./size";
 
@@ -421,24 +429,39 @@ function Body(props: {
       >
         {explanation.name.length > 0 && (
           <span className="font-semibold">
-            <Spans spans={explanation.name} />
+            <ExplanationSpans spans={explanation.name} />
           </span>
         )}
         <span>
-          {explanation.spans.map((span, i) =>
-            "key" in span ? (
-              // oxlint-disable-next-line react/no-array-index-key -- spans are positional
-              <span key={i} className="rounded bg-muted px-1 font-mono text-[0.8rem]">
-                {span.text}
-              </span>
-            ) : (
-              // oxlint-disable-next-line react/no-array-index-key -- spans are positional
-              <Spans key={i} spans={[span]} />
-            ),
-          )}
+          <ExplanationSpans spans={explanation.spans} />
         </span>
       </PopoverPrimitive.Description>
     </div>
+  );
+}
+
+/**
+ * The explanation line's spans: its words in Geist, and its code in JetBrains Mono, each run of
+ * code spans drawn as one piece of code.
+ */
+function ExplanationSpans({ spans }: { spans: readonly ExplanationSpan[] }) {
+  const runs: { code: boolean; spans: ExplanationSpan[] }[] = [];
+  for (const span of spans) {
+    const code = span.code === true;
+    const last = runs.at(-1);
+    if (last?.code === code) last.spans.push(span);
+    else runs.push({ code, spans: [span] });
+  }
+  return runs.map((run, i) =>
+    run.code ? (
+      // oxlint-disable-next-line react/no-array-index-key -- runs are positional
+      <Code key={i}>
+        <Spans spans={run.spans} />
+      </Code>
+    ) : (
+      // oxlint-disable-next-line react/no-array-index-key -- runs are positional
+      <Spans key={i} spans={run.spans} />
+    ),
   );
 }
 

@@ -12,6 +12,7 @@ import { valueAt } from "@/runtime/refs";
 import type { Done, Frame, Ref, State } from "@/runtime/types";
 import type { StepEvent } from "@/store/steps";
 import { exprText, notationText, SEPARATOR, valueText } from "@/ui/chart/text";
+import { toSentenceParts, type SentencePart } from "@/ui/text/sentence";
 
 export type Narration = { key: MessageKey; params: Params };
 
@@ -148,14 +149,10 @@ export function narrate(event: StepEvent, ctx: NarrateContext): Narration {
         : { key: "run.narrate.loopPlain", params: { pass: ctx.pass ?? 1 } };
     case "print":
       return { key: "run.narrate.print", params: { text: event.text } };
-    case "call":
-      return {
-        key: "run.narrate.call",
-        params: {
-          fn: event.fn,
-          args: event.args.map((arg) => valueText(arg, heap)).join(SEPARATOR),
-        },
-      };
+    case "call": {
+      const args = event.args.map((arg) => valueText(arg, heap)).join(SEPARATOR);
+      return { key: "run.narrate.call", params: { call: `${event.fn}(${args})` } };
+    }
     case "return":
       return {
         key: "run.narrate.return",
@@ -209,4 +206,13 @@ export function narratePosition(position: Position, program: Program): Told | nu
   if (!lastEvent || !state) return null;
   const { frame, pass } = position;
   return { narration: narrate(lastEvent, { program, state, frame, pass }), error: false };
+}
+
+/**
+ * The sentence of a position as its words and its code (`pages.md`, Typefaces); an error's
+ * message is words throughout, as the block editor and the chart draw it.
+ */
+export function toNarrationParts(told: Told): SentencePart[] {
+  const { key, params } = told.narration;
+  return told.error ? [{ text: t(key, params), code: false }] : toSentenceParts(key, params);
 }

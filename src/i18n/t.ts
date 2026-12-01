@@ -29,25 +29,55 @@ export function getLocale(): Locale {
   return current;
 }
 
-/** Replaces each `{name}` with `fill(name)`; a placeholder `fill` has no text for stays as written. */
-function fillPlaceholders(text: string, fill: (name: string) => string | undefined): string {
-  return text.replace(/\{(\w+)\}/g, (match, name: string) => fill(name) ?? match);
+/** A piece of a catalog text: the text's own words, or the value of the parameter `param`. */
+export type TextPart = { text: string; param?: string };
+
+/**
+ * `text` cut into its own words and the value of each `{name}` placeholder that `params` holds; a
+ * placeholder `params` has no value for stays as written. Empty pieces are left out.
+ */
+function toTextParts(text: string, params: Params): TextPart[] {
+  const parts: TextPart[] = [];
+  let at = 0;
+  for (const match of text.matchAll(/\{(\w+)\}/g)) {
+    const [whole, name = ""] = match;
+    parts.push({ text: text.slice(at, match.index) });
+    parts.push(
+      Object.hasOwn(params, name) ? { text: String(params[name]), param: name } : { text: whole },
+    );
+    at = match.index + whole.length;
+  }
+  parts.push({ text: text.slice(at) });
+  return parts.filter((part) => part.text !== "");
 }
 
 export function interpolate(text: string, params?: Params): string {
   if (!params) return text;
-  return fillPlaceholders(text, (name) =>
-    Object.hasOwn(params, name) ? String(params[name]) : undefined,
-  );
+  return toTextParts(text, params)
+    .map((part) => part.text)
+    .join("");
 }
 
-export function t(key: MessageKey, params?: Params): string {
+/** The text of `key` in the current locale, else in `en`, else the key itself. */
+function catalogText(key: MessageKey): string {
   const text = catalogs[current][key] ?? catalogs.en[key];
   if (text === undefined) {
     if (DEV) console.warn(`i18n: unknown key "${key}"`);
     return key;
   }
-  return interpolate(text, params);
+  return text;
+}
+
+export function t(key: MessageKey, params?: Params): string {
+  return interpolate(catalogText(key), params);
+}
+
+/**
+ * The text that `t(key, params)` returns, cut into the text's own words and each parameter's
+ * value, so a sentence can draw a parameter apart from its words.
+ */
+export function tParts(key: MessageKey, params: Params): TextPart[] {
+  return toTextParts(catalogText(key), params);
 }
 
 /** The prefix of every catalog key of a block, through which the key check names them. */
