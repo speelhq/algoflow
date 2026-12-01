@@ -271,13 +271,13 @@ describe("the operation the explanation line explains (editor.md, Explanation li
     const explained = inside && explainOperation(inside, ctx.kinds, program([]));
     expect(explained && joinSpans(explained.name)).toBe("Item at a position");
     expect(explained && joinSpans(explained.spans)).toBe("dp[value]");
-    expect(explained?.spans[1]).toEqual({ text: "value", hint: true, underline: true });
+    expect(explained?.spans[1]).toEqual({ text: "value", hint: true, underline: true, code: true });
   });
 
   it("holds the value that ends at the caret in its slot", () => {
     const inside = caretOperation(textLine("total + 1"), ctx.kinds);
     const explained = inside && explainOperation(inside, ctx.kinds, program([]));
-    expect(explained?.spans.at(-1)).toEqual({ text: "1", underline: true });
+    expect(explained?.spans.at(-1)).toEqual({ text: "1", underline: true, code: true });
     expect(caretOperation(textLine("total"), ctx.kinds)).toBeUndefined();
     expect(caretOperation(textLine('len("a'), ctx.kinds)).toBeUndefined();
   });

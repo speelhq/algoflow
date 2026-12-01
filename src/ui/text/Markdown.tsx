@@ -1,11 +1,12 @@
 // A challenge text as paragraphs with `code`, **bold**, and *italic*.
 import { cn } from "@/lib/utils";
+import { Code } from "./Code";
 import { parseMarkdown, type MarkdownSpan } from "./parseMarkdown";
 
 function MarkdownSpanText({ span }: { span: MarkdownSpan }) {
   switch (span.kind) {
     case "code":
-      return <code className="rounded bg-muted px-1 font-mono text-[0.9em]">{span.text}</code>;
+      return <Code>{span.text}</Code>;
     case "bold":
       return <strong>{span.text}</strong>;
     case "italic":

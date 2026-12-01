@@ -1,7 +1,7 @@
 // One sentence per event; a statement and a comparison as the chart writes them,
 // with the values of the moment; a diamond's question and its answer; values as the blocks write
 // them; a block with a caption by its statement; a location as the blocks write it, by the variable that
-// holds it.
+// holds it. Its code apart from its words.
 import { describe, expect, it } from "vitest";
 import { t } from "@/i18n/t";
 import type { Data, Program } from "@/lang/types";
@@ -14,6 +14,7 @@ import {
   narrateDifference,
   narrateEnd,
   narratePosition,
+  toNarrationParts,
   type Narration,
   type Position,
 } from "./narrate";
@@ -240,5 +241,45 @@ describe("narrate", () => {
       error: true,
     });
     expect(narrateAt({ step: 0, lastEvent: null, state: null })).toBeNull();
+  });
+});
+
+describe("the narration's words and code (pages.md, Typefaces)", () => {
+  it("draws a notation, a location, and a value as code, and a count and an answer as words", () => {
+    const code = (narration: Narration) =>
+      toNarrationParts({ narration, error: false })
+        .filter((part) => part.code)
+        .map((part) => part.text);
+    expect(code({ key: "run.narrate.write", params: { what: "nums[2]", value: "5" } })).toEqual([
+      "nums[2]",
+      "5",
+    ]);
+    expect(
+      code({
+        key: "run.narrate.compareAnswer",
+        params: { condition: "3 % 3 == 0", answer: "Yes" },
+      }),
+    ).toEqual(["3 % 3 == 0"]);
+    expect(code({ key: "run.narrate.loop", params: { pass: 3, what: "i", value: "3" } })).toEqual([
+      "i",
+      "3",
+    ]);
+    expect(code({ key: "run.narrate.done", params: { steps: 124 } })).toEqual([]);
+    // A call is one piece of code, its parentheses included.
+    expect(code({ key: "run.narrate.call", params: { call: "f(2)" } })).toEqual(["f(2)"]);
+  });
+
+  it("draws an error's message as words throughout", () => {
+    const narration = narrateEnd(
+      {
+        type: "error",
+        error: { code: "E_UNDEFINED", params: { name: "x" }, nodeId: "n" },
+        events: 2,
+      },
+      3,
+    );
+    expect(toNarrationParts({ narration, error: true })).toEqual([
+      { text: "Variable x has no value yet", code: false },
+    ]);
   });
 });

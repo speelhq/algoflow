@@ -36,6 +36,35 @@ test("code is drawn in JetBrains Mono with no ligature, and words in Geist", asy
   expect((await style(line)).family).toContain("JetBrains Mono");
 });
 
+test("the narration and the explanation line draw their code in JetBrains Mono and their words in Geist", async ({
+  page,
+}) => {
+  await seedProgress(page, { fizzbuzz: { status: "attempted", hints: 0, solution: false } });
+  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  await page.goto("/#/p/fizzbuzz");
+
+  // A variable's name is code, and the sentence about it is words.
+  await page
+    .locator('[data-chart-node="fzb-if15-001"] tspan[data-block-slot="cond"]')
+    .first()
+    .click();
+  await page.keyboard.press("ArrowDown");
+  const explanation = page.getByTestId("block-editor").getByTestId("explanation");
+  await expect(explanation.locator("code").first()).toBeVisible();
+  expect((await style(explanation.locator("code").first())).family).toContain("JetBrains Mono");
+  expect((await style(explanation)).family).toContain("Geist");
+  await page.keyboard.press("Escape");
+
+  // `Checking i % 3 == 0`: the word in Geist, the condition in JetBrains Mono.
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  const narration = page.getByTestId("narration");
+  await expect(narration.locator("code").first()).toBeVisible();
+  expect((await style(narration.locator("code").first())).family).toContain("JetBrains Mono");
+  expect((await style(narration)).family).toContain("Geist");
+});
+
 test("both typefaces draw the arrows from JetBrains Mono, and a canvas measures them so", async ({
   page,
 }) => {
