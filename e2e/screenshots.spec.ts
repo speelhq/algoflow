@@ -81,7 +81,7 @@ test.describe("FizzBuzz", () => {
   test("Python tab", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
     await page.getByTestId("tab-python").click();
-    await page.getByTestId("python-line").nth(5).click();
+    await page.getByTestId("python-line").nth(4).click();
     await expect(page.locator('[data-chart-node="fzb-if03-001"]')).toHaveAttribute(
       "data-selected",
       "true",
