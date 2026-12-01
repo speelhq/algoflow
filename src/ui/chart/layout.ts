@@ -1,8 +1,10 @@
 // The chart's layout, computed and never placed by hand. Every statement
 // becomes a fragment around a vertical axis with a left and a right extent; a region stacks
-// its fragments on one axis, a branch puts its Yes column to the right of its whole No
-// column, and a loop keeps a lane on its left for the back edge and one on its right for the
-// No edge. A fragment's lanes lie inside its own extents, so nested lanes never collide.
+// its fragments on one axis, a branch leads Yes straight down from its diamond and No from its
+// right corner to a column on the right, both regions starting on one row, and a loop keeps a
+// lane on its left for the back edge and one on its right for the No edge. A fragment's lanes
+// lie inside its own extents, so nested lanes never collide. A diamond's condition stands on its
+// right, above its No edge, inside the fragment's right extent.
 // A `Return` and a jump leave by the right: a `Return` for `End`, a jump for its loop, whose
 // `next` lane and `No` lane take it to the next pass or past the loop.
 // Reads `def.chart`, `def.requires`, and the regions of a statement, never a type.
@@ -16,7 +18,7 @@ import {
   holdsDraft,
   inputSpans,
   joinSpans,
-  questionSpans,
+  conditionLines,
   notationSpans,
   type NotationSpan,
   SEPARATOR,
@@ -75,11 +77,24 @@ export type ChartEdge = {
   points: Point[];
   /** Where a block inserted on this edge goes; null where none can. */
   place: Place | null;
-  /** Where the `+` connector and the label sit: the middle of a vertical segment of the edge. */
+  /**
+   * Where the `+` connector sits: on the straight part of one segment of the edge, the arrowhead
+   * left out (`chart.md`, Editing on the chart, Connectors).
+   */
   anchor: Point;
+  /** Where a labeled edge's `Yes` or `No` stands (`chart.md`, Shapes, Edges). */
+  labelAt?: LabelAt;
+  /** The edge ends in an arrowhead (`chart.md`, Shapes, Edges). */
+  arrow: boolean;
 };
 /**
- * A span at `dx` from the chart node's left with width `w`, `dy` from its middle (a second line).
+ * A `Yes` or `No`: starting at the point, beside a connector, or centered on it, on the free part
+ * of a loop's `No` edge. The point is the label's middle in height.
+ */
+export type LabelAt = Point & { align: "start" | "middle" };
+/**
+ * A span at `dx` from the chart node's left with width `w`, its middle `dy` from the chart node's
+ * middle; a diamond's spans stand right of the diamond, above its middle.
  */
 export type PlacedSpan = NotationSpan & { dx: number; dy: number; w: number };
 export type ChartLayout = { nodes: ChartNode[]; edges: ChartEdge[]; width: number; height: number };
@@ -92,48 +107,91 @@ export type LayoutOptions = {
   measure: Measure;
 };
 
-const GAP_Y = 36;
-const GAP_X = 32;
+/** An edge with a connector: 12 px of line, the 24 px connector, and 12 px of line. */
+const GAP_Y = 48;
+/** An edge without a connector. */
+const EDGE = 24;
+/** Between a branch's two regions. */
+const GAP_X = 40;
 const LANE = 24;
-const JOIN = 20; // a loop's top to the diamond below it
+/** A counted loop's init to its top junction, on the 24 px edge to its diamond. */
+const TOP_DROP = 10;
+/** A back edge's turn below a loop's update, and the loop's `No` row below that turn. */
+const TURN = 16;
+/** The length of an arrowhead, which the chart draws to match. */
+export const ARROW = 8;
+/** The diameter of a `+` connector. */
+const CONNECTOR = 24;
+/** How far a `Yes` or `No` stands right of an edge that leads down, clear of its connector. */
+const LABEL_OFFSET = 18;
+/** Room right of an edge that leads down for its `Yes` or `No`. */
+const LABEL = LABEL_OFFSET + 26;
+/** A diamond's condition starts this far right of its right corner. */
+const TEXT_GAP = 12;
+/**
+ * The middle of a condition's last line above the `No` edge: its baseline 12 px above the edge,
+ * and half the height of a lowercase letter of the chart's 13 px text.
+ */
+const CONDITION_RISE = 16;
+/**
+ * The marks' column right of a condition: 16 px from its longest line, 16 px wide, and 16 px
+ * before a `No` edge that turns down past it.
+ */
+const MARKS = { gap: 16, width: 16, margin: 16 } as const;
+const DIAMOND_WIDTH = 48;
 const HEIGHT: Record<Shape, number> = {
   terminal: 36,
   input: 40,
   box: 40,
-  diamond: 60,
+  diamond: 34,
   junction: 0,
 };
 
 /** A width estimated from the length of the text, where no font can measure it. */
 export const estimatedWidth: Measure = (span) => span.text.length * 7.2;
-/** A diamond's text wider than this is drawn on two lines, as the designs draw it. */
-const WRAP = 150;
-/** The distance between the two lines of a diamond's text. */
-export const LINE = 16;
-
-const BREAK: NotationSpan = { text: " " };
+/** The pitch of a condition's lines. */
+export const LINE = 20;
 
 /**
- * Spans split into two lines at the space that makes the longer line shortest; a space inside
- * a variable is never one. One line when there is no space to split at.
+ * The box a chart node takes with its text: a diamond's condition and the marks' column stand on
+ * its right, and its lines reach above it.
  */
-function inTwo(spans: NotationSpan[], width: (span: NotationSpan) => number): NotationSpan[][] {
-  let best: { lines: NotationSpan[][]; longest: number } | undefined;
-  spans.forEach((span, p) => {
-    if (span.variable) return;
-    for (let k = span.text.indexOf(" "); k >= 0; k = span.text.indexOf(" ", k + 1)) {
-      const head = span.text.slice(0, k).trimEnd();
-      const rest = span.text.slice(k + 1).trimStart();
-      // The space stays at the end of the first line, drawn with no width, so the text reads on.
-      const first = [...spans.slice(0, p), ...(head ? [{ ...span, text: head }] : []), BREAK];
-      const second = [...(rest ? [{ ...span, text: rest }] : []), ...spans.slice(p + 1)];
-      if (first.length === 1 || second.length === 0) continue;
-      const sum = (line: NotationSpan[]) => line.reduce((total, each) => total + width(each), 0);
-      const longest = Math.max(sum(first), sum(second));
-      if (!best || longest < best.longest) best = { lines: [first, second], longest };
-    }
-  });
-  return best?.lines ?? [spans];
+export function toRowBox(node: ChartNode): { x: number; y: number; w: number; h: number } {
+  // The space that ends a line takes no room (`conditionLines()`).
+  const drawn = node.spans.filter((span) => span.text.trim() !== "");
+  if (node.shape !== "diamond" || drawn.length === 0) {
+    return { x: node.x, y: node.y, w: node.w, h: node.h };
+  }
+  const middle = node.y + node.h / 2;
+  const right = Math.max(...drawn.map((span) => span.dx + span.w));
+  const top = Math.min(node.y, ...node.spans.map((span) => middle + span.dy - LINE / 2));
+  return {
+    x: node.x,
+    y: top,
+    w: right + MARKS.gap + MARKS.width,
+    h: node.y + node.h - top,
+  };
+}
+
+/** How far a chart node, with its condition and marks' column, reaches right of its axis. */
+export function rightOfAxis(node: ChartNode): number {
+  const box = toRowBox(node);
+  return box.x + box.w - (node.x + node.w / 2);
+}
+
+/** The middle of the marks' column on the row of a diamond's condition's last line. */
+export function toMarkCenter(node: ChartNode): Point {
+  const box = toRowBox(node);
+  return { x: box.x + box.w - MARKS.width / 2, y: node.y + node.h / 2 - CONDITION_RISE };
+}
+
+/**
+ * How much longer the edge into a chart node is: one line's pitch for each line of a condition
+ * past the first, so that its first line stays clear of the chart node above.
+ */
+function getRise(node: ChartNode): number {
+  const lines = new Set(node.spans.map((span) => span.dy)).size;
+  return node.shape === "diamond" ? LINE * Math.max(0, lines - 1) : 0;
 }
 
 /** Where a flow that leaves its region goes: `End`, past its loop, or into the loop's next pass. */
@@ -146,11 +204,17 @@ type Stub = {
   place: Place | null;
   /** For a flow leaving its region, where it goes. */
   to?: Leave;
+  /** Where its connector sits, when its route sets it rather than its segments. */
+  anchor?: Point;
+  /** Where its label stands, when its route sets it rather than its connector. */
+  labelAt?: LabelAt;
 };
 type Frag = {
   left: number;
   right: number;
   height: number;
+  /** How much longer the edge into the fragment is (`getRise()`). */
+  above: number;
   nodes: ChartNode[];
   edges: ChartEdge[];
   /** The chart node an incoming edge ends on, at the fragment's (0, 0); null for an empty region. */
@@ -168,6 +232,7 @@ function emptyFrag(): Frag {
     left: 0,
     right: 0,
     height: 0,
+    above: 0,
     nodes: [],
     edges: [],
     entry: null,
@@ -177,6 +242,13 @@ function emptyFrag(): Frag {
 }
 
 const lastPoint = (points: Point[]): Point => points[points.length - 1] ?? { x: 0, y: 0 };
+
+/** The chart node an incoming edge of a fragment ends on. */
+function getEntryNode(frag: Frag): ChartNode {
+  const found = frag.nodes.find((node) => node.id === frag.entry);
+  if (!found) throw new Error(`no entry chart node ${String(frag.entry)}`);
+  return found;
+}
 
 function shiftPoints(points: Point[], dx: number, dy: number): void {
   for (const point of points) {
@@ -192,50 +264,73 @@ function shift(frag: Frag, dx: number, dy: number): Frag {
   }
   for (const line of frag.edges) {
     shiftPoints(line.points, dx, dy);
-    shiftPoints([line.anchor], dx, dy);
+    shiftPoints([line.anchor, ...(line.labelAt ? [line.labelAt] : [])], dx, dy);
   }
-  if (frag.out) shiftPoints(frag.out.points, dx, dy);
-  for (const escape of frag.escapes) shiftPoints(escape.points, dx, dy);
+  for (const stub of [...(frag.out ? [frag.out] : []), ...frag.escapes]) {
+    shiftPoints([...stub.points, ...(stub.labelAt ? [stub.labelAt] : [])], dx, dy);
+    if (stub.anchor) shiftPoints([stub.anchor], dx, dy);
+  }
   return frag;
 }
 
 /**
- * The middle of the first or last vertical segment; of the first segment when there is none,
- * and for `start` (a flow leaving sideways, whose vertical segment is far from its chart node).
+ * The segment of an edge that carries its connector: its last vertical segment; its first
+ * segment for a flow leaving sideways, whose vertical segment is far from its chart node; or, for
+ * a back edge, the segment that reaches its turn, the first point the back edge adds.
  */
-function anchorPoint(points: Point[], which: "first" | "last" | "start"): Point {
-  const vertical: Array<[Point, Point]> = [];
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (a && b && a.x === b.x && a.y !== b.y) vertical.push([a, b]);
-  }
-  const segment =
-    which === "start" ? undefined : which === "first" ? vertical[0] : vertical[vertical.length - 1];
-  const [a, b] = segment ?? [points[0] ?? { x: 0, y: 0 }, points[1] ?? lastPoint(points)];
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+type AnchorAt = "last" | "start" | "turn";
+
+/**
+ * Where the connector of an edge sits, on the segment that ends at point `end`: centered on the
+ * segment's first 48 px, the arrowhead left out when the segment ends the edge in one.
+ */
+function anchorPoint(points: Point[], end: number, arrow: boolean): Point {
+  const a = points[end - 1] ?? { x: 0, y: 0 };
+  const b = points[end] ?? a;
+  const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const head = arrow && end === points.length - 1 ? ARROW : 0;
+  const along = Math.max(0, Math.min(GAP_Y, length) - head) / 2;
+  const toward = (from: number, to: number) => from + Math.sign(to - from) * along;
+  return { x: toward(a.x, b.x), y: toward(a.y, b.y) };
 }
 
 function edge(
   stub: Stub,
-  to: string,
+  to: ChartNode,
   rest: Point[],
-  opts: { anchor?: "first" | "last" | "start" } = {},
+  opts: { anchor?: AnchorAt } = {},
 ): ChartEdge {
   const points: Point[] = [];
-  for (const point of [...stub.points, ...rest]) {
+  let turn = 1;
+  for (const [index, point] of [...stub.points, ...rest].entries()) {
     const before = points[points.length - 1];
     if (!before || before.x !== point.x || before.y !== point.y) points.push({ ...point });
+    if (index === stub.points.length) turn = Math.max(1, points.length - 1);
   }
+  let lastVertical = 1;
+  for (let i = 1; i < points.length; i += 1) {
+    if (points[i - 1]?.x === points[i]?.x) lastVertical = i;
+  }
+  const at = opts.anchor ?? "last";
+  const end = at === "turn" ? turn : at === "start" ? 1 : lastVertical;
+  // The flow goes on through a junction; `backEdge()` alone ends in one with an arrowhead.
+  const arrow = to.shape !== "junction";
+  const anchor = stub.anchor ? { ...stub.anchor } : anchorPoint(points, end, arrow);
   const made: ChartEdge = {
-    id: `${stub.from}>${to}${stub.label ? `:${stub.label}` : ""}`,
+    id: `${stub.from}>${to.id}${stub.label ? `:${stub.label}` : ""}`,
     from: stub.from,
-    to,
+    to: to.id,
     points,
     place: stub.place,
-    anchor: anchorPoint(points, opts.anchor ?? "last"),
+    anchor,
+    arrow,
   };
-  if (stub.label) made.label = stub.label;
+  if (stub.label) {
+    made.label = stub.label;
+    made.labelAt = stub.labelAt
+      ? { ...stub.labelAt }
+      : { x: anchor.x + LABEL_OFFSET, y: anchor.y, align: "start" };
+  }
   return made;
 }
 
@@ -271,17 +366,22 @@ function loopLanes(
   update: ChartNode | null,
   bodyEscapes: BodyEscapes,
 ): LoopLanes {
-  const bottom = update ? update.y + update.h : body.y + body.region.height;
+  const bodyBottom = body.region.entry === null ? check.y + check.h : body.y + body.region.height;
+  const bottom = update ? update.y + update.h : bodyBottom;
+  // A checked loop's back edge carries the connector after the body when the body flows out.
+  const carries = update === null && body.out !== null;
+  const yTurn = bottom + (carries ? GAP_Y : TURN);
   const half = Math.max(check.w / 2, update ? update.w / 2 : 0);
-  const yTurn = bottom + GAP_Y / 2;
   const xNext = Math.max(half, body.region.right) + LANE;
+  // A `next` lane runs down inside the `No` lane when the body has a jump to the next pass.
+  const xLane = bodyEscapes.nextJumps.length > 0 ? xNext + LANE : xNext;
   return {
     xBack: -(Math.max(half, body.region.left) + LANE),
     xNext,
-    // A `next` lane runs down inside the `No` lane when the body has a jump to the next pass.
-    xNo: bodyEscapes.nextJumps.length > 0 ? xNext + LANE : xNext,
+    // The `No` edge leaves room for its label past the condition and its marks' column.
+    xNo: Math.max(xLane, rightOfAxis(check) + LABEL),
     yTurn,
-    yBelow: yTurn + LANE,
+    yBelow: yTurn + TURN,
   };
 }
 
@@ -294,7 +394,9 @@ function backEdge(from: Stub, top: ChartNode, lanes: LoopLanes): ChartEdge {
     { x: xBack, y: top.y },
     { x: 0, y: top.y },
   ];
-  return edge(from, top.id, up, { anchor: "first" });
+  // It ends in an arrowhead at the loop's top, the one junction an edge reaches with one, and
+  // its connector stands on the segment that reaches its turn, which the arrowhead leaves alone.
+  return { ...edge(from, top, up, { anchor: "turn" }), arrow: true };
 }
 
 /**
@@ -315,7 +417,7 @@ function routeNextToUpdate(
       { x: xNext, y },
       { x: update.w / 2, y },
     ];
-    frag.edges.push(edge(escape, update.id, into, { anchor: "start" }));
+    frag.edges.push(edge(escape, update, into, { anchor: "start" }));
   }
   return { from: update.id, points: [{ x: 0, y: update.y + update.h }], place: null };
 }
@@ -334,22 +436,23 @@ class Builder {
     private readonly measure: Measure,
   ) {}
 
+  /**
+   * A chart node with its text in lines. A diamond's lines start together right of its right
+   * corner, the last one above its `No` edge; any other chart node centers its one line.
+   */
   node(
     id: string,
     owner: NodeId | null,
     role: ChartNode["role"],
     shape: Shape,
-    unplaced: NotationSpan[],
+    lines: NotationSpan[][],
     y: number,
   ): ChartNode {
-    const spanWidth = (span: NotationSpan) => (span === BREAK ? 0 : this.measure(span));
-    const whole = unplaced.reduce((sum, span) => sum + spanWidth(span), 0);
-    const lines = shape === "diamond" && whole > WRAP ? inTwo(unplaced, spanWidth) : [unplaced];
-    const lineWidths = lines.map((line) => line.reduce((sum, span) => sum + spanWidth(span), 0));
+    const lineWidths = lines.map((line) => this.lineWidth(line));
     const width = Math.max(0, ...lineWidths);
     const padded =
       shape === "diamond"
-        ? Math.max(120, width * 1.4 + 56)
+        ? DIAMOND_WIDTH
         : shape === "terminal"
           ? Math.max(72, width + 40)
           : shape === "junction"
@@ -358,35 +461,44 @@ class Builder {
     const w = 2 * Math.ceil(padded / 2);
     const generated = role === "init" || role === "check" || role === "update";
     const spans = lines.flatMap((line, index) => {
-      let dx = (w - (lineWidths[index] ?? 0)) / 2;
-      const dy = (index - (lines.length - 1) / 2) * LINE;
+      let dx = shape === "diamond" ? w + TEXT_GAP : (w - (lineWidths[index] ?? 0)) / 2;
+      const dy =
+        shape === "diamond"
+          ? -CONDITION_RISE - (lines.length - 1 - index) * LINE
+          : (index - (lines.length - 1) / 2) * LINE;
       return line.map((span) => {
-        const placed: PlacedSpan = { ...span, dx, dy, w: spanWidth(span) };
+        const placed: PlacedSpan = { ...span, dx, dy, w: this.measure(span) };
         dx += placed.w;
         return placed;
       });
     });
-    const text = joinSpans(unplaced);
+    const text = joinSpans(lines.flat());
     return { id, owner, role, shape, generated, text, spans, x: -w / 2, y, w, h: HEIGHT[shape] };
+  }
+
+  /** The width of a line, without the space that ends it (`conditionLines()`). */
+  private lineWidth(line: NotationSpan[]): number {
+    const end = line.findLastIndex((span) => span.text.trim() !== "");
+    return line.slice(0, end + 1).reduce((sum, span) => sum + this.measure(span), 0);
   }
 
   /**
    * A statement's chart node: its caption alone when it has one and holds no draft,
-   * with `spans`, what it draws without its caption, as the title; otherwise `spans`.
+   * with `lines`, what it draws without its caption, as the title; otherwise `lines`.
    */
   private captioned(
     stmt: Stmt,
     id: string,
     role: ChartNode["role"],
     shape: Shape,
-    spans: NotationSpan[],
+    lines: NotationSpan[][],
     y: number,
   ): ChartNode {
     if (stmt.caption === undefined || holdsDraft(stmt)) {
-      return this.node(id, stmt.id, role, shape, spans, y);
+      return this.node(id, stmt.id, role, shape, lines, y);
     }
-    const node = this.node(id, stmt.id, role, shape, [{ text: stmt.caption }], y);
-    return { ...node, title: joinSpans(spans) };
+    const node = this.node(id, stmt.id, role, shape, [[{ text: stmt.caption }]], y);
+    return { ...node, title: joinSpans(lines.flat()) };
   }
 
   /** Places `region` with its entry at `at` and joins `stub` to it; returns what flows out. */
@@ -395,7 +507,7 @@ class Builder {
     if (region.entry === null) return { ...stub, place: first };
     shift(region, at.x, at.y);
     into.nodes.push(...region.nodes);
-    into.edges.push(edge({ ...stub, place: first }, region.entry, [at]), ...region.edges);
+    into.edges.push(edge({ ...stub, place: first }, getEntryNode(region), [at]), ...region.edges);
     return region.out;
   }
 
@@ -404,10 +516,14 @@ class Builder {
     let y = 0;
     let out: Stub | null = null;
     for (const [index, stmt] of stmts.entries()) {
-      const child = shift(this.statement(stmt), 0, y);
+      const placed = this.statement(stmt);
+      // The edge into a statement grows with its condition's lines (`getRise()`).
+      if (index === 0) frag.above = placed.above;
+      else y += placed.above;
+      const child = shift(placed, 0, y);
       if (out && child.entry !== null) {
         frag.edges.push(
-          edge({ ...out, place: { parent, slot, index } }, child.entry, [{ x: 0, y }]),
+          edge({ ...out, place: { parent, slot, index } }, getEntryNode(child), [{ x: 0, y }]),
         );
       }
       frag.entry ??= child.entry;
@@ -446,15 +562,20 @@ class Builder {
       : this.loop(stmt, chart.counted.body, "counted");
   }
 
-  /** A box; `leaves` names where its edge goes when it is not to the next chart node. */
+  /**
+   * A box; `leaves` names where its edge goes when it is not to the next chart node. That edge
+   * leaves by the right, and its first 48 px, which carry its connector, lie inside the box's
+   * right extent.
+   */
   private box(stmt: Stmt, leaves: Leave | null): Frag {
     const spans = notationSpans(stmt, this.program);
-    const node = this.captioned(stmt, stmt.id, "stmt", "box", spans, 0);
+    const node = this.captioned(stmt, stmt.id, "stmt", "box", [spans], 0);
     const half = node.w / 2;
     return {
       left: half,
-      right: half,
+      right: leaves ? half + GAP_Y : half,
       height: node.h,
+      above: 0,
       nodes: [node],
       edges: [],
       entry: node.id,
@@ -467,74 +588,89 @@ class Builder {
   }
 
   private diamond(stmt: Stmt, y: number): ChartNode {
-    return this.captioned(stmt, stmt.id, "stmt", "diamond", questionSpans(stmt, this.program), y);
+    const lines = conditionLines(stmt, this.program);
+    return this.captioned(stmt, stmt.id, "stmt", "diamond", lines, y);
   }
 
-  /** `branch`: Yes to the right, No below on the axis, both merging below. */
+  /**
+   * `branch`: `Yes` straight down from the diamond's bottom corner, and `No` from its right corner
+   * to a column on the right, past the condition and the `Yes` region, both regions starting on
+   * one row and merging below.
+   */
   private branch(stmt: Stmt, slots: { yes: string; no: string }): Frag {
     const d = this.diamond(stmt, 0);
-    const no = this.slotRegion(stmt, slots.no);
     const yes = this.slotRegion(stmt, slots.yes);
+    const no = this.slotRegion(stmt, slots.no);
+    // Both edges grow when either region starts with a condition of several lines.
+    const top = d.h + GAP_Y + Math.max(yes.above, no.above);
+    // An empty region is a bare edge, with its connector and its label.
+    const yesRight = Math.max(yes.right, LABEL);
+    const noExtent = { left: Math.max(no.left, CONNECTOR / 2), right: Math.max(no.right, LABEL) };
+    // The Yes region's flows to End run down a lane between the two regions.
+    const lane = yes.escapes.length > 0 ? LANE : 0;
+    const xNo = Math.max(rightOfAxis(d) + MARKS.margin, yesRight + GAP_X + lane + noExtent.left);
+    const yMerge =
+      yes.entry === null && no.entry === null ? top : top + Math.max(yes.height, no.height) + GAP_Y;
     const frag: Frag = {
-      left: Math.max(d.w / 2, no.left),
-      right: 0,
-      height: 0,
+      left: Math.max(d.w / 2, yes.left, CONNECTOR / 2),
+      right: Math.max(rightOfAxis(d), xNo + noExtent.right),
+      height: yMerge,
+      above: getRise(d),
       nodes: [d],
       edges: [],
       entry: d.id,
       out: null,
       escapes: [],
     };
-    const top = d.h + GAP_Y;
-    // The No column's flows to End run down a lane between the two columns.
-    const lane = Math.max(d.w / 2, no.right) + LANE / 2;
-    const xYes =
-      Math.max(d.w / 2, no.right + (no.escapes.length > 0 ? LANE : 0)) + GAP_X + yes.left;
-    const yMerge = top + Math.max(no.height, yes.height) + GAP_Y;
-    frag.right = xYes + Math.max(yes.right, LANE / 2);
-
-    const noStub: Stub = { from: d.id, label: "no", points: [{ x: 0, y: d.h }], place: null };
+    // The No connector stands on the row of the Yes connector, on the part of its edge that runs
+    // down.
+    const row = d.h + (GAP_Y - ARROW) / 2;
     const yesStub: Stub = {
       from: d.id,
       label: "yes",
+      points: [{ x: 0, y: d.h }],
+      place: null,
+      anchor: { x: 0, y: row },
+    };
+    const noStub: Stub = {
+      from: d.id,
+      label: "no",
       points: [
         { x: d.w / 2, y: d.h / 2 },
-        { x: xYes, y: d.h / 2 },
+        { x: xNo, y: d.h / 2 },
       ],
       place: null,
+      anchor: { x: xNo, y: row },
     };
-    const noOut = this.enter(noStub, no, { x: 0, y: top }, frag, stmt.id, slots.no as RegionSlot);
-    const yesOut = this.enter(
-      yesStub,
-      yes,
-      { x: xYes, y: top },
-      frag,
-      stmt.id,
-      slots.yes as RegionSlot,
-    );
+    const yesSlot = slots.yes as RegionSlot;
+    const noSlot = slots.no as RegionSlot;
+    const yesOut = this.enter(yesStub, yes, { x: 0, y: top }, frag, stmt.id, yesSlot);
+    const noOut = this.enter(noStub, no, { x: xNo, y: top }, frag, stmt.id, noSlot);
 
-    if (noOut || yesOut) {
+    if (yesOut || noOut) {
       const merge = this.node(`${stmt.id}:merge`, stmt.id, "merge", "junction", [], yMerge);
       frag.nodes.push(merge);
-      if (noOut) frag.edges.push(edge(noOut, merge.id, [{ x: 0, y: yMerge }]));
-      if (yesOut) {
-        const down = [
-          { x: xYes, y: yMerge },
-          { x: 0, y: yMerge },
-        ];
-        frag.edges.push(edge(yesOut, merge.id, down, { anchor: "first" }));
-      }
+      if (yesOut) frag.edges.push(edge(yesOut, merge, [{ x: 0, y: yMerge }]));
+      const across = [
+        { x: xNo, y: yMerge },
+        { x: 0, y: yMerge },
+      ];
+      if (noOut) frag.edges.push(edge(noOut, merge, across));
       frag.out = { from: merge.id, points: [{ x: 0, y: yMerge }], place: null };
     }
-    frag.height = yMerge;
-    const row = yMerge + LANE / 2;
-    for (const escape of no.escapes) {
+    const xLane = yes.right + LANE / 2;
+    const below = yMerge + LANE / 2;
+    for (const escape of yes.escapes) {
       const from = lastPoint(escape.points);
-      escape.points.push({ x: lane, y: from.y }, { x: lane, y: row }, { x: frag.right, y: row });
+      escape.points.push(
+        { x: xLane, y: from.y },
+        { x: xLane, y: below },
+        { x: frag.right, y: below },
+      );
       frag.height = yMerge + LANE;
     }
-    for (const escape of yes.escapes) extendTo(escape, frag.right);
-    frag.escapes.push(...no.escapes, ...yes.escapes);
+    for (const escape of no.escapes) extendTo(escape, frag.right);
+    frag.escapes.push(...yes.escapes, ...no.escapes);
     return frag;
   }
 
@@ -546,9 +682,8 @@ class Builder {
   private loop(stmt: Stmt, slot: string, form: LoopForm): Frag {
     const frag = emptyFrag();
     const init = form === "counted" ? this.placeLoopInit(stmt, frag) : null;
-    const top = this.placeLoopTop(stmt, frag, init);
-    frag.entry = (init ?? top).id;
-    const check = this.placeLoopCheck(stmt, form, frag, top);
+    const check = this.placeLoopCheck(stmt, form, frag, init);
+    frag.entry = (init ?? check).id;
     const body = this.placeLoopBody(stmt, slot as RegionSlot, frag, check);
     const update = form === "counted" ? this.placeLoopUpdate(stmt, frag, body) : null;
     // Jumps reaching this loop are its own: an inner loop has routed those for itself.
@@ -558,9 +693,11 @@ class Builder {
     const backStart = update
       ? routeNextToUpdate(frag, update, bodyEscapes, lanes)
       : this.routeNextToBackEdge(stmt, frag, body, bodyEscapes, lanes);
-    if (backStart) frag.edges.push(backEdge(backStart, top, lanes));
+    if (backStart)
+      frag.edges.push(backEdge(backStart, this.placeLoopTop(stmt, frag, check, init), lanes));
     frag.out = this.routeLoopExit(stmt, frag, check, bodyEscapes, lanes);
     frag.height = lanes.yBelow;
+    frag.above = init ? 0 : getRise(check);
     const widest = init ? init.w / 2 : 0;
     frag.left = Math.max(-lanes.xBack + 4, widest);
     frag.right = Math.max(lanes.xNo + 4, widest);
@@ -572,26 +709,21 @@ class Builder {
   /** Places a counted loop's generated init, where the loop is entered. */
   private placeLoopInit(stmt: Stmt, frag: Frag): ChartNode {
     const spans = generatedSpans(stmt, "init", this.program);
-    const init = this.node(`${stmt.id}:init`, stmt.id, "init", "box", spans, 0);
+    const init = this.node(`${stmt.id}:init`, stmt.id, "init", "box", [spans], 0);
     frag.nodes.push(init);
     return init;
   }
 
-  /** Places the loop's top, below the init of a counted loop, and where a checked loop is entered. */
-  private placeLoopTop(stmt: Stmt, frag: Frag, init: ChartNode | null): ChartNode {
-    const y = init ? init.h + JOIN : 0;
-    const top = this.node(`${stmt.id}:top`, stmt.id, "top", "junction", [], y);
-    frag.nodes.push(top);
-    if (init) {
-      const from: Stub = { from: init.id, points: [{ x: 0, y: init.h }], place: null };
-      frag.edges.push(edge(from, top.id, [{ x: 0, y }]));
-    }
-    return top;
-  }
-
-  /** Places the diamond below the top: a counted loop's generated check, or a checked loop's own. */
-  private placeLoopCheck(stmt: Stmt, form: LoopForm, frag: Frag, top: ChartNode): ChartNode {
-    const y = top.y + JOIN;
+  /**
+   * Places the diamond: a counted loop's generated check 24 px below its init, lower by its
+   * condition's rise (`getRise()`), or a checked loop's own diamond where the loop is entered.
+   */
+  private placeLoopCheck(
+    stmt: Stmt,
+    form: LoopForm,
+    frag: Frag,
+    init: ChartNode | null,
+  ): ChartNode {
     const check =
       form === "counted"
         ? this.captioned(
@@ -599,14 +731,36 @@ class Builder {
             `${stmt.id}:check`,
             "check",
             "diamond",
-            generatedSpans(stmt, "check", this.program),
-            y,
+            [generatedSpans(stmt, "check", this.program)],
+            0,
           )
-        : this.diamond(stmt, y);
+        : this.diamond(stmt, 0);
+    if (init) check.y = init.h + EDGE + getRise(check);
     frag.nodes.push(check);
-    const from: Stub = { from: top.id, points: [{ x: 0, y: top.y }], place: null };
-    frag.edges.push(edge(from, check.id, [{ x: 0, y }]));
     return check;
+  }
+
+  /**
+   * Places the loop's top, where its back edge joins: on a counted loop's edge from its init,
+   * 10 px below the init, joined to both, or on the edge that enters a checked loop, 14 px above
+   * the diamond, below that edge's connector.
+   */
+  private placeLoopTop(
+    stmt: Stmt,
+    frag: Frag,
+    check: ChartNode,
+    init: ChartNode | null,
+  ): ChartNode {
+    const y = init ? init.h + TOP_DROP : check.y - (EDGE - TOP_DROP);
+    const top = this.node(`${stmt.id}:top`, stmt.id, "top", "junction", [], y);
+    frag.nodes.push(top);
+    if (init) {
+      const from: Stub = { from: init.id, points: [{ x: 0, y: init.h }], place: null };
+      frag.edges.push(edge(from, top, [{ x: 0, y }]));
+      const down: Stub = { from: top.id, points: [{ x: 0, y }], place: null };
+      frag.edges.push(edge(down, check, [{ x: 0, y: check.y }]));
+    }
+    return top;
   }
 
   /**
@@ -617,7 +771,7 @@ class Builder {
     this.depth += 1;
     const region = this.slotRegion(stmt, slot);
     this.depth -= 1;
-    const y = check.y + check.h + GAP_Y;
+    const y = check.y + check.h + GAP_Y + region.above;
     const yes: Stub = {
       from: check.id,
       label: "yes",
@@ -632,9 +786,9 @@ class Builder {
   private placeLoopUpdate(stmt: Stmt, frag: Frag, body: LoopBody): ChartNode {
     const y = body.region.entry === null ? body.y : body.y + body.region.height + GAP_Y;
     const spans = generatedSpans(stmt, "update", this.program);
-    const update = this.node(`${stmt.id}:update`, stmt.id, "update", "box", spans, y);
+    const update = this.node(`${stmt.id}:update`, stmt.id, "update", "box", [spans], y);
     frag.nodes.push(update);
-    if (body.out) frag.edges.push(edge(body.out, update.id, [{ x: 0, y }]));
+    if (body.out) frag.edges.push(edge(body.out, update, [{ x: 0, y }]));
     return update;
   }
 
@@ -660,9 +814,9 @@ class Builder {
         { x: xNext, y: yTurn },
         { x: 0, y: yTurn },
       ];
-      frag.edges.push(edge(escape, next.id, into, { anchor: "start" }));
+      frag.edges.push(edge(escape, next, into, { anchor: "start" }));
     }
-    if (body.out) frag.edges.push(edge(body.out, next.id, [{ x: 0, y: yTurn }]));
+    if (body.out) frag.edges.push(edge(body.out, next, [{ x: 0, y: yTurn }]));
     return { from: next.id, points: [{ x: 0, y: yTurn }], place: null };
   }
 
@@ -690,18 +844,21 @@ class Builder {
         { x: 0, y: yBelow },
       ],
       place: null,
+      // Its edge has no connector inside the loop, so `No` stands on the condition's last line,
+      // in the middle of the edge's part past the marks' column.
+      labelAt: { x: (rightOfAxis(check) + xNo) / 2, y: y - CONDITION_RISE, align: "middle" },
     };
     if (exitJumps.length === 0) return no;
     const exit = this.node(`${stmt.id}:exit`, stmt.id, "exit", "junction", [], yBelow);
     frag.nodes.push(exit);
-    frag.edges.push(edge(no, exit.id, []));
+    frag.edges.push(edge(no, exit, []));
     for (const escape of exitJumps) {
       extendTo(escape, xNo);
       const down = [
         { x: xNo, y: yBelow },
         { x: 0, y: yBelow },
       ];
-      frag.edges.push(edge(escape, exit.id, down, { anchor: "start" }));
+      frag.edges.push(edge(escape, exit, down, { anchor: "start" }));
     }
     return { from: exit.id, points: [{ x: 0, y: yBelow }], place: null };
   }
@@ -723,37 +880,42 @@ export function layout(program: Program, opts: LayoutOptions): ChartLayout | und
         { text: `${fn.name}(${fn.params.join(SEPARATOR)})` },
       ])
     : [{ text: CHART_TEXT.start }];
-  const start = builder.node("start", fn ? fn.id : null, "start", "terminal", startSpans, 0);
+  const start = builder.node("start", fn ? fn.id : null, "start", "terminal", [startSpans], 0);
   frag.nodes.push(start);
   let out: Stub | null = { from: start.id, points: [{ x: 0, y: start.h }], place: null };
-  let y = start.h + GAP_Y;
+  let y = start.h;
   let half = start.w / 2;
 
+  // The edges into and between the Input chart nodes carry no connector.
   for (const input of fn ? [] : program.inputs) {
+    y += EDGE;
     const spans = inputSpans(input.name, inputValue(opts.inputs, input.name));
-    const node = builder.node(`input:${input.name}`, null, "input", "input", spans, y);
+    const node = builder.node(`input:${input.name}`, null, "input", "input", [spans], y);
     frag.nodes.push(node);
-    frag.edges.push(edge(out, node.id, [{ x: 0, y }]));
+    frag.edges.push(edge(out, node, [{ x: 0, y }]));
     out = { from: node.id, points: [{ x: 0, y: y + node.h }], place: null };
-    y += node.h + GAP_Y;
+    y += node.h;
     half = Math.max(half, node.w / 2);
   }
-
   const slot = fn ? "body" : "main";
   const body = builder.region(routineStmts(program, def), opts.routine, slot);
+  y += GAP_Y + body.above;
   const first: Place = { parent: opts.routine, slot, index: 0 };
   if (body.entry === null) out = { ...out, place: first };
   else {
     shift(body, 0, y);
     frag.nodes.push(...body.nodes);
-    frag.edges.push(edge({ ...out, place: first }, body.entry, [{ x: 0, y }]), ...body.edges);
+    frag.edges.push(
+      edge({ ...out, place: first }, getEntryNode(body), [{ x: 0, y }]),
+      ...body.edges,
+    );
     out = body.out;
     y += body.height + GAP_Y;
   }
 
-  const end = builder.node("end", null, "end", "terminal", [{ text: CHART_TEXT.end }], y);
+  const end = builder.node("end", null, "end", "terminal", [[{ text: CHART_TEXT.end }]], y);
   frag.nodes.push(end);
-  if (out) frag.edges.push(edge(out, end.id, [{ x: 0, y }]));
+  if (out) frag.edges.push(edge(out, end, [{ x: 0, y }]));
   half = Math.max(half, end.w / 2);
 
   // Every Return leads to End, down one trunk to the right of the whole chart.
@@ -768,7 +930,7 @@ export function layout(program: Program, opts: LayoutOptions): ChartLayout | und
         { x: trunk, y: yEnd },
         { x: end.w / 2, y: yEnd },
       ];
-      frag.edges.push(edge(escape, end.id, into, { anchor: "start" }));
+      frag.edges.push(edge(escape, end, into, { anchor: "start" }));
     }
     right = trunk + 4;
   }

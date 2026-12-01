@@ -46,7 +46,7 @@ test.describe("FizzBuzz", () => {
 
   test("Build", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
-    await expect(page.getByTestId("chart")).toContainText("i % 15 == 0?");
+    await expect(page.getByTestId("chart")).toContainText("i % 15 == 0");
     await page.screenshot({ path: shot("build"), animations: "disabled" });
   });
 
@@ -178,6 +178,69 @@ test("Playground program", async ({ page }) => {
   await page.goto(`/#/play/${id}`);
   await expect(page.getByTestId("chart")).toBeVisible();
   await page.screenshot({ path: shot("playground-program"), animations: "disabled" });
+});
+
+test("Branch on and and or", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-leapyear0001";
+  const num = (key: string, value: number) => ({
+    id: `lpy-n${key}-0001`,
+    type: "num",
+    value,
+    float: false,
+    raw: String(value),
+  });
+  const divides = (key: string, by: number, op: string) => ({
+    id: `lpy-c${key}-00001`,
+    type: "binop",
+    op,
+    left: {
+      id: `lpy-m${key}-00001`,
+      type: "binop",
+      op: "%",
+      left: { id: `lpy-y${key}-00001`, type: "var", name: "year" },
+      right: num(`${key}b`, by),
+    },
+    right: num(`${key}z`, 0),
+  });
+  const setLeap = (key: string, value: boolean) => ({
+    id: `lpy-s${key}-00001`,
+    type: "assign",
+    target: { id: `lpy-t${key}-00001`, type: "var", name: "is_leap" },
+    value: { id: `lpy-v${key}-00001`, type: "bool", value },
+  });
+  const main = [
+    {
+      id: "lpy-year-001",
+      type: "assign",
+      target: { id: "lpy-ytgt-001", type: "var", name: "year" },
+      value: num("yr", 1900),
+    },
+    {
+      id: "lpy-ifst-001",
+      type: "if",
+      cond: {
+        id: "lpy-orop-001",
+        type: "binop",
+        op: "or",
+        left: {
+          id: "lpy-andp-001",
+          type: "binop",
+          op: "and",
+          left: divides("a", 4, "=="),
+          right: divides("b", 100, "!="),
+        },
+        right: divides("c", 400, "=="),
+      },
+      then: [setLeap("y", true)],
+      else: [setLeap("n", false)],
+    },
+  ];
+  await seedProgram(page, id, { ...createStoredProgram(main), title: "Leap year" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await expect(page.getByTestId("chart")).toBeVisible();
+  await page.screenshot({ path: shot("branch-and-or"), animations: "disabled" });
 });
 
 test.describe("Block editor", () => {

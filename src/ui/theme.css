@@ -71,6 +71,7 @@
   --color-band: var(--band);
   --color-selection: var(--selection);
   --color-taken: var(--taken);
+  --color-chart-line: var(--chart-line);
   --color-pass: var(--pass);
   --color-variable: var(--variable);
   --color-code-keyword: var(--code-keyword);
@@ -115,6 +116,10 @@
   --selection: oklch(0.6 0.19 260);
   /* The taken path of the current pass, and a diamond's ✓. */
   --taken: oklch(0.58 0.15 150);
+  /* A chart edge, its arrowhead, and the ring of a chart node and of a connector: `--foreground`
+     at 15% over the chart's `--muted` canvas, mixed opaque, so that where edges and junctions
+     overlap they don't draw darker (`chart.md`, Shapes, Edges). */
+  --chart-line: color-mix(in oklab, var(--foreground) 15%, var(--muted));
   /* A case that passes, its chip, and Accepted. */
   --pass: oklch(0.58 0.15 150);
   /* A variable's name, on the chart and in the editor. */

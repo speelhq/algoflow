@@ -82,7 +82,7 @@ export const forStmt = defineStmt<"for">({
   ],
   // Its init names it in the block menu.
   notation: () => COUNTED.init,
-  // Its init and its check, without the check's `?` (`blocks.md`, Editor lines).
+  // Its init and its check (`blocks.md`, Editor lines).
   lines: [
     { label: "line.start", notation: COUNTED.init },
     { label: "line.condition", notation: COUNTED.check },

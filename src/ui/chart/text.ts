@@ -241,26 +241,36 @@ export function exprSpans(expr: Expr, program: Program, writing: Writing = {}): 
     const text = writing.variableText?.(name);
     return text === undefined ? [{ text: name, variable: true }] : [{ text }];
   }
-  return filledSpans(blockNotation(expr), (placeholderName) => {
-    const held = placeholderValue(expr, placeholderName);
-    switch (held?.role) {
-      case "expr":
-        return held.expr
-          ? operandSpans(held.expr, held, exprHint(expr, undefined, program), program, writing)
-          : [];
-      case "exprs":
-        return listSpans(held.items, (item, i) =>
-          operandSpans(item, ARGUMENT, exprHint(expr, i, program), program, writing),
-        );
-      case "name":
-        return [{ text: held.name }];
-      case "literal":
-      case "operator":
-        return [{ text: held.text }];
-      default:
-        return [];
-    }
-  });
+  return filledSpans(blockNotation(expr), (placeholderName) =>
+    placeholderSpans(expr, placeholderName, program, writing),
+  );
+}
+
+/** What the placeholder `name` of an expression's notation holds, as the chart writes it. */
+function placeholderSpans(
+  expr: Expr,
+  name: string,
+  program: Program,
+  writing: Writing,
+): NotationSpan[] {
+  const held = placeholderValue(expr, name);
+  switch (held?.role) {
+    case "expr":
+      return held.expr
+        ? operandSpans(held.expr, held, exprHint(expr, undefined, program), program, writing)
+        : [];
+    case "exprs":
+      return listSpans(held.items, (item, i) =>
+        operandSpans(item, ARGUMENT, exprHint(expr, i, program), program, writing),
+      );
+    case "name":
+      return [{ text: held.name }];
+    case "literal":
+    case "operator":
+      return [{ text: held.text }];
+    default:
+      return [];
+  }
 }
 
 /** What separates items, arguments, and parameters, as Python separates them, in every locale. */
@@ -350,22 +360,15 @@ export const CHART_TEXT = {
   end: "End",
   /** An Input chart node: `Input n ← 15`. */
   input: "Input {assignment}",
-  /** A diamond asks its condition: `i < n?`. */
-  question: "{condition}?",
 };
 
 /**
- * The text a counted loop's generated chart node draws, with the loop's `{slot}` placeholders: its
- * check asked as every diamond asks its condition; none for another block.
+ * The text a counted loop's generated chart node draws, with the loop's `{slot}` placeholders; none
+ * for another block.
  */
 export function generatedNotation(block: Block, which: Generated): string | undefined {
   const chart = getBlockDef(registryKey(block)).chart;
-  if (!chart || !("counted" in chart)) return undefined;
-  const text = chart.counted[which];
-  if (which !== "check") return text;
-  return notationTokens(CHART_TEXT.question)
-    .map((token) => ("text" in token ? token.text : text))
-    .join("");
+  return chart && "counted" in chart ? chart.counted[which] : undefined;
 }
 
 /** A counted loop's generated chart node as spans, its slots being the loop's; none for another. */
@@ -374,13 +377,70 @@ export function generatedSpans(block: Block, which: Generated, program: Program)
   return notation === undefined ? [] : stmtSpans(notation, block, program);
 }
 
-/** A diamond's text: its condition followed by `?`, or its hint without it while it is empty. */
-export function questionSpans(block: Block, program: Program): NotationSpan[] {
+/**
+ * A diamond's text in lines: its condition, each operand of its `and` and `or` ending a line, so
+ * the next line starts with the operator (`chart.md`, Shapes, Diamonds). Each span names the
+ * condition's slot. An empty condition is its hint.
+ */
+export function conditionLines(block: Block, program: Program): NotationSpan[][] {
   const condition = findCondition(block);
   if (!condition) return [];
-  const spans = slotSpans(block, condition.slot, program);
-  if (isEmptyDraft(condition.expr)) return spans;
-  return filledSpans(CHART_TEXT.question, () => spans);
+  const held = placeholderValue(block, condition.slot);
+  const split =
+    held?.role === "expr" &&
+    !isEmptyDraft(condition.expr) &&
+    !isParenthesized(condition.expr, held);
+  const lines = split
+    ? exprLines(condition.expr, program)
+    : [slotSpans(block, condition.slot, program)];
+  return lines.map((line) => line.map((span) => ({ ...span, slot: condition.slot })));
+}
+
+/** Whether an expression is an `and` or an `or`, whose operands end their lines. */
+function isLineBreaking(expr: Expr): boolean {
+  const own = exprPrecedence(expr);
+  return own === PRECEDENCE.or || own === PRECEDENCE.and;
+}
+
+/**
+ * An expression as the chart writes it, in lines: every operand of an `and` or an `or` outside
+ * parentheses ends its line. The space after an operand stays at the end of its line, so the
+ * lines read on as one text.
+ */
+function exprLines(expr: Expr, program: Program): NotationSpan[][] {
+  if (isEmptyDraft(expr) || draftText(expr) !== undefined || !isLineBreaking(expr)) {
+    return [exprSpans(expr, program)];
+  }
+  const lines: NotationSpan[][] = [[]];
+  const append = (...spans: NotationSpan[]) => lines.at(-1)?.push(...spans);
+  let ended = false;
+  for (const token of notationTokens(blockNotation(expr))) {
+    if ("text" in token) {
+      const space = /^\s*/.exec(token.text)?.[0] ?? "";
+      const rest = token.text.slice(space.length);
+      if (ended && space) append({ text: space });
+      if (ended) lines.push([]);
+      const text = ended ? rest : token.text;
+      if (text) append({ text });
+      ended = false;
+      continue;
+    }
+    const held = placeholderValue(expr, token.placeholder);
+    const operand = held?.role === "expr" ? held.expr : undefined;
+    if (
+      held?.role === "expr" &&
+      operand !== undefined &&
+      !isEmptyDraft(operand) &&
+      isLineBreaking(operand) &&
+      !isParenthesized(operand, held)
+    ) {
+      const [first = [], ...rest] = exprLines(operand, program);
+      append(...first);
+      lines.push(...rest);
+    } else append(...placeholderSpans(expr, token.placeholder, program, {}));
+    ended = held?.role === "expr";
+  }
+  return lines;
 }
 
 /** A value as the blocks write it: a text in quotes, the rest as `str()` (`True`, `None`). */
