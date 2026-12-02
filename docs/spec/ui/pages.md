@@ -52,8 +52,10 @@ The application shows the Problems page for:
 
 - a hash that names no page
 - a Problem route whose challenge id names no challenge
-- a Playground program route whose Playground id isn't listed in
-  `algoflow:playground` (`language.md`, Storage)
+
+The application shows the Playground page for a Playground id that
+`algoflow:playground` doesn't list, because the learner was working in
+the Playground.
 
 ## Page layout
 
