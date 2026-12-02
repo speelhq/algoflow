@@ -20,6 +20,7 @@ import { PathBar } from "@/ui/chart/PathBar";
 import { Connector } from "@/ui/editor/Connector";
 import { apply } from "@/ui/editor/edits";
 import { accepts, tryMove } from "@/ui/editor/moves";
+import { replaceProgram } from "@/ui/editor/programs";
 import { DiagnosticMessage, flaggedOwners } from "@/ui/editor/diagnostics";
 import { BlockEditor } from "@/ui/editor/BlockEditor";
 import { Button } from "@/ui/primitives/button";
@@ -31,11 +32,7 @@ import { RUN_BAR_ROOM, RunBar } from "./RunBar";
 /** Leaves the solution and replaces the learner's program with it, as one undoable edit. */
 function loadSolution(challenge: Challenge): void {
   useEditor.getState().showSolution(false);
-  apply((program) => ({
-    ...structuredClone(challenge.solution),
-    challengeId: challenge.id,
-    inputs: program.inputs,
-  }));
+  replaceProgram(challenge.solution);
 }
 
 function SolutionBand({ challenge }: { challenge: Challenge }) {
