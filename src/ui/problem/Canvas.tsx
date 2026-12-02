@@ -27,6 +27,7 @@ import { narratePosition } from "@/ui/run/narrate";
 import { caseText } from "./caseText";
 import { clickChartNode } from "./actions";
 import { RUN_BAR_ROOM, RunBar } from "./RunBar";
+import { useShownProgram } from "./useShownProgram";
 
 /** Leaves the solution and replaces the learner's program with it, as one undoable edit. */
 function loadSolution(challenge: Challenge): void {
@@ -125,12 +126,10 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const caseIndex = useRun((s) => s.caseIndex);
   const selectCase = useRun((s) => s.selectCase);
   const mode = useMode();
-  const solution = mode === "solution";
   // The chart can be changed only in build mode; elsewhere it is drawn read-only.
   const readOnly = !canEdit(mode);
   const fonts = useFontLoads();
-  const shown = solution && challenge !== undefined;
-  const program: Program = shown ? challenge.solution : mine;
+  const { program, isSolution } = useShownProgram(challenge);
   // The chosen case is the open program's; a challenge's solution declares the same inputs.
   const chart = useMemo(
     () =>
@@ -189,13 +188,13 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
 
   return (
     <section className="@container flex min-w-0 flex-1 flex-col" data-testid="canvas">
-      {shown && <SolutionBand challenge={challenge} />}
+      {isSolution && challenge && <SolutionBand challenge={challenge} />}
       {chart ? (
         <Chart
-          key={solution ? "solution" : "mine"}
+          key={isSolution ? "solution" : "mine"}
           chart={chart}
           selectedId={readOnly ? null : selectedId}
-          hoveredId={solution ? null : hoveredId}
+          hoveredId={hoveredId}
           onSelect={clickChartNode}
           cases={readOnly ? undefined : cases}
           paint={painted}

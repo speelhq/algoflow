@@ -1,7 +1,9 @@
-// The emitted code with line numbers; keywords, strings, numbers, and comments are
-// colored. Hovering a line outlines its owner's chart node, clicking it selects its block, the selected
-// block's lines are highlighted, and while running the current statement's line is too.
+// The emitted code of the shown program, the solution while it is shown, with line numbers;
+// keywords, strings, numbers, and comments are colored. Hovering a line outlines its owner's chart
+// node, clicking it selects its block, the selected block's lines are highlighted, and while running
+// the current statement's line is too. The read-only solution has no selection.
 import { useEffect, useMemo, useRef } from "react";
+import type { Challenge } from "@/challenges";
 import { caseInputs } from "@/challenges/cases";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
@@ -9,12 +11,12 @@ import { isStatement } from "@/lang/scope";
 import { emit } from "@/python/emit";
 import { useEditor } from "@/store/editor";
 import { isRunMode, useMode } from "@/store/mode";
-import { useProgram } from "@/store/program";
 import { useRun } from "@/store/run";
 import { download } from "@/ui/app/download";
 import { Button } from "@/ui/primitives/button";
 import { highlight, type Token } from "@/ui/python/highlight";
 import { lineOwners, nodeLines } from "@/ui/python/lines";
+import { useShownProgram } from "./useShownProgram";
 
 const COLOR: Record<Token["kind"], string> = {
   keyword: "text-code-keyword",
@@ -32,8 +34,8 @@ function copy(code: string): void {
   void navigator.clipboard?.writeText(code).catch(() => undefined);
 }
 
-export function PythonTab() {
-  const program = useProgram((s) => s.program);
+export function PythonTab({ challenge }: { challenge?: Challenge }) {
+  const { program, isSolution } = useShownProgram(challenge);
   const caseIndex = useRun((s) => s.caseIndex);
   const runMode = isRunMode(useMode());
   const activeId = useRun((s) => s.activeId);
@@ -47,7 +49,10 @@ export function PythonTab() {
   );
   const lines = useMemo(() => code.replace(/\n$/, "").split("\n").map(highlight), [code]);
   const owners = useMemo(() => lineOwners(map), [map]);
-  const selected = useMemo(() => nodeLines(map, selectedId), [map, selectedId]);
+  const selected = useMemo(
+    () => nodeLines(map, isSolution ? null : selectedId),
+    [map, isSolution, selectedId],
+  );
   const active = useMemo(() => nodeLines(map, runMode ? activeId : null), [map, runMode, activeId]);
 
   // One delegated listener pair on the list, so the lines stay plain markup.
@@ -65,8 +70,10 @@ export function PythonTab() {
     const handleClick = (event: MouseEvent) => {
       const owner = ownerAt(event);
       // A line selects its statement, which the chart outlines; the editor opens from the chart.
-      // A `def` line's owner is its function, which is never selected.
-      if (owner !== null) select(isStatement(program, owner) ? owner : null, undefined, false);
+      // A `def` line's owner is its function, which is never selected. The solution is read-only.
+      if (owner !== null && !isSolution) {
+        select(isStatement(program, owner) ? owner : null, undefined, false);
+      }
     };
     element.addEventListener("mouseover", handleMouseOver);
     element.addEventListener("mouseleave", handleMouseLeave);
@@ -77,7 +84,7 @@ export function PythonTab() {
       element.removeEventListener("click", handleClick);
       setHovered(null); // the tab may unmount while a line is hovered
     };
-  }, [owners, program, setHovered, select]);
+  }, [owners, program, isSolution, setHovered, select]);
 
   return (
     <div className="flex flex-col gap-3" data-testid="python-tab">
