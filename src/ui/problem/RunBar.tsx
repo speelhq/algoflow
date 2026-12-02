@@ -57,23 +57,25 @@ const PLAY: Record<RunState["status"], { key: MessageKey; icon: LucideIcon }> = 
 
 /**
  * A button of the run bar with its tooltip, which says why it can't act while it is disabled. The
- * tooltip is on a wrapper, because a disabled button takes no pointer.
+ * tooltip is on a wrapper, because a disabled button takes no pointer. `size` is `icon` for a
+ * button that shows its icon alone, and `default` for one that shows its name too.
  */
 function Control(props: {
   tooltip: string | undefined;
   disabled: boolean;
+  size: "default" | "icon";
   children: ReactNode;
   label?: string;
   className?: string;
   variant?: "default" | "ghost";
   onClick: () => void;
 }) {
-  const { tooltip, disabled, children, label, className, variant = "ghost", onClick } = props;
+  const { tooltip, disabled, size, children, label, className, variant = "ghost", onClick } = props;
   return (
     <span title={tooltip} className="inline-flex">
       <Button
         variant={variant}
-        size={label === undefined ? "default" : "icon"}
+        size={size}
         className={className}
         disabled={disabled}
         aria-label={label}
@@ -96,6 +98,7 @@ function PlayButton() {
     <Control
       tooltip={waiting ? t("run.disabled.preparing") : undefined}
       disabled={waiting}
+      size="default"
       variant="default"
       className="w-24"
       onClick={togglePlay}
@@ -118,6 +121,7 @@ function StepControl(props: {
     <Control
       tooltip={why ?? t(`run.${name}.help`)}
       disabled={why !== null}
+      size="icon"
       label={t(`run.${name}.label`)}
       onClick={onClick}
     >
@@ -190,7 +194,12 @@ export function RunBar() {
         <StepControl name="step" icon={SkipForwardIcon} why={ended} onClick={stepOnce} />
         <StepControl name="skip" icon={FastForwardIcon} why={ended} onClick={() => void skip()} />
         <div className="min-w-4 flex-1" />
-        <Control tooltip={notRunning ?? undefined} disabled={notRunning !== null} onClick={stop}>
+        <Control
+          tooltip={notRunning ?? undefined}
+          disabled={notRunning !== null}
+          size="default"
+          onClick={stop}
+        >
           <SquareIcon />
           <span className="@max-canvas-narrow:sr-only">{t("run.stop")}</span>
         </Control>
