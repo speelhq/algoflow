@@ -6,6 +6,8 @@ import {
   bodyStmts,
   findCondition,
   diamondConditions,
+  conditionExprs,
+  allExprs,
   draftSlots,
   draftText,
   findRoutineDef,
@@ -53,7 +55,7 @@ describe("paramArg", () => {
   });
 });
 
-describe("findCondition and diamondConditions", () => {
+describe("findCondition, diamondConditions, and conditionExprs", () => {
   it("give the condition a branch or a checked loop asks, by its declared slot, and nothing else", () => {
     const asked = v("ok");
     const branch = if_(asked, []);
@@ -70,6 +72,17 @@ describe("findCondition and diamondConditions", () => {
       ]),
     );
     expect(diamondConditions(p)).toBe(diamondConditions(p));
+  });
+
+  it("conditionExprs gives every expression of a diamond's condition its statement", () => {
+    const less = bin("<", v("i"), num(3));
+    const cond = bin("and", less, v("ok"));
+    const loop = while_(cond, [print(bin("<", v("i"), num(1)))]);
+    const p = program([loop]);
+    const found = conditionExprs(p);
+    expect([...found.keys()]).toEqual([...allExprs(cond)].map((expr) => expr.id));
+    expect(found.get(less.id)).toBe(loop.id);
+    expect(conditionExprs(p)).toBe(found);
   });
 });
 

@@ -11,7 +11,7 @@ import { testSeed, type Test } from "@/challenges/types";
 import type { Data, Name, NodeId, Program } from "@/lang/types";
 import { canRun } from "@/lang/validate";
 import { blocksById, isStatement, getOwner } from "@/lang/scope";
-import { bodyStmts, diamondConditions } from "@/lang/walk";
+import { bodyStmts, conditionExprs, diamondConditions } from "@/lang/walk";
 import { clamp } from "@/lib/utils";
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import { collectOutcome } from "@/runtime/outcome";
@@ -46,6 +46,11 @@ export type RunState = {
   stdout: string[];
   /** The last check result per diamond, by node id (✓ / ✗). */
   marks: Record<NodeId, boolean>;
+  /**
+   * Per diamond, the result of each comparison inside its condition by the comparison's node id,
+   * cleared with the diamond's mark.
+   */
+  comparisons: Record<NodeId, Record<NodeId, boolean>>;
   /** The statements entered in the current pass (the taken path). */
   taken: Record<NodeId, true>;
   breakpoint: NodeId | null;
@@ -90,6 +95,7 @@ type Projection = {
   /** The state of the step when the reader read past its end (`Step`), else the runner's. */
   held: State | undefined;
   marks: Record<NodeId, boolean>;
+  comparisons: Record<NodeId, Record<NodeId, boolean>>;
   taken: Record<NodeId, true>;
   /** `loop` events per loop since its last `enter`. */
   passes: Map<NodeId, number>;
@@ -102,6 +108,8 @@ let origin: Origin | null = null;
 let findings: Findings | null = null;
 /** Each diamond's condition, with its statement: the condition's `compare` marks the diamond. */
 let conditions = new Map<NodeId, NodeId>();
+/** Every expression of each diamond's condition, with its statement: a `compare` of its check. */
+let checked = new Map<NodeId, NodeId>();
 let bodies = new Map<NodeId, NodeId[]>();
 /** Each loop with the statements inside it; leaving the loop clears its own mark. */
 let loops = new Map<NodeId, Set<NodeId>>();
@@ -122,6 +130,7 @@ function freshProjection(): Projection {
     lastEvent: null,
     held: undefined,
     marks: {},
+    comparisons: {},
     taken: {},
     passes: new Map(),
   };
@@ -142,25 +151,36 @@ function snapshot(): State | null {
   return runner ? copyState(runner.state()) : null;
 }
 
+/** Clears a diamond's mark, and its comparisons' marks with it (`run.md`, Path and marks). */
+function clearMark(p: Projection, id: NodeId): void {
+  delete p.marks[id];
+  delete p.comparisons[id];
+}
+
 /** Feeds one visible step's event into the projection (no store update). */
 function updateProjection(event: StepEvent): void {
   const p = projection;
   p.step += 1;
   p.lastEvent = event;
   if (event.type === "enter") {
-    delete p.marks[event.nodeId];
+    clearMark(p, event.nodeId);
     p.taken[event.nodeId] = true;
     p.passes.delete(event.nodeId);
     for (const [loop, inside] of loops) {
-      if (loop !== event.nodeId && !inside.has(event.nodeId)) delete p.marks[loop];
+      if (loop !== event.nodeId && !inside.has(event.nodeId)) clearMark(p, loop);
     }
   } else if (event.type === "compare") {
-    const owner = conditions.get(event.nodeId);
-    if (owner !== undefined) p.marks[owner] = event.result;
+    const owner = checked.get(event.nodeId);
+    if (owner !== undefined) {
+      // A compare while the diamond has its mark starts a new check, as a `while`'s next pass does.
+      if (owner in p.marks) clearMark(p, owner);
+      if (conditions.has(event.nodeId)) p.marks[owner] = event.result;
+      else p.comparisons[owner] = { ...p.comparisons[owner], [event.nodeId]: event.result };
+    }
   } else if (event.type === "loop") {
     // A new pass clears every mark in the loop's body; the loop's own check passed.
     for (const id of bodies.get(event.nodeId) ?? []) {
-      delete p.marks[id];
+      clearMark(p, id);
       delete p.taken[id];
     }
     p.marks[event.nodeId] = true;
@@ -293,6 +313,7 @@ export const useRun = create<RunState>()((set, get) => {
       frame: state ? state.frames.length - 1 : 0,
       stdout: runner?.stdout() ?? [],
       marks: { ...p.marks },
+      comparisons: { ...p.comparisons },
       taken: { ...p.taken },
       breakpoint,
       verdict: ended ? (findings?.verdict ?? null) : null,
@@ -358,6 +379,7 @@ export const useRun = create<RunState>()((set, get) => {
     frame: 0,
     stdout: [],
     marks: {},
+    comparisons: {},
     taken: {},
     breakpoint: null,
     caseIndex: 0,
@@ -375,6 +397,7 @@ export const useRun = create<RunState>()((set, get) => {
       origin = from;
       findings = made;
       conditions = diamondConditions(from.program);
+      checked = conditionExprs(from.program);
       bodies = bodyStmts(from.program);
       loops = loopBodies(from.program, bodies);
       reset(from);
