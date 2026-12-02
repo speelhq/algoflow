@@ -10,7 +10,6 @@
     },
     "help": {
       "label": "Help",
-      "icon": "?",
       "close": "Close",
       "loop": {
         "build": "Build: add blocks to the chart under Start.",
@@ -72,19 +71,11 @@
     "title": "Problems",
     "solved": "{n} of {m} solved",
     "start": "Start",
-    "continue": "Continue: {title} ▶",
+    "continue": "Continue: {title}",
     "status": {
-      "solved": {
-        "label": "Solved",
-        "icon": "✓"
-      },
-      "attempted": {
-        "label": "Attempted",
-        "icon": "•"
-      },
-      "untouched": {
-        "label": "Not started"
-      }
+      "solved": "Solved",
+      "attempted": "Attempted",
+      "untouched": "Not started"
     }
   },
   "challenge": {
@@ -108,19 +99,10 @@
   },
   "problem": {
     "back": "← Problems",
-    "more": {
-      "label": "More",
-      "icon": "⋯"
-    },
+    "more": "More",
     "openInPlayground": "Open in Playground",
-    "undo": {
-      "label": "Undo",
-      "icon": "↶"
-    },
-    "redo": {
-      "label": "Redo",
-      "icon": "↷"
-    },
+    "undo": "Undo",
+    "redo": "Redo",
     "caseSeparator": " · ",
     "tabs": {
       "problem": "Problem",
@@ -129,14 +111,8 @@
     },
     "panel": {
       "label": "Panel",
-      "collapse": {
-        "label": "Collapse the panel",
-        "icon": "«"
-      },
-      "expand": {
-        "label": "Expand the panel",
-        "icon": "»"
-      },
+      "collapse": "Collapse the panel",
+      "expand": "Expand the panel",
       "resize": "Resize the panel"
     },
     "example": "Example",
@@ -159,19 +135,19 @@
     }
   },
   "result": {
-    "submit": "✓ Submit",
+    "submit": "Submit",
     "case": "Case",
     "step": "Step",
     "variables": "Variables",
     "output": "Output",
     "expected": "Expected",
-    "casePassed": "✓ This case passes",
-    "caseFailed": "✗ This case does not pass",
+    "casePassed": "This case passes",
+    "caseFailed": "This case does not pass",
     "submitting": "Checking every case…",
     "accepted": "Accepted",
     "wrong": "Wrong Answer",
     "passedCount": "{k} of {n} cases passed",
-    "watch": "▶ Watch this case",
+    "watch": "Watch this case",
     "eventsLoops": "Events {events} · Loops {loops} (first case)",
     "whatYouUsed": "What you used",
     "seePython": "See your program as Python",
@@ -179,8 +155,8 @@
     "nextProblem": "Next problem →",
     "planComplete": "Plan complete",
     "backToProblems": "Back to Problems",
-    "chipPass": "✓ {case}",
-    "chipFail": "✗ {case}"
+    "chipPass": "Passed",
+    "chipFail": "Failed"
   },
   "python": {
     "copy": "Copy",
@@ -448,35 +424,19 @@
     }
   },
   "chart": {
-    "input": {
-      "icon": "▾"
-    },
     "label": "Flowchart",
     "yes": "Yes",
     "no": "No",
     "path": "Chart path",
-    "zoomIn": {
-      "icon": "+",
-      "label": "Zoom in"
-    },
-    "zoomOut": {
-      "icon": "−",
-      "label": "Zoom out"
-    },
-    "mark": {
-      "yes": "✓",
-      "no": "✗"
-    },
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "main": "main",
     "zoomReset": {
       "label": "Zoom to 100 %",
       "text": "{n}%"
     },
     "addFirst": "Add your first block",
-    "connector": {
-      "label": "Add a block here",
-      "icon": "+"
-    },
+    "connector": "Add a block here",
     "breakpoint": "breakpoint",
     "fix": {
       "hoistAssign": "Give {name} a value before it"

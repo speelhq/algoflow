@@ -1,6 +1,7 @@
 // The left part: the `Problem`, `Result`, and `Python` tabs (no `Problem` without a
 // challenge), resizable
 // from 280 px to half the viewport, collapsible to a 40 px rail; width and state persist.
+import { ChevronsLeftIcon, ChevronsRightIcon } from "lucide-react";
 import type { Challenge } from "@/challenges";
 import { t } from "@/i18n/t";
 import { panelTabs, useEditor, type PanelTab } from "@/store/editor";
@@ -35,10 +36,10 @@ export function Panel({ challenge }: { challenge?: Challenge }) {
         <Button
           variant="outline"
           size="icon-sm"
-          aria-label={t("problem.panel.expand.label")}
+          aria-label={t("problem.panel.expand")}
           onClick={() => setCollapsed(false)}
         >
-          {t("problem.panel.expand.icon")}
+          <ChevronsRightIcon aria-hidden />
         </Button>
       </aside>
     );
@@ -69,10 +70,10 @@ export function Panel({ challenge }: { challenge?: Challenge }) {
               variant="outline"
               size="icon-sm"
               className="ml-auto"
-              aria-label={t("problem.panel.collapse.label")}
+              aria-label={t("problem.panel.collapse")}
               onClick={() => setCollapsed(true)}
             >
-              {t("problem.panel.collapse.icon")}
+              <ChevronsLeftIcon aria-hidden />
             </Button>
           </div>
           {challenge && (

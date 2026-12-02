@@ -19,7 +19,7 @@ test("New opens an empty program that keeps its title and is listed", async ({ p
   await expect(page).toHaveURL(/#\/play\/play-/);
   await expect(page.getByTestId("program-title")).toHaveValue("Untitled");
   await expect(page.getByRole("link", { name: "← Playground" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "✓ Submit" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Submit" })).toHaveCount(0);
   await expect(page.getByTestId("tab-problem")).toHaveCount(0);
   await expect(page.getByTestId("tab-result")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("input-chart-node")).toHaveCount(0);

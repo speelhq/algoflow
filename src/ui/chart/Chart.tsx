@@ -4,6 +4,7 @@
 // the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
 // one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
 import { useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { CheckIcon, ChevronDownIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { NodeId } from "@/lang/types";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ import {
   type ChartLayout,
   type ChartNode,
   type PlacedSpan,
+  type Point,
 } from "./layout";
 import { nodeFor, type Paint } from "./paint";
 import { spanStyle } from "./style";
@@ -147,19 +149,27 @@ type Look = {
   breakpoint: boolean;
 };
 
+/** A mark's icon of `size` px, centered on a point (`pages.md`, Catalogs). */
+function MarkIcon({ x, y, size, mark }: Point & { size: number; mark: boolean }) {
+  const Icon = mark ? CheckIcon : XIcon;
+  return (
+    <Icon
+      x={x - size / 2}
+      y={y - size / 2}
+      size={size}
+      strokeWidth={3}
+      aria-hidden
+      data-mark={mark ? "yes" : "no"}
+    />
+  );
+}
+
 /** A diamond's ✓ or ✗, inside the diamond, without a circle (`run.md`, Path and marks). */
 function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
   return (
-    <text
-      x={node.x + node.w / 2}
-      y={node.y + node.h / 2}
-      textAnchor="middle"
-      dominantBaseline="central"
-      className={cn("text-[13px] font-bold", mark ? "fill-taken" : "fill-destructive")}
-      data-testid="mark"
-    >
-      {t(mark ? "chart.mark.yes" : "chart.mark.no")}
-    </text>
+    <g className={mark ? "text-taken" : "text-destructive"} data-testid="mark">
+      <MarkIcon x={node.x + node.w / 2} y={node.y + node.h / 2} size={12} mark={mark} />
+    </g>
   );
 }
 
@@ -172,15 +182,7 @@ function ComparisonMark({ node, dy, mark }: { node: ChartNode; dy: number; mark:
   return (
     <g className={mark ? "text-taken" : "text-destructive"} data-testid="comparison-mark">
       <circle cx={cx} cy={cy} r={8} className="fill-background stroke-current" />
-      <text
-        x={cx}
-        y={cy}
-        textAnchor="middle"
-        dominantBaseline="central"
-        className="fill-current text-[10px] font-bold"
-      >
-        {t(mark ? "chart.mark.yes" : "chart.mark.no")}
-      </text>
+      <MarkIcon x={cx} y={cy} size={10} mark={mark} />
     </g>
   );
 }
@@ -285,15 +287,13 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
         </text>
       )}
       {node.role === "input" && (
-        <text
-          x={node.x + node.w - 10}
-          y={node.y + node.h / 2}
-          textAnchor="middle"
-          dominantBaseline="central"
-          className="fill-muted-foreground text-[10px]"
-        >
-          {t("chart.input.icon")}
-        </text>
+        <ChevronDownIcon
+          x={node.x + node.w - 16}
+          y={node.y + node.h / 2 - 6}
+          size={12}
+          className="text-muted-foreground"
+          aria-hidden
+        />
       )}
       {look.mark !== undefined && <Mark node={node} mark={look.mark} />}
       {[...comparisonLines].map(([comparison, dy]) => {
@@ -492,13 +492,8 @@ function InputMenus(props: { nodes: readonly ChartNode[]; cases: NonNullable<Pro
 function ZoomControls({ zoom }: { zoom: Zoom }) {
   return (
     <div className="ml-auto flex gap-1" data-testid="zoom">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("chart.zoomOut.label")}
-        onClick={zoom.zoomOut}
-      >
-        {t("chart.zoomOut.icon")}
+      <Button variant="ghost" size="icon-sm" aria-label={t("chart.zoomOut")} onClick={zoom.zoomOut}>
+        <MinusIcon aria-hidden />
       </Button>
       <Button
         variant="ghost"
@@ -508,13 +503,8 @@ function ZoomControls({ zoom }: { zoom: Zoom }) {
       >
         {t("chart.zoomReset.text", { n: Math.round(zoom.scale * 100) })}
       </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("chart.zoomIn.label")}
-        onClick={zoom.zoomIn}
-      >
-        {t("chart.zoomIn.icon")}
+      <Button variant="ghost" size="icon-sm" aria-label={t("chart.zoomIn")} onClick={zoom.zoomIn}>
+        <PlusIcon aria-hidden />
       </Button>
     </div>
   );

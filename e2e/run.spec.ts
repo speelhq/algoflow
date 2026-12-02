@@ -94,7 +94,7 @@ test.describe("running FizzBuzz", () => {
     const { n } = await position(page);
     await expect(page.getByTestId("position-text")).toHaveText(`step ${n} of ${n}`);
     await expect(page.getByTestId("narration")).toHaveText(`Finished in ${n} steps`);
-    await expect(page.getByTestId("case-verdict")).toHaveText("✓ This case passes");
+    await expect(page.getByTestId("case-verdict")).toHaveText("This case passes");
     await expect(page.getByTestId("output-row")).toHaveCount(15);
     // At the last step the play button replays from step 0.
     await page.getByRole("button", { name: "Replay", exact: true }).click();

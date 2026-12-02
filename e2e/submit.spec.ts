@@ -1,6 +1,6 @@
 // Solving a problem: open FizzBuzz from the list, load the solution from storage, run it, drag the
 // position bar to the end, submit, see Accepted, open the Python tab, and reach the next
-// problem. Also Wrong Answer, an error, and `▶ Watch this case`.
+// problem. Also Wrong Answer, an error, and `Watch this case`.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { getChallengePlan } from "../src/challenges/plans";
@@ -45,17 +45,15 @@ test("FizzBuzz from the list to Accepted, Python, and the next problem", async (
   await expect(page.getByTestId("position-text")).toHaveText(`step ${total} of ${total}`);
   await expect(page.getByTestId("narration")).toHaveText(`Finished in ${total} steps`);
   // While running Submit is disabled.
-  await expect(page.getByRole("button", { name: "✓ Submit" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await page.getByTestId("tab-result").click();
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Accepted");
-  await expect(page.getByTestId("case-chips").locator("[data-chip]")).toHaveText([
-    "✓ n ← 15",
-    "✓ n ← 1",
-    "✓ n ← 3",
-  ]);
+  const chips = page.getByTestId("case-chips").locator("[data-chip]");
+  await expect(chips).toHaveText(["n ← 15", "n ← 1", "n ← 3"]);
+  await expect(chips.getByRole("img", { name: "Passed" })).toHaveCount(3);
   await expect(page.getByTestId("events-loops")).toHaveText(
     /^Events \d+ · Loops 15 \(first case\)$/,
   );
@@ -81,7 +79,7 @@ test("Wrong Answer shows the rows only, and Watch opens at the first difference"
   await seedProgram(page, "fizzbuzz", fromZero());
   await page.goto("/#/p/fizzbuzz");
   await page.getByTestId("tab-result").click();
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Wrong Answer");
   await expect(page.getByTestId("submission")).toContainText("0 of 3 cases passed");
   await expect(page.getByTestId("case-chips").getByRole("button").first()).toHaveAttribute(
@@ -95,11 +93,11 @@ test("Wrong Answer shows the rows only, and Watch opens at the first difference"
 
   await page
     .getByTestId("case-chips")
-    .getByRole("button", { name: "✗ n ← 1", exact: true })
+    .getByRole("button", { name: "Failed n ← 1", exact: true })
     .click();
   await expect(page.getByTestId("output-row")).toHaveText(["FizzBuzz1", "1"]);
 
-  await page.getByRole("button", { name: "▶ Watch this case" }).click();
+  await page.getByRole("button", { name: "Watch this case" }).click();
   await expect(page.getByTestId("case-selector")).toContainText("n ← 1");
   await expect(page.getByTestId("narration")).toHaveText("This printed line 1");
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
@@ -131,7 +129,7 @@ test("a test that ends in an error shows its message in place of Output", async 
   await seedProgram(page, "fizzbuzz", createStoredProgram([divide]));
   await page.goto("/#/p/fizzbuzz");
   await page.getByTestId("tab-result").click();
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("result-error")).toContainText("Cannot divide by zero");
   await expect(page.getByTestId("output-row")).toHaveCount(0);
 });
@@ -141,7 +139,7 @@ test("a submission is recorded as attempted, and solved only when accepted", asy
   await seedProgram(page, "fizzbuzz", fromZero());
   await page.goto("/#/p/fizzbuzz");
   await page.getByTestId("tab-result").click();
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Wrong Answer");
   const progress = await page.evaluate(() => localStorage.getItem("algoflow:progress"));
   expect(JSON.parse(progress ?? "{}")).toEqual({
@@ -158,7 +156,7 @@ test("after a plan's last problem, Accepted says Plan complete", async ({ page }
   await seedProgram(page, last, readSolution(last));
   await page.goto(`/#/p/${last}`);
   await page.getByTestId("tab-result").click();
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Accepted");
   await expect(page.getByTestId("submission")).toContainText("Plan complete");
   await page.getByRole("link", { name: "Back to Problems" }).click();
