@@ -153,10 +153,6 @@ definition's `flow` (`blocks.md`, Flow):
 | `each`   | the check, a diamond with its text on its right (Shapes, Loops), and below it the take, a rounded box; `Yes` leads down from the check to the take, the take leads into the body, and the body and the back edge are as for `loop` |
 | `jump`   | a box with the notation whose edge leaves by the right, in place of an edge to the next chart node: for `exit` and `next`, down a lane inside the extent of the innermost loop around it, past the loop and joining its `No` lane for `exit`, and into the start of the loop's back edge for `next`; for `end`, to `End` (Shapes, Jumps and `Return`); the edge carries the connector after it (Editing on the chart); for `exit` and `next` outside every loop, a box as for an absent `flow` |
 
-The owner of a block or a function is the statement block or function that
-stands for it on a chart: a statement block and a function are their own
-owners, and an expression's owner is the statement block that holds it.
-
 A chart node carries its `block`, the node id of the block it belongs to
 (`language.md`, Flow graph):
 
