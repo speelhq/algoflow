@@ -64,6 +64,46 @@ test.describe("Problem page", () => {
     await expect(page.getByTestId("problem-tab")).toBeVisible();
   });
 
+  test("Export writes the program, and Import… replaces it as one undoable edit; a bad file changes nothing", async ({
+    page,
+  }) => {
+    await page.goto("/#/p/fizzbuzz");
+    const nodes = page.getByTestId("chart").locator("[data-chart-node]");
+    await expect(nodes).toHaveCount(3);
+    await page.getByRole("button", { name: "Show solution" }).click();
+    await page.getByRole("button", { name: "Load into my program" }).click();
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export" }).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toBe("FizzBuzz.algoflow.json");
+    const exported = Buffer.concat(await (await file.createReadStream()).toArray());
+    expect(JSON.parse(exported.toString("utf8"))).toMatchObject({
+      title: "FizzBuzz",
+      challengeId: "fizzbuzz",
+    });
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(nodes).toHaveCount(3);
+    await page.getByTestId("import-file").setInputFiles({
+      name: "FizzBuzz.algoflow.json",
+      mimeType: "application/json",
+      buffer: exported,
+    });
+    await expect(page.getByTestId("chart")).toContainText("i % 15 == 0");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(nodes).toHaveCount(3);
+
+    await page.getByTestId("import-file").setInputFiles({
+      name: "bad.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("{not a program"),
+    });
+    await expect(page.getByTestId("import-failed")).toContainText("not an AlgoFlow program");
+    await page.getByRole("button", { name: "OK" }).click();
+    await expect(page.getByTestId("import-failed")).toHaveCount(0);
+    await expect(nodes).toHaveCount(3);
+  });
+
   test("⋯ opens Help", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
     await page.getByRole("button", { name: "More" }).click();

@@ -20,7 +20,7 @@ type Props = {
   /** The page the back link leads to: Problems from a problem, Playground from its programs. */
   back: "problems" | "playground";
   title: ReactNode;
-  /** Actions of the page before undo (a Playground program's `Export`). */
+  /** Actions of the page before undo: `Export`, and on the Problem page `Import…`. */
   actions?: ReactNode;
   /** The items of `⋯` before `Help`. */
   menu?: ReactNode;
