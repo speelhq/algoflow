@@ -423,10 +423,11 @@ The driver answers these controls:
 - Play: one Step every `1000 / speed` ms, where speed is 1, 4, or 15 for
   `Slow`, `Normal`, and `Fast` (`run.md`, Run bar).
 - Seek(k): a new runner advanced to visible step `k` in batches. The
-  driver rebuilds `state`, `stdout`, and `marks` from every event the
-  runner passes. When `k` is at or after the current step, Seek continues
-  the shown runner instead of starting a new one, because the shown
-  runner reaches the same position as a new one would (Runner).
+  driver rebuilds `state`, `stdout`, `marks`, and `comparisons` from
+  every event the runner passes. When `k` is at or after the current
+  step, Seek continues the shown runner instead of starting a new one,
+  because the shown runner reaches the same position as a new one would
+  (Runner).
 - Back: Seek(`step - 1`). While a Seek to `k` is in progress, Back is
   Seek(`k - 1`).
 - Step over: visible steps, in batches, until the frame count of a step's
@@ -491,6 +492,7 @@ The driver publishes these fields:
 | `frame` | the index of the frame shown (`run.md`, Call stack) |
 | `stdout` | the shown runner's output (Runner) |
 | `marks` | the last check result of each diamond in the shown frame's current pass (`run.md`, Path and marks) |
+| `comparisons` | for each diamond, the result of each comparison inside its condition since its mark was last cleared (`run.md`, Path and marks, A comparison's mark) |
 | `taken` | the statements entered in the shown frame's current pass (`run.md`, Path and marks) |
 | `pass` | for a `loop` `lastEvent`, the number of that loop's passes since it was entered (`run.md`, Narration) |
 | `activeId` | the owner of `lastEvent`'s block, or, after an error, of the failing block (`chart.md`, Shapes; Zoom and highlight) |
@@ -502,7 +504,7 @@ The driver publishes these fields:
 
 After an error, `lastEvent` is none at step `total`.
 
-The driver keeps `taken` and `marks` per frame:
+The driver keeps `taken`, `marks`, and `comparisons` per frame:
 
 - A `call` starts them empty for the called frame.
 - A `return` gives back the caller's as they were.

@@ -765,7 +765,9 @@ The end-to-end suite draws, in each locale:
 - one screenshot per screen state: Problems, the first launch, Build,
   Run, Wrong Answer, Accepted, Solution, the Python tab, Run inside a
   function, Playground, a Playground program, a branch whose condition
-  has `and` and `or`, Modules, and Module
+  has `and` and `or` in build mode, that branch's answer where a
+  comparison decides it and where a comparison is never checked,
+  Modules, and Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while
