@@ -237,7 +237,7 @@ selected. For the selected case, it shows:
 - `Yours` beside `Expected` for the returned value and for the arguments
   after the run, compared by the judge's equality (`challenges.md`,
   Judging)
-- `▶ Watch this case`
+- `Watch this case`, with a play icon
 
 When `Move to module…` places a function into a learner module that has a
 built-in module's name, and the learner module holds no cases for a
