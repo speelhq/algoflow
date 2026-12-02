@@ -74,12 +74,13 @@ test("Delete asks first and then removes the program", async ({ page }) => {
   await expect(page.getByTestId("playground-row")).toHaveCount(0);
 });
 
-test("Export writes the program, and Import adds it back; a bad file adds nothing", async ({
+test("Export writes the program, and Import adds it back and opens it; a bad file adds nothing", async ({
   page,
 }) => {
   await page.goto("/#/play");
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page.getByTestId("program-title").fill("Squares");
+  const exportedFrom = page.url();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export" }).click();
   const file = await downloading;
@@ -94,6 +95,10 @@ test("Export writes the program, and Import adds it back; a bad file adds nothin
     mimeType: "application/json",
     buffer: Buffer.from(exported),
   });
+  await expect(page).toHaveURL(/#\/play\/play-/);
+  expect(page.url()).not.toBe(exportedFrom);
+  await expect(page.getByTestId("program-title")).toHaveValue("Squares");
+  await page.getByRole("link", { name: "← Playground" }).click();
   await expect(page.getByTestId("playground-row")).toHaveCount(2);
   await page.getByTestId("import-file").setInputFiles({
     name: "bad.json",
