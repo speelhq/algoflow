@@ -27,7 +27,8 @@ things:
 
 - `← Playground` instead of `← Problems`
 - an editable title instead of the problem title
-- `Export` (`language.md`, Storage) before undo
+- no `Import…`, because the Playground page's `Import…` adds a program
+  rather than replacing one (Playground page)
 - a `⋯` with `Help` alone, because `Open in Playground` would copy the
   program under its own title
 
@@ -69,8 +70,13 @@ The top bar is 52 px high and holds:
 
 - `← Problems`
 - the title
+- `Export` and `Import…` (`language.md`, Storage, Export and import)
 - undo and redo
 - `⋯` (Help and `⋯`)
+
+When `migrate()` rejects the file, `Import…` changes nothing and shows
+`problem.importFailed` in a dialog, because the top bar has no room for a
+message.
 
 The top bar holds no difficulty badge and no action on the program's
 run: `Run` and `Submit` aren't in it, because starting a run and
