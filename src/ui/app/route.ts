@@ -1,7 +1,7 @@
 // The four pages and their hash routes; a hash that names nothing or a problem id with no
-// challenge shows the Problems page, and a Playground id the Playground does not list shows the
-// Playground page. A route that names a program opens it before React draws its page, so no
-// page ever draws with the program of the page before.
+// challenge shows the Problems page, and a Playground id the Playground does not list, even after
+// another tab deletes it, shows the Playground page. A route that names a program opens it before
+// React draws its page, so no page ever draws with the program of the page before.
 import { useSyncExternalStore } from "react";
 import { findChallenge } from "@/challenges";
 import { openProgram } from "@/store/open";
@@ -70,10 +70,13 @@ function follow(): void {
   for (const listener of listeners) listener();
 }
 
-/** Follows the hash from now on; called once, before the first render. */
+/** Follows the hash from now on, and leaves a program that another tab deletes; called once, before the first render. */
 export function startRouting(): void {
   follow();
   window.addEventListener("hashchange", follow);
+  window.addEventListener("storage", () => {
+    if (resolveRoute(window.location.hash).page !== current.page) follow();
+  });
 }
 
 function subscribe(onChange: () => void): () => void {
