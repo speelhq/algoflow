@@ -180,16 +180,50 @@ describe("program store", () => {
     expect(readStoredProgram("bare")).toEqual(next);
   });
 
-  it("hiding the page saves at once, and opening another program saves the pending edit", () => {
+  it.each(["blur", "pagehide"])("%s saves at once", (type) => {
     useProgram.getState().load("bare");
     const next = withMain(useProgram.getState().program, [print(num(1))]);
     useProgram.getState().edit(next);
-    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event(type));
     expect(readStoredProgram("bare")).toEqual(next);
-    localStorage.clear();
-    useProgram.getState().edit(withMain(next, [print(num(2))]));
+  });
+
+  /** Stores `value` under the key of `id` as another tab would, and sends its `storage` event. */
+  const saveElsewhere = (id: string, value: string) => {
+    localStorage.setItem(programKey(id), value);
+    window.dispatchEvent(new StorageEvent("storage", { key: programKey(id) }));
+  };
+
+  it("another tab's save of the open program is loaded with an empty history", () => {
+    useProgram.getState().load("bare");
+    const opened = useProgram.getState().program;
+    useProgram.getState().edit(withMain(opened, [print(num(1))]));
+    useProgram.getState().undo();
+    const other = withMain(opened, [print(num(2))]);
+    saveElsewhere("bare", JSON.stringify(other));
+    expect(useProgram.getState()).toMatchObject({ program: other, past: [], future: [] });
+    vi.advanceTimersByTime(SAVE_DELAY);
+    expect(readStoredProgram("bare")).toEqual(other);
+  });
+
+  it("another tab's save of another program, one migrate() rejects, or a removal changes nothing", () => {
+    useProgram.getState().load("bare");
+    const opened = useProgram.getState().program;
+    const next = withMain(opened, [print(num(1))]);
+    useProgram.getState().edit(next);
+    saveElsewhere("play-abcdefghijkl", JSON.stringify(createProgram("")));
+    saveElsewhere("bare", "{not json");
+    localStorage.removeItem(programKey("bare"));
+    window.dispatchEvent(new StorageEvent("storage", { key: programKey("bare") }));
+    expect(useProgram.getState()).toMatchObject({ program: next, past: [opened] });
+  });
+
+  it("opening another program saves the pending edit", () => {
+    useProgram.getState().load("bare");
+    const next = withMain(useProgram.getState().program, [print(num(1))]);
+    useProgram.getState().edit(next);
     useProgram.getState().load("play-abcdefghijkl");
-    expect(readStoredProgram("bare")).toMatchObject({ main: [{ type: "print" }] });
+    expect(readStoredProgram("bare")).toEqual(next);
   });
 
   it("a Playground program has a play- id, and its saves are indexed by time", () => {

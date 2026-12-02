@@ -1,4 +1,5 @@
 // Playground programs, their page, running one, persistence, Export and Import, and Open in Playground.
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   createStoredProgram,
@@ -124,4 +125,30 @@ test("an edit on a problem is saved and restored on reload", async ({ page }) =>
     .toContain('"type":"print"');
   await page.reload();
   await expect(page.getByTestId("chart")).toContainText("print()");
+});
+
+test("edits made in two pages of one program are both kept", async ({ context, page }) => {
+  const id = "play-twopages0001";
+  const say = (n: number) => ({
+    id: `two-prnt-00${n}`,
+    type: "print",
+    args: [{ id: `two-text-00${n}`, type: "str", value: `line ${n}` }],
+  });
+  await seedProgram(page, id, { ...createStoredProgram([say(1), say(2)]), title: "Two" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  const other = await context.newPage();
+  await other.goto(`/#/play/${id}`);
+  const remove = async (on: Page, node: string) => {
+    await on.locator(`[data-chart-node="${node}"]`).click({ position: { x: 8, y: 20 } });
+    await on.keyboard.press("Enter");
+    await on.keyboard.press("Delete");
+    await expect(on.locator(`[data-chart-node="${node}"]`)).toHaveCount(0);
+  };
+  await remove(page, "two-prnt-001");
+  await expect(other.locator('[data-chart-node="two-prnt-001"]')).toHaveCount(0);
+  await remove(other, "two-prnt-002");
+  await expect(page.locator('[data-chart-node="two-prnt-002"]')).toHaveCount(0);
+  const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
+  expect(JSON.parse(stored ?? "null")).toMatchObject({ main: [] });
 });
