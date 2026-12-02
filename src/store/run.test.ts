@@ -571,6 +571,8 @@ describe("run store", () => {
     // enter found, compare(found: true)
     await run().seek(4);
     expect(run().marks).toEqual({});
+    // `i < 1` is inside `not`, so its result is no comparison's mark.
+    expect(run().comparisons).toEqual({});
     await run().seek(5);
     expect(run().marks).toEqual({ [negated.id]: false });
     await run().seek(9);

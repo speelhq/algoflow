@@ -1,5 +1,6 @@
 // Traversal driven by each block's slots, so no module lists block types.
 import { getBlockDef, registryKey } from "@/blocks/registry";
+import { needsParens, PRECEDENCE } from "@/python/precedence";
 import type { Expr, Block, Name, NodeId, Program, Routine, RoutineDef, Stmt } from "./types";
 
 type Bag = Record<string, unknown>;
@@ -185,38 +186,68 @@ export function findCondition(block: Block): SlotExpr | undefined {
   return isExpr(value) ? { slot, expr: value } : undefined;
 }
 
-const conditions = new WeakMap<Program, Map<NodeId, NodeId>>();
+const precedence = (expr: Expr) => getBlockDef(registryKey(expr)).precedence?.(expr);
 
-/** Each diamond's condition by id, with the statement whose diamond asks it; one pass per Program. */
-export function diamondConditions(program: Program): Map<NodeId, NodeId> {
-  let found = conditions.get(program);
-  if (!found) {
-    found = new Map();
-    for (const stmt of programStmts(program)) {
-      const condition = findCondition(stmt);
-      if (condition) found.set(condition.expr.id, stmt.id);
-    }
-    conditions.set(program, found);
-  }
-  return found;
-}
-
-const conditionExprsCache = new WeakMap<Program, Map<NodeId, NodeId>>();
+/** Whether a precedence is that of `and` or `or`. */
+const isJoining = (level: number | undefined) =>
+  level === PRECEDENCE.or || level === PRECEDENCE.and;
 
 /**
- * Every expression of each diamond's condition by id, the condition included, with the statement
- * whose diamond asks it: a `compare` among them belongs to that diamond's check. One pass per
- * Program.
+ * The operands that each `and` and `or` outside parentheses joins in a condition, in order: the
+ * lines a diamond writes the condition in (`chart.md`, Shapes, Diamonds). A condition that joins
+ * none is its one operand.
  */
-export function conditionExprs(program: Program): Map<NodeId, NodeId> {
-  let found = conditionExprsCache.get(program);
+export function conditionOperands(expr: Expr): Expr[] {
+  const own = precedence(expr);
+  if (own === undefined || !isJoining(own)) return [expr];
+  return childSlots(expr).flatMap(({ expr: operand }, index) => {
+    const inner = precedence(operand);
+    const side = index === 0 ? "left" : "right";
+    return inner !== undefined && isJoining(inner) && !needsParens(inner, own, side)
+      ? conditionOperands(operand)
+      : [operand];
+  });
+}
+
+/** The mark that a `compare` gives (`run.md`, Path and marks): a diamond's, a comparison's, or none. */
+export type CompareMark = "diamond" | "comparison" | null;
+
+/**
+ * The mark that the `compare` of each expression of a diamond's condition gives, by id: the whole
+ * condition marks the diamond, and in a condition of more than one operand, each operand that is
+ * a comparison gets a comparison's mark (`run.md`, Path and marks, A comparison's mark).
+ */
+export function conditionMarks(condition: Expr): Map<NodeId, CompareMark> {
+  const operands = conditionOperands(condition);
+  const compared = new Set(
+    operands.length > 1
+      ? operands.filter((operand) => precedence(operand) === PRECEDENCE.compare)
+      : [],
+  );
+  const marks = new Map<NodeId, CompareMark>();
+  for (const expr of allExprs(condition)) {
+    marks.set(expr.id, expr === condition ? "diamond" : compared.has(expr) ? "comparison" : null);
+  }
+  return marks;
+}
+
+/** An expression of a diamond's condition: the statement whose diamond asks it, and its mark. */
+export type DiamondExpr = { stmt: NodeId; mark: CompareMark };
+
+const diamondExprsCache = new WeakMap<Program, Map<NodeId, DiamondExpr>>();
+
+/** Every expression of each diamond's condition by id (`conditionMarks()`). One pass per Program. */
+export function diamondExprs(program: Program): Map<NodeId, DiamondExpr> {
+  let found = diamondExprsCache.get(program);
   if (!found) {
     found = new Map();
     for (const stmt of programStmts(program)) {
       const condition = findCondition(stmt);
-      if (condition) for (const expr of allExprs(condition.expr)) found.set(expr.id, stmt.id);
+      if (!condition) continue;
+      for (const [id, mark] of conditionMarks(condition.expr))
+        found.set(id, { stmt: stmt.id, mark });
     }
-    conditionExprsCache.set(program, found);
+    diamondExprsCache.set(program, found);
   }
   return found;
 }

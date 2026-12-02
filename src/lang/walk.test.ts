@@ -5,8 +5,8 @@ import { ast, createTestId } from "@/blocks/testing";
 import {
   bodyStmts,
   findCondition,
-  diamondConditions,
-  conditionExprs,
+  conditionOperands,
+  diamondExprs,
   allExprs,
   draftSlots,
   draftText,
@@ -55,34 +55,58 @@ describe("paramArg", () => {
   });
 });
 
-describe("findCondition, diamondConditions, and conditionExprs", () => {
-  it("give the condition a branch or a checked loop asks, by its declared slot, and nothing else", () => {
+describe("findCondition, conditionOperands, and diamondExprs", () => {
+  it("findCondition gives the condition a branch or a checked loop asks, by its declared slot", () => {
     const asked = v("ok");
     const branch = if_(asked, []);
-    const loop = while_(bin("<", v("i"), num(3)), []);
     const counted = each("i", range(num(3)), [branch]);
     expect(findCondition(branch)).toEqual({ slot: "cond", expr: asked });
     expect(findCondition(counted)).toBeUndefined();
     expect(findCondition(print(v("i")))).toBeUndefined();
-    const p = program([counted, loop]);
-    expect(diamondConditions(p)).toEqual(
-      new Map([
-        [asked.id, branch.id],
-        [loop.type === "while" ? loop.cond.id : "", loop.id],
-      ]),
-    );
-    expect(diamondConditions(p)).toBe(diamondConditions(p));
   });
 
-  it("conditionExprs gives every expression of a diamond's condition its statement", () => {
-    const less = bin("<", v("i"), num(3));
-    const cond = bin("and", less, v("ok"));
+  it("conditionOperands splits a condition at each and and or outside parentheses", () => {
+    const [mod4, mod100, mod400] = [4, 100, 400].map((n) =>
+      bin("==", bin("%", v("y"), num(n)), num(0)),
+    );
+    if (!mod4 || !mod100 || !mod400) throw new Error("no comparisons");
+    // `y % 4 == 0 and y % 100 == 0 or y % 400 == 0`
+    expect(conditionOperands(bin("or", bin("and", mod4, mod100), mod400))).toEqual([
+      mod4,
+      mod100,
+      mod400,
+    ]);
+    // `(a or b) and c`: the `or` is in parentheses, so it is one operand.
+    const either = bin("or", v("a"), v("b"));
+    const last = v("c");
+    expect(conditionOperands(bin("and", either, last))).toEqual([either, last]);
+    // `a or (b or c)`: an `or` on the right of an `or` is in parentheses.
+    const right = bin("or", v("b"), v("c"));
+    const nested = bin("or", v("a"), right);
+    expect(conditionOperands(nested).at(-1)).toBe(right);
+    const less = bin("<", v("i"), v("n"));
+    expect(conditionOperands(less)).toEqual([less]);
+  });
+
+  it("diamondExprs gives every expression of a condition its statement and the mark it gives", () => {
+    const inner = bin("<", v("a"), v("b"));
+    const negated = ast.not(inner);
+    const within = bin("in", v("x"), v("items"));
+    const cond = bin("or", bin("and", v("found"), negated), within);
     const loop = while_(cond, [print(bin("<", v("i"), num(1)))]);
-    const p = program([loop]);
-    const found = conditionExprs(p);
-    expect([...found.keys()]).toEqual([...allExprs(cond)].map((expr) => expr.id));
-    expect(found.get(less.id)).toBe(loop.id);
-    expect(conditionExprs(p)).toBe(found);
+    const single = bin("<", v("i"), num(3));
+    const branch = if_(single, []);
+    const p = program([loop, each("i", range(num(3)), [branch])]);
+    const found = diamondExprs(p);
+    expect([...found.keys()]).toEqual([...allExprs(cond), ...allExprs(single)].map((e) => e.id));
+    expect(found.get(cond.id)).toEqual({ stmt: loop.id, mark: "diamond" });
+    expect(found.get(within.id)).toEqual({ stmt: loop.id, mark: "comparison" });
+    // `not (a < b)` gets no mark, nor the comparison inside it.
+    expect(found.get(negated.id)).toEqual({ stmt: loop.id, mark: null });
+    expect(found.get(inner.id)).toEqual({ stmt: loop.id, mark: null });
+    // A condition of one operand gets no comparison's mark.
+    expect(found.get(single.id)).toEqual({ stmt: branch.id, mark: "diamond" });
+    expect(diamondExprs(p)).toBe(found);
   });
 });
 

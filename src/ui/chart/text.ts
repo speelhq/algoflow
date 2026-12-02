@@ -6,6 +6,8 @@
 import { toValue } from "@/lang/data";
 import type { Data, Expr, Heap, Block, NodeId, Program, Stmt, Value } from "@/lang/types";
 import {
+  conditionOperands,
+  conditionMarks,
   findCondition,
   draftSlots,
   draftText,
@@ -401,44 +403,27 @@ export function loopPartSpans(block: Block, part: LoopPart, program: Program): N
 export function conditionLines(block: Block, program: Program): NotationSpan[][] {
   const condition = findCondition(block);
   if (!condition) return [];
-  const held = placeholderValue(block, condition.slot);
-  const split =
-    held?.role === "expr" &&
-    !isEmptyDraft(condition.expr) &&
-    !isParenthesized(condition.expr, held);
-  const lines = split
-    ? exprLines(condition.expr, program)
-    : [{ spans: slotSpans(block, condition.slot, program), operand: undefined }];
+  const operands = conditionOperands(condition.expr);
+  const lines =
+    operands.length > 1
+      ? exprLines(condition.expr, new Set(operands.map((operand) => operand.id)), program)
+      : [{ spans: slotSpans(block, condition.slot, program), operand: undefined }];
+  const marks = conditionMarks(condition.expr);
   return lines.map(({ spans, operand }) => {
-    const comparison =
-      lines.length > 1 && operand !== undefined && isComparison(operand) ? operand.id : undefined;
+    const comparison = operand && marks.get(operand.id) === "comparison" ? operand.id : undefined;
     return spans.map((span) => ({ ...span, slot: condition.slot, comparison }));
   });
-}
-
-/** Whether an expression is a comparison, whose `compare` reports its own value. */
-function isComparison(expr: Expr): boolean {
-  return exprPrecedence(expr) === PRECEDENCE.compare;
 }
 
 /** A line of a condition, with the operand that it holds. */
 type Line = { spans: NotationSpan[]; operand: Expr | undefined };
 
-/** Whether an expression is an `and` or an `or`, whose operands end their lines. */
-function isLineBreaking(expr: Expr): boolean {
-  const own = exprPrecedence(expr);
-  return own === PRECEDENCE.or || own === PRECEDENCE.and;
-}
-
 /**
- * An expression as the chart writes it, in lines: every operand of an `and` or an `or` outside
- * parentheses ends its line, and each line holds one operand. The space after an operand stays
- * at the end of its line, so the lines read on as one text.
+ * A condition of more than one operand as the chart writes it, in lines: each of `operands`, the
+ * ids of `conditionOperands()`, ends its line, and each line holds one operand. The space after an
+ * operand stays at the end of its line, so the lines read on as one text.
  */
-function exprLines(expr: Expr, program: Program): Line[] {
-  if (isEmptyDraft(expr) || draftText(expr) !== undefined || !isLineBreaking(expr)) {
-    return [{ spans: exprSpans(expr, program), operand: expr }];
-  }
+function exprLines(expr: Expr, operands: ReadonlySet<NodeId>, program: Program): Line[] {
   const lines: Line[] = [{ spans: [], operand: undefined }];
   const append = (...spans: NotationSpan[]) => lines.at(-1)?.spans.push(...spans);
   const hold = (operand: Expr | undefined) => {
@@ -459,14 +444,8 @@ function exprLines(expr: Expr, program: Program): Line[] {
     }
     const held = placeholderValue(expr, token.placeholder);
     const operand = held?.role === "expr" ? held.expr : undefined;
-    if (
-      held?.role === "expr" &&
-      operand !== undefined &&
-      !isEmptyDraft(operand) &&
-      isLineBreaking(operand) &&
-      !isParenthesized(operand, held)
-    ) {
-      const [first, ...rest] = exprLines(operand, program);
+    if (held?.role === "expr" && operand !== undefined && !operands.has(operand.id)) {
+      const [first, ...rest] = exprLines(operand, operands, program);
       append(...(first?.spans ?? []));
       hold(first?.operand);
       lines.push(...rest);
