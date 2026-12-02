@@ -6,7 +6,7 @@ import { keyValue, toData } from "@/lang/data";
 import { errorKey, errorParams, t, toCodeText, type MessageKey, type Params } from "@/i18n/t";
 import type { Data, Expr, Heap, Program } from "@/lang/types";
 import { blocksById } from "@/lang/scope";
-import { findCondition, diamondConditions, isExpr, findVariableName } from "@/lang/walk";
+import { findCondition, diamondExprs, isExpr, findVariableName } from "@/lang/walk";
 import { isParseError, createDataExpr } from "@/python/parse";
 import { valueAt } from "@/runtime/refs";
 import type { Done, Frame, Ref, State } from "@/runtime/types";
@@ -131,7 +131,7 @@ export function narrate(event: StepEvent, ctx: NarrateContext): Narration {
     case "compare": {
       const expr = block && isExpr(block) ? block : undefined;
       // A diamond's whole condition is its question and the edge taken; any other, its value.
-      if (diamondConditions(ctx.program).has(event.nodeId)) {
+      if (diamondExprs(ctx.program).get(event.nodeId)?.mark === "diamond") {
         const condition = toCodeText(expr ? questionText(expr, frame, heap, ctx.program) : "");
         const answer = t(event.result ? "chart.yes" : "chart.no");
         return { key: "run.narrate.compareAnswer", params: { condition, answer } };

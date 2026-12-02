@@ -11,7 +11,7 @@ import { testSeed, type Test } from "@/challenges/types";
 import type { Data, Name, NodeId, Program } from "@/lang/types";
 import { canRun } from "@/lang/validate";
 import { blocksById, isStatement, getOwner } from "@/lang/scope";
-import { bodyStmts, conditionExprs, diamondConditions } from "@/lang/walk";
+import { bodyStmts, diamondExprs, type DiamondExpr } from "@/lang/walk";
 import { clamp } from "@/lib/utils";
 import { getBlockDef, isLoopDef, registryKey } from "@/blocks/registry";
 import { collectOutcome } from "@/runtime/outcome";
@@ -108,10 +108,8 @@ let runner: Runner | null = null;
 let steps: Steps | null = null;
 let origin: Origin | null = null;
 let findings: Findings | null = null;
-/** Each diamond's condition, with its statement: the condition's `compare` marks the diamond. */
-let conditions = new Map<NodeId, NodeId>();
-/** Every expression of each diamond's condition, with its statement: a `compare` of its check. */
-let checked = new Map<NodeId, NodeId>();
+/** Every expression of each diamond's condition: a `compare` of its check, and the mark it gives. */
+let exprMarks = new Map<NodeId, DiamondExpr>();
 let bodies = new Map<NodeId, NodeId[]>();
 /** Each loop with the statements inside it; leaving the loop clears its own mark. */
 let loops = new Map<NodeId, Set<NodeId>>();
@@ -172,12 +170,15 @@ function updateProjection(event: StepEvent): void {
       if (loop !== event.nodeId && !inside.has(event.nodeId)) clearMark(p, loop);
     }
   } else if (event.type === "compare") {
-    const owner = checked.get(event.nodeId);
-    if (owner !== undefined) {
+    const found = exprMarks.get(event.nodeId);
+    if (found) {
+      const { stmt, mark } = found;
       // A compare while the diamond has its mark starts a new check, as a `while`'s next pass does.
-      if (owner in p.marks) clearMark(p, owner);
-      if (conditions.has(event.nodeId)) p.marks[owner] = event.result;
-      else p.comparisons[owner] = { ...p.comparisons[owner], [event.nodeId]: event.result };
+      if (stmt in p.marks) clearMark(p, stmt);
+      if (mark === "diamond") p.marks[stmt] = event.result;
+      if (mark === "comparison") {
+        p.comparisons[stmt] = { ...p.comparisons[stmt], [event.nodeId]: event.result };
+      }
     }
   } else if (event.type === "loop") {
     // A new pass clears every mark in the loop's body; the loop's own check passed.
@@ -400,8 +401,7 @@ export const useRun = create<RunState>()((set, get) => {
       if (!made) return;
       origin = from;
       findings = made;
-      conditions = diamondConditions(from.program);
-      checked = conditionExprs(from.program);
+      exprMarks = diamondExprs(from.program);
       bodies = bodyStmts(from.program);
       loops = loopBodies(from.program, bodies);
       reset(from);
