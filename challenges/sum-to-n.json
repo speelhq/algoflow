@@ -19,7 +19,7 @@
   "hints": [
     { "en": "Use a **for** block, which counts a variable through a range of whole numbers." },
     {
-      "en": "Start `i` at 1 and stop at `n + 1`: the check `i < n + 1?` leaves the stop out, so `i` takes 1, 2, … up to `n`."
+      "en": "Start `i` at 1 and stop at `n + 1`: the check `i < n + 1` leaves the stop out, so `i` takes 1, 2, … up to `n`."
     },
     { "en": "Before the loop add `total ← 0`, and inside it `total ← total + i`." }
   ],

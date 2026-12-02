@@ -33,7 +33,7 @@
   "hints": [
     { "en": "Use two **if** blocks, one for `b` and one for `c`." },
     {
-      "en": "Each **if** asks whether its value is greater than `largest`, the largest so far: `b > largest?`."
+      "en": "Each **if** asks whether its value is greater than `largest`, the largest so far: `b > largest`."
     },
     {
       "en": "Before them add `largest ← a`, and on the **Yes** side of each `largest ← b` or `largest ← c`."
