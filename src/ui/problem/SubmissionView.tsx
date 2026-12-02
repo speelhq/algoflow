@@ -3,7 +3,7 @@
 // case's rows with the first differing row highlighted, and `Watch this case`. An accepted one
 // says what comes next.
 import { useMemo } from "react";
-import { CheckIcon, PlayIcon, XIcon } from "lucide-react";
+import { PlayIcon } from "lucide-react";
 import type { Challenge } from "@/challenges";
 import { nextProblem } from "@/challenges/next";
 import { firstDifferingRow, resultRows } from "@/challenges/rows";
@@ -17,6 +17,7 @@ import { useSubmission } from "@/store/submission";
 import { navigate, routeHash } from "@/ui/app/route";
 import { openInPlayground } from "@/ui/editor/programs";
 import { Button, buttonVariants } from "@/ui/primitives/button";
+import { MarkIcon } from "@/ui/run/MarkIcon";
 import { Markdown } from "@/ui/text/Markdown";
 import { revealSolution, startRun } from "./actions";
 import { caseText } from "./caseText";
@@ -33,11 +34,11 @@ function Chips({ challenge }: { challenge: Challenge }) {
         const pass = results[index]?.status === "pass";
         const label = (
           <>
-            {pass ? (
-              <CheckIcon role="img" aria-label={t("result.chipPass")} className="size-3.5" />
-            ) : (
-              <XIcon role="img" aria-label={t("result.chipFail")} className="size-3.5" />
-            )}
+            <MarkIcon
+              mark={pass}
+              label={t(pass ? "result.chipPass" : "result.chipFail")}
+              className="size-3.5"
+            />
             {caseText(test.inputs)}
           </>
         );

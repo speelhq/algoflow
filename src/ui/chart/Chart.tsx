@@ -4,13 +4,14 @@
 // the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
 // one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
 import { useMemo, useRef, type ReactNode, type RefObject } from "react";
-import { CheckIcon, ChevronDownIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { NodeId } from "@/lang/types";
 import { cn } from "@/lib/utils";
 import { EDITOR_GAP, EDITOR_WIDTH } from "@/ui/editor/size";
 import { useElementSize } from "@/ui/hooks/useElementSize";
 import { Button } from "@/ui/primitives/button";
+import { MarkIcon } from "@/ui/run/MarkIcon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -150,17 +151,16 @@ type Look = {
   breakpoint: boolean;
 };
 
-/** A mark's icon of `size` px, centered on a point (`pages.md`, Catalogs). */
-function MarkIcon({ x, y, size, mark }: Point & { size: number; mark: boolean }) {
-  const Icon = mark ? CheckIcon : XIcon;
+/** A mark's icon of `size` px, centered on a point. */
+function CenteredMarkIcon({ x, y, size, mark }: Point & { size: number; mark: boolean }) {
   return (
-    <Icon
+    <MarkIcon
+      mark={mark}
+      label={null}
       x={x - size / 2}
       y={y - size / 2}
       size={size}
       strokeWidth={3}
-      aria-hidden
-      data-mark={mark ? "yes" : "no"}
     />
   );
 }
@@ -169,7 +169,7 @@ function MarkIcon({ x, y, size, mark }: Point & { size: number; mark: boolean })
 function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
   return (
     <g className={mark ? "text-taken" : "text-destructive"} data-testid="mark">
-      <MarkIcon x={node.x + node.w / 2} y={node.y + node.h / 2} size={12} mark={mark} />
+      <CenteredMarkIcon x={node.x + node.w / 2} y={node.y + node.h / 2} size={12} mark={mark} />
     </g>
   );
 }
@@ -183,7 +183,7 @@ function ComparisonMark({ node, dy, mark }: { node: ChartNode; dy: number; mark:
   return (
     <g className={mark ? "text-taken" : "text-destructive"} data-testid="comparison-mark">
       <circle cx={cx} cy={cy} r={8} className="fill-background stroke-current" />
-      <MarkIcon x={cx} y={cy} size={10} mark={mark} />
+      <CenteredMarkIcon x={cx} y={cy} size={10} mark={mark} />
     </g>
   );
 }

@@ -4,7 +4,6 @@
 // its first differing row once the run has ended there. In build mode: the selector, and `Output`
 // beside the chosen case's `Expected`.
 import { useMemo } from "react";
-import { CheckIcon, XIcon } from "lucide-react";
 import type { Challenge } from "@/challenges";
 import { firstDifferingRow, resultRows } from "@/challenges/rows";
 import { t } from "@/i18n/t";
@@ -22,6 +21,7 @@ import {
   SelectValue,
 } from "@/ui/primitives/select";
 import { Button } from "@/ui/primitives/button";
+import { MarkIcon } from "@/ui/run/MarkIcon";
 import { startSubmit } from "./actions";
 import { caseText } from "./caseText";
 import { Narration } from "./Narration";
@@ -152,11 +152,11 @@ function RunResult({ challenge }: { challenge: Challenge | undefined }) {
           )}
           data-testid="case-verdict"
         >
-          {verdict.status === "pass" ? (
-            <CheckIcon aria-hidden className="mr-1 inline size-4 align-[-0.125em]" />
-          ) : (
-            <XIcon aria-hidden className="mr-1 inline size-4 align-[-0.125em]" />
-          )}
+          <MarkIcon
+            mark={verdict.status === "pass"}
+            label={null}
+            className="mr-1 inline size-4 align-[-0.125em]"
+          />
           {t(verdict.status === "pass" ? "result.casePassed" : "result.caseFailed")}
         </p>
       )}

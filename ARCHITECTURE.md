@@ -104,7 +104,8 @@ tests.
     marks it draws during a run (`docs/spec/ui/run.md`).
   - `src/ui/editor`: the block menu, the block editor, and value lines
     (`docs/spec/ui/editor.md`).
-  - `src/ui/run`: the narration (`docs/spec/ui/run.md`).
+  - `src/ui/run`: the narration, and the icon of a mark and of a case's
+    verdict (`docs/spec/ui/run.md`).
   - `src/ui/problem`: the Problem page. Its canvas follows `chart.md`; its
     run bar, the actions of `Run` and `Submit`, and the submission follow
     `run.md`; the variables of its `Result` tab follow `views.md`; and its
