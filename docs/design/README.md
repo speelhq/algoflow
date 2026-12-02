@@ -35,6 +35,7 @@ The Design artifact holds these pages:
 | `Screens`            | a design of each screen and state, in the table below        |
 | `Block editor lines` | the block editor's lines, one per statement block definition |
 | `Chart branches`     | the chart's branches and conditions, in build mode and in run mode |
+| `Loops and steps`    | the loop over values, its check and take, and a step as one visit of a chart node |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
@@ -127,3 +128,17 @@ A design with no screenshot draws a screen that isn't built yet.
 | Branches 3 Build: leap year, Yes straight down and No to the right          | `branch-and-or.png` | `chart.md`, Shapes, Diamonds; Shapes, Branches |
 | Branches 4 Run: leap year 1900, which comparison decided                    | `branch-run-1900.png` | `run.md`, Path and marks |
 | Branches 5 Run: leap year 2024, a comparison never checked                  | `branch-run-2024.png` | `run.md`, Path and marks |
+
+## Loops and steps
+
+| Design                                                          | Screenshot | Spec (`docs/spec/`) |
+| --------------------------------------------------------------- | ---------- | ------------------- |
+| Loops 1 Build: a count loop and the two loop entries in the menu |            | `chart.md`, Shapes, Loops; `editor.md`, Block menu |
+| Loops 2 Run: the take of the second pass                        |            | `run.md`, Path and marks; Narration |
+| Loops 3 Run: the check that ends the loop                       |            | `run.md`, Path and marks; Narration |
+| Loops 4 Run: a comparison of list items, the cards it read      |            | `run.md`, Narration; `views.md`, Highlight |
+| Loops 5 Build: the For loop's line, counting and over a list     |            | `editor.md`, Block editor; `blocks.md`, Editor lines |
+| Loops 6 Run: FizzBuzz, each No turning down where its columns keep 24 px apart |  | `chart.md`, Shapes, Branches; Edges |
+
+Loops 5 replaces the For loop card of the design on the page
+`Block editor lines` once it is built.
