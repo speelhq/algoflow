@@ -3,7 +3,7 @@
 // them; a block with a caption by its statement; a location as the blocks write it, by the variable that
 // holds it. Its code apart from its words.
 import { describe, expect, it } from "vitest";
-import { t } from "@/i18n/t";
+import { t, tParts } from "@/i18n/t";
 import type { Data, Program } from "@/lang/types";
 import { ast, createTestId, createProgramWithInputs } from "@/blocks/testing";
 import { run } from "@/runtime/run";
@@ -14,7 +14,6 @@ import {
   narrateDifference,
   narrateEnd,
   narratePosition,
-  toNarrationParts,
   type Narration,
   type Position,
 } from "./narrate";
@@ -40,8 +39,13 @@ const { exprStmt, call, ret } = ast;
 
 const say = (n: Narration) => t(n.key, n.params);
 
-/** Runs to the `nth` event of `type` and narrates it with the state of that moment. */
-function narrateNth(p: Program, type: Event["type"], nth = 1, inputs: Record<string, Data> = {}) {
+/** The narration of the `nth` event of `type`, with the state of that moment. */
+function getNthNarration(
+  p: Program,
+  type: Event["type"],
+  nth = 1,
+  inputs: Record<string, Data> = {},
+): Narration {
   const runner = run(p, inputs, 1);
   let seen = 0;
   for (;;) {
@@ -49,10 +53,21 @@ function narrateNth(p: Program, type: Event["type"], nth = 1, inputs: Record<str
     if (next.type === "done" || next.type === "error") throw new Error(`no ${type} #${nth}`);
     if (next.type === type && (seen += 1) === nth) {
       const state = runner.state();
-      return say(narrate(next, { program: p, state, frame: state.frames.length - 1, pass: nth }));
+      return narrate(next, { program: p, state, frame: state.frames.length - 1, pass: nth });
     }
   }
 }
+
+/** Runs to the `nth` event of `type` and narrates it with the state of that moment. */
+function narrateNth(p: Program, type: Event["type"], nth = 1, inputs: Record<string, Data> = {}) {
+  return say(getNthNarration(p, type, nth, inputs));
+}
+
+/** The pieces of a narration that are code. */
+const codeTexts = (n: Narration) =>
+  tParts(n.key, n.params)
+    .filter((part) => part.code)
+    .map((part) => part.text);
 
 describe("narrate", () => {
   it("enter: `Checking …` for a condition, `Running …` and the block's notation otherwise", () => {
@@ -264,31 +279,74 @@ describe("narrate", () => {
 });
 
 describe("the narration's words and code (pages.md, Typefaces)", () => {
-  it("draws a notation, a location, and a value as code, and a count and an answer as words", () => {
-    const code = (narration: Narration) =>
-      toNarrationParts({ narration, error: false })
-        .filter((part) => part.code)
-        .map((part) => part.text);
-    expect(code({ key: "run.narrate.write", params: { what: "nums[2]", value: "5" } })).toEqual([
-      "nums[2]",
-      "5",
-    ]);
-    expect(
-      code({
-        key: "run.narrate.compareAnswer",
-        params: { condition: "3 % 3 == 0", answer: "Yes" },
-      }),
-    ).toEqual(["3 % 3 == 0"]);
-    expect(code({ key: "run.narrate.loop", params: { pass: 3, what: "i", value: "3" } })).toEqual([
-      "i",
-      "3",
-    ]);
-    expect(code({ key: "run.narrate.done", params: { steps: 124 } })).toEqual([]);
+  it("draws a notation, a name, a location, and a value as code, and a pass and an answer as words", () => {
+    const fn = {
+      id: createTestId(),
+      name: "f",
+      params: ["x"],
+      body: [ret(bin("*", v("x"), num(2)))],
+    };
+    const p = program(
+      [
+        assign("i", num(6)),
+        if_(bin("==", v("i"), num(6)), []),
+        assign("ok", bin("<", v("i"), num(9))),
+        each("k", range(num(1), num(2)), [print(str("Fizz"))]),
+        exprStmt(call("f", num(2))),
+      ],
+      { functions: [fn] },
+    );
+    expect(codeTexts(getNthNarration(p, "enter", 1))).toEqual(["i ← 6"]);
+    expect(codeTexts(getNthNarration(p, "enter", 2))).toEqual(["i == 6"]);
+    expect(codeTexts(getNthNarration(p, "write", 1))).toEqual(["i", "6"]);
+    expect(codeTexts(getNthNarration(p, "compare", 1))).toEqual(["6 == 6"]);
+    expect(codeTexts(getNthNarration(p, "compare", 2))).toEqual(["6 < 9", "True"]);
+    expect(codeTexts(getNthNarration(p, "enter", 4))).toEqual(["next in range(1, 2)"]);
+    expect(codeTexts(getNthNarration(p, "loop", 1))).toEqual(["k", "1"]);
+    expect(codeTexts(getNthNarration(p, "print", 1))).toEqual(["Fizz"]);
     // A call is one piece of code, its parentheses included.
-    expect(code({ key: "run.narrate.call", params: { call: "f(2)" } })).toEqual(["f(2)"]);
+    expect(codeTexts(getNthNarration(p, "call", 1))).toEqual(["f(2)"]);
+    expect(codeTexts(getNthNarration(p, "return", 1))).toEqual(["f", "4"]);
   });
 
-  it("draws an error's message as words throughout", () => {
+  it("draws the items of a list by its variable's name as code, and of `a list` as words", () => {
+    const { program: p, inputs } = createProgramWithInputs({ nums: [4, 9, 5], x: 5 }, [
+      if_(bin("in", v("x"), v("nums")), []),
+    ]);
+    expect(codeTexts(getNthNarration(p, "read", 1, inputs))).toEqual(["nums"]);
+    const ctx = { program: p, state: run(p, inputs, 1).state(), frame: 0, pass: null };
+    const read: Event = { type: "read", nodeId: "none", refs: [{ heap: 1, index: 2 }] };
+    expect(codeTexts(narrate(read, ctx))).toEqual(["nums[2]", "5"]);
+    const swap: Exchange = {
+      type: "swap",
+      nodeId: "none",
+      a: { heap: 1, index: 1 },
+      b: { heap: 1, index: 2 },
+    };
+    expect(codeTexts(narrate(swap, ctx))).toEqual(["nums[1]", "nums[2]"]);
+
+    const nested = createProgramWithInputs({ grid: [[0, 7]] }, []);
+    const inner = {
+      program: nested.program,
+      state: run(nested.program, nested.inputs, 1).state(),
+      frame: 0,
+      pass: null,
+    };
+    const both: Event = {
+      type: "read",
+      nodeId: "none",
+      refs: [
+        { heap: 1, index: 0 },
+        { heap: 1, index: 1 },
+      ],
+    };
+    expect(say(narrate(both, inner))).toBe("Read 2 items of a list");
+    expect(codeTexts(narrate(both, inner))).toEqual([]);
+  });
+
+  it("draws the end, a difference, and an error's message as words throughout", () => {
+    expect(codeTexts(narrateEnd({ type: "done", events: 124, loops: 3 }, 124))).toEqual([]);
+    expect(codeTexts(narrateDifference({ step: 4, line: 2 }))).toEqual([]);
     const narration = narrateEnd(
       {
         type: "error",
@@ -297,8 +355,7 @@ describe("the narration's words and code (pages.md, Typefaces)", () => {
       },
       3,
     );
-    expect(toNarrationParts({ narration, error: true })).toEqual([
-      { text: "Variable x has no value yet", code: false },
-    ]);
+    expect(say(narration)).toBe("Variable x has no value yet");
+    expect(codeTexts(narration)).toEqual([]);
   });
 });
