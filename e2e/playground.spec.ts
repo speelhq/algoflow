@@ -55,13 +55,22 @@ test("a Playground program runs to its output, with no case selector and no Expe
 test("Delete asks first and then removes the program", async ({ page }) => {
   await page.goto("/#/play");
   await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByTestId("program-title").fill("My loop");
   await page.getByRole("link", { name: "← Playground" }).click();
+  // A long fade keeps the closing dialog on screen long enough to read its title.
+  await page.addStyleTag({
+    content: "[data-slot=dialog-content][data-closed] { animation-duration: 2s !important; }",
+  });
+  const closing = page.locator("[data-testid=delete-dialog][data-closed]");
   await page.getByTestId("playground-row").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByTestId("delete-dialog")).toContainText("Delete “Untitled”?");
+  await expect(page.getByTestId("delete-dialog")).toContainText("Delete “My loop”?");
   await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(closing).toContainText("Delete “My loop”?");
+  await expect(closing).toHaveCount(0);
   await expect(page.getByTestId("playground-row")).toHaveCount(1);
   await page.getByTestId("playground-row").getByRole("button", { name: "Delete" }).click();
   await page.getByTestId("delete-dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(closing).toContainText("Delete “My loop”?");
   await expect(page.getByTestId("playground-row")).toHaveCount(0);
 });
 

@@ -39,7 +39,9 @@ function formatDateTime(time: number): string {
 export function PlaygroundPage() {
   useTitle(t("playground.title"));
   const [list, setList] = useState<PlaygroundRow[]>(rows);
+  // The row the delete dialog names, kept after it closes so that its title stays while it fades.
   const [doomed, setDoomed] = useState<PlaygroundRow | null>(null);
+  const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
@@ -104,7 +106,14 @@ export function PlaygroundPage() {
                   {row.title || t("playground.untitled")}
                 </a>
                 <span className="text-sm text-muted-foreground">{formatDateTime(row.edited)}</span>
-                <Button variant="outline" size="sm" onClick={() => setDoomed(row)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setDoomed(row);
+                    setAsking(true);
+                  }}
+                >
                   {t("playground.delete")}
                 </Button>
               </li>
@@ -112,7 +121,7 @@ export function PlaygroundPage() {
           </ul>
         )}
       </main>
-      <Dialog open={doomed !== null} onOpenChange={(open) => !open && setDoomed(null)}>
+      <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent showCloseButton={false} data-testid="delete-dialog">
           <DialogHeader>
             <DialogTitle>
@@ -121,14 +130,14 @@ export function PlaygroundPage() {
             <DialogDescription>{t("playground.deleteText")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDoomed(null)}>
+            <Button variant="outline" onClick={() => setAsking(false)}>
               {t("playground.cancel")}
             </Button>
             <Button
               variant="destructive"
               onClick={() => {
                 if (doomed) deletePlaygroundProgram(doomed.id);
-                setDoomed(null);
+                setAsking(false);
                 setList(rows());
               }}
             >
