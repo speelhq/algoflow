@@ -502,7 +502,7 @@ function ZoomControls({ zoom }: { zoom: Zoom }) {
         aria-label={t("chart.zoomReset.label")}
         onClick={zoom.reset}
       >
-        {t("chart.zoomReset.text", { n: Math.round(zoom.scale * 100) })}
+        {t("chart.zoomReset.text", { n: Math.round(zoom.placement.scale * 100) })}
       </Button>
       <Button variant="ghost" size="icon-sm" aria-label={t("chart.zoomIn")} onClick={zoom.zoomIn}>
         <PlusIcon aria-hidden />
@@ -541,13 +541,16 @@ export function Chart(props: Props) {
   const top = OVERLAY_INSET.top + Math.max(overlayRoom, overlayHeight);
   // The chart's size in chart units, with its margin.
   const paddedSize = { width: chart.width + 2 * PAD, height: chart.height + 2 * PAD };
-  const zoom = useZoom();
-  const { scale } = zoom;
+  // The chart is centered, and the canvas grows on its right while the editor needs the room.
+  const zoom = useZoom(scroller, (scale) => ({
+    scale,
+    left: Math.max(0, (canvasWidth - paddedSize.width * scale) / 2),
+    top,
+  }));
+  const { scale, left: offset } = zoom.placement;
   const width = paddedSize.width * scale;
   const height = paddedSize.height * scale;
-  // The chart is centered, and the canvas grows on its right while the editor needs the room.
-  const offset = Math.max(0, (canvasWidth - width) / 2);
-  useWheelZoom(area, scroller, zoom.wheel, { scale, left: offset, top });
+  useWheelZoom(area, scroller, zoom.zoomAbout);
   const editorRoom = useEditorRoom(scroller, {
     canvasWidth,
     contentWidth: offset + width,

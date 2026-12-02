@@ -147,6 +147,46 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
     expect(scrollWidth).toBeGreaterThan(clientWidth);
   });
 
+  test("+ keeps the chart node at the canvas's center in place", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "algoflow:layout",
+        JSON.stringify({ panel: 640, collapsed: false, speed: 4 }),
+      );
+    });
+    await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+    await page.goto("/#/p/fizzbuzz");
+    const scroll = page.getByTestId("chart-scroll");
+    const node = page.locator('[data-chart-node="fzb-if03-001"]');
+    // The chart node's center, from the center of the canvas.
+    const fromCenter = async () => {
+      const view = await scroll.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          x: box.left + element.clientWidth / 2,
+          y: box.top + element.clientHeight / 2,
+        };
+      });
+      const box = await node.boundingBox();
+      if (!box) throw new Error("not drawn");
+      return { x: box.x + box.width / 2 - view.x, y: box.y + box.height / 2 - view.y };
+    };
+    // Scroll FizzBuzz along both axes so that `i % 3 == 0` stands at the canvas's center.
+    const start = await fromCenter();
+    await scroll.evaluate((element, by) => element.scrollBy({ left: by.x, top: by.y }), start);
+    const before = await fromCenter();
+    expect(Math.abs(before.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(before.y)).toBeLessThanOrEqual(1);
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(page.getByTestId("zoom")).toContainText("156%");
+    // Each click rounds the scroll offsets to whole px, so the chart node stands within 1.5 px of
+    // where two steps of 1.25 put its remaining distance from the center.
+    const after = await fromCenter();
+    expect(Math.abs(after.x - before.x * 1.25 ** 2)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(after.y - before.y * 1.25 ** 2)).toBeLessThanOrEqual(1.5);
+  });
+
   test("Shift with the wheel scrolls FizzBuzz sideways and leaves its scale", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem(
