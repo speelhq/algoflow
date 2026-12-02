@@ -153,6 +153,13 @@ frame's current pass.
 
 A diamond's mark is the `✓` or `✗` that it shows after its check.
 
+The mark is drawn inside the diamond, without a circle, so the answer
+stands where the decision is. A diamond without a mark is empty. A
+circled mark in the marks' column right of the condition (`chart.md`,
+Shapes, Diamonds) was rejected, because there it stands on the line of
+the condition's last comparison and reads as that comparison's mark
+(A comparison's mark).
+
 ### The path
 
 The path is the chart nodes and edges of the running frame's current
@@ -187,9 +194,32 @@ A diamond's mark is the result of one of these:
 - the `compare` of its whole condition (`interpreter.md`, Events)
 - the `loop` event of a generated check
 
-A mark is never the result of a comparison inside the condition, because
-the last inner compare of `not (a < b)` or `a < b and c < d` isn't the
-answer, and `found` holds no comparison at all.
+A diamond's mark is never the result of a comparison inside the
+condition, because the last inner compare of `not (a < b)` or
+`a < b and c < d` isn't the answer, and `found` holds no comparison at
+all.
+
+### A comparison's mark
+
+On a condition that `and` or `or` splits into lines (`chart.md`, Shapes,
+Diamonds), each operand that is a comparison gets the mark of its own
+`compare` event (`interpreter.md`, Events): a circled `✓` or `✗` on the
+operand's line, in the marks' column right of the condition. So the
+chart shows which comparison decided the answer. For example: with
+`year` 1900, `year % 4 == 0 and year % 100 != 0 or year % 400 == 0`
+shows `✓`, `✗`, and `✗`.
+
+Any other operand gets no mark, because no event reports the value of an
+operand such as `found`, and the `compare` inside an operand such as
+`not (a < b)` reports a value that isn't the operand's.
+
+Once the diamond has its mark, an operand that is a comparison and has
+no mark is drawn gray, with the operator that starts its line, because
+the run never checked it. For example: with `year` 2024,
+`or year % 400 == 0` is gray.
+
+A comparison's mark is cleared with its diamond's mark (Clearing a
+mark).
 
 ### Clearing a mark
 
@@ -202,6 +232,14 @@ The driver clears a diamond's mark:
 A new pass clears the mark because clearing a mark only on re-entry would
 leave a diamond that the current pass skipped showing the previous pass's
 `✗`, which reads as false now for a condition never evaluated.
+
+A `compare` inside a diamond's condition that arrives while the diamond
+has its mark starts a new check of the condition, as a `while` checks
+it before each pass without an `enter`. It clears the diamond's mark
+first, so no mark of the previous check stands beside the check under
+way. Keeping the diamond's mark until the new answer was rejected,
+because the comparisons not yet checked would then be drawn gray (A
+comparison's mark).
 
 The driver also clears the mark of a loop's own diamond at the first
 `enter` of a statement outside that loop, so a loop that has ended shows

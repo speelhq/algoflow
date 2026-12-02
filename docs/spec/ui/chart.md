@@ -217,7 +217,8 @@ while the condition as code reads the same in every language.
 A diamond's condition stands on the diamond's right, 12 px from its
 right corner, above the `No` edge that leaves that corner, with its last
 line's baseline 12 px above the edge. Right of the condition is a column
-16 px wide for marks, 16 px from the condition's longest line. The column
+16 px wide for the marks of its comparisons (`run.md`, Path and marks, A
+comparison's mark), 16 px from the condition's longest line. The column
 is kept in build mode too, so nothing moves when a run starts. These
 were rejected:
 
