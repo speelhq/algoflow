@@ -2,11 +2,11 @@
 // the values that `Variables` shows (`run.md`, Narration): one sentence for the run's position, an
 // error's message in the error color. Its words are in Geist and its code in JetBrains Mono.
 import { useShallow } from "zustand/react/shallow";
-import { t } from "@/i18n/t";
+import { t, tParts } from "@/i18n/t";
 import { cn } from "@/lib/utils";
 import { useProgram } from "@/store/program";
 import { useRun } from "@/store/run";
-import { narratePosition, toNarrationParts } from "@/ui/run/narrate";
+import { narratePosition } from "@/ui/run/narrate";
 import { Code } from "@/ui/text/Code";
 
 export function Narration() {
@@ -36,7 +36,7 @@ export function Narration() {
         className={cn("min-h-6", told?.error && "text-destructive")}
       >
         {told &&
-          toNarrationParts(told).map((part, i) =>
+          tParts(told.narration.key, told.narration.params).map((part, i) =>
             // oxlint-disable-next-line react/no-array-index-key -- the parts of one sentence, in order
             part.code ? <Code key={i}>{part.text}</Code> : part.text,
           )}

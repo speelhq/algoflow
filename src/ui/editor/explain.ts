@@ -1,7 +1,7 @@
 // The explanation line at the foot of the editor: what the list highlights or the caret
 // is in, as a name and spans of text, each span marked when it is code; undefined leaves the
 // block's help.
-import { errorText, t, type MessageKey, type Params } from "@/i18n/t";
+import { errorText, t, toCodeText, tParts, type MessageKey, type Params } from "@/i18n/t";
 import { firstSetters, variableKinds, type Kinds } from "@/lang/kinds";
 import type { Diagnostic, Expr, Name, Kind, NodeId, Program } from "@/lang/types";
 import { findVisibleLoop, getHoldingRoutine } from "@/lang/scope";
@@ -20,7 +20,6 @@ import { exprLabel } from "./entries";
 import { caretMatches, caretOperation, caretWordRows, wordAt, type TextLine } from "./caret";
 import { PARENTHESES_KEY, type LineContext, type Row } from "./choices";
 import { blockNotation } from "@/blocks/registry";
-import { toSentenceParts } from "@/ui/text/sentence";
 
 /**
  * A span of an explanation, marked `code` when it is code, drawn in JetBrains Mono: a key to type,
@@ -41,9 +40,9 @@ function asCode(spans: readonly NotationSpan[]): ExplanationSpan[] {
   return spans.map((span) => ({ ...span, code: true }));
 }
 
-/** A sentence of the catalog, each parameter that holds code marked as code. */
+/** A sentence of the catalog as spans, each parameter its caller marks as code a span of code. */
 function sentenceSpans(key: MessageKey, params: Params = {}): ExplanationSpan[] {
-  return toSentenceParts(key, params).map((part) =>
+  return tParts(key, params).map((part) =>
     part.code ? { text: part.text, code: true } : { text: part.text },
   );
 }
@@ -85,8 +84,8 @@ export function explainVariable(program: Program, at: NodeId, name: Name): Expla
   } else if (def.params.includes(name)) return sentenceSpans("editor.explain.parameter");
   // A loop's variable is visible only inside its loop, which first gives it a value.
   const setter = findVisibleLoop(program, at, name) ?? firstSetters(program, routine).get(name);
-  if (!setter) return sentenceSpans("editor.explain.newVariable", { name });
-  const statement = notationText(setter, program);
+  if (!setter) return sentenceSpans("editor.explain.newVariable", { name: toCodeText(name) });
+  const statement = toCodeText(notationText(setter, program));
   return kind
     ? sentenceSpans("editor.explain.variable", { kind: kindName(kind), statement })
     : sentenceSpans("editor.explain.variablePlain", { statement });
@@ -97,7 +96,7 @@ function explainName(program: Program, at: NodeId, name: Name, isNew: boolean): 
   return {
     name: [{ text: name, variable: true, code: true }],
     spans: isNew
-      ? sentenceSpans("editor.explain.newVariable", { name })
+      ? sentenceSpans("editor.explain.newVariable", { name: toCodeText(name) })
       : explainVariable(program, at, name),
   };
 }
@@ -232,9 +231,9 @@ export function explainLine(
     return {
       name: [{ text: word, code: true }],
       spans: closest
-        ? sentenceSpans("editor.didYouMean", { name: closest.name }).map((span) =>
-            closest.code || !span.code ? span : { text: span.text },
-          )
+        ? sentenceSpans("editor.didYouMean", {
+            name: closest.code ? toCodeText(closest.name) : closest.name,
+          })
         : sentenceSpans("editor.nothingLike"),
     };
   }

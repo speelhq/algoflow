@@ -12,7 +12,16 @@ type Leaves<T, Prefix extends string = ""> = {
 
 export type MessageKey = Leaves<Messages>;
 export type Locale = "en" | "ja";
-export type Params = Record<string, string | number>;
+/**
+ * A parameter's value that is code, which a sentence draws apart from its words (`pages.md`,
+ * Typefaces). The code that makes the value marks it, because only that code knows what it is.
+ */
+export type CodeText = { code: string };
+export type Params = Record<string, string | number | CodeText>;
+
+export function toCodeText(text: string): CodeText {
+  return { code: text };
+}
 
 // `import.meta.env` exists under Vite and Vitest only; scripts run with tsx.
 // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- undefined under tsx
@@ -29,8 +38,15 @@ export function getLocale(): Locale {
   return current;
 }
 
-/** A piece of a catalog text: the text's own words, or the value of the parameter `param`. */
-export type TextPart = { text: string; param?: string };
+/** A piece of a catalog text: the text's own words, or a parameter's value, `code` when it is code. */
+export type TextPart = { text: string; code: boolean };
+
+/** A parameter's value as a piece of a sentence. */
+function toValuePart(value: Params[string] | undefined): TextPart {
+  return typeof value === "object"
+    ? { text: value.code, code: true }
+    : { text: String(value), code: false };
+}
 
 /**
  * `text` cut into its own words and the value of each `{name}` placeholder that `params` holds; a
@@ -41,13 +57,13 @@ function toTextParts(text: string, params: Params): TextPart[] {
   let at = 0;
   for (const match of text.matchAll(/\{(\w+)\}/g)) {
     const [whole, name = ""] = match;
-    parts.push({ text: text.slice(at, match.index) });
+    parts.push({ text: text.slice(at, match.index), code: false });
     parts.push(
-      Object.hasOwn(params, name) ? { text: String(params[name]), param: name } : { text: whole },
+      Object.hasOwn(params, name) ? toValuePart(params[name]) : { text: whole, code: false },
     );
     at = match.index + whole.length;
   }
-  parts.push({ text: text.slice(at) });
+  parts.push({ text: text.slice(at), code: false });
   return parts.filter((part) => part.text !== "");
 }
 
@@ -74,7 +90,7 @@ export function t(key: MessageKey, params?: Params): string {
 
 /**
  * The text that `t(key, params)` returns, cut into the text's own words and each parameter's
- * value, so a sentence can draw a parameter apart from its words.
+ * value, so a sentence can draw its code apart from its words.
  */
 export function tParts(key: MessageKey, params: Params): TextPart[] {
   return toTextParts(catalogText(key), params);
