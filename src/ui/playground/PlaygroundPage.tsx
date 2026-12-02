@@ -1,7 +1,8 @@
 // The Playground page: under the header a card with `Import…` and `New`, then one row per
 // Playground program, the last edited first; `Delete` asks first, in a dialog.
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { getLocale, t } from "@/i18n/t";
+import type { Program } from "@/lang/types";
 import {
   createPlaygroundProgram,
   deletePlaygroundProgram,
@@ -11,8 +12,8 @@ import {
 } from "@/store/program";
 import { playgroundRows, type PlaygroundRow } from "@/store/playground";
 import { Header } from "@/ui/app/Header";
+import { ImportButton } from "@/ui/app/ImportButton";
 import { navigate, routeHash } from "@/ui/app/route";
-import { parseProgramFile } from "@/ui/editor/programs";
 import { useTitle } from "@/ui/hooks/useTitle";
 import { Button } from "@/ui/primitives/button";
 import {
@@ -43,15 +44,12 @@ export function PlaygroundPage() {
   const [doomed, setDoomed] = useState<PlaygroundRow | null>(null);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
 
   const openNewProgram = () => {
     const id = createPlaygroundProgram(createProgram(t("playground.untitled")));
     navigate({ page: "program", id });
   };
-  const load = async (picked: File | undefined) => {
-    if (!picked) return;
-    const program = parseProgramFile(await picked.text());
+  const addImported = (program: Program | undefined) => {
     setFailed(program === undefined);
     if (program) navigate({ page: "program", id: createPlaygroundProgram(program) });
   };
@@ -65,20 +63,7 @@ export function PlaygroundPage() {
             <h1 className="font-semibold">{t("playground.title")}</h1>
             <p className="text-sm text-muted-foreground">{t("playground.description")}</p>
           </div>
-          <Button variant="outline" onClick={() => file.current?.click()}>
-            {t("playground.import")}
-          </Button>
-          <input
-            ref={file}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            data-testid="import-file"
-            onChange={(event) => {
-              void load(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
+          <ImportButton label={t("playground.import")} disabled={false} onImport={addImported} />
           <Button onClick={openNewProgram}>{t("playground.new")}</Button>
         </div>
         {failed && (

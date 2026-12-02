@@ -4,9 +4,8 @@
 import { t } from "@/i18n/t";
 import { canEdit, useMode } from "@/store/mode";
 import { useProgram } from "@/store/program";
-import { download } from "@/ui/app/download";
 import { applyTyped } from "@/ui/editor/edits";
-import { exportName } from "@/ui/editor/programs";
+import { exportProgram } from "@/ui/editor/programs";
 import { useTitle } from "@/ui/hooks/useTitle";
 import { Button } from "@/ui/primitives/button";
 import { Input } from "@/ui/primitives/input";
@@ -35,12 +34,6 @@ function TitleField() {
   );
 }
 
-function exportProgram(): void {
-  const { program } = useProgram.getState();
-  const name = exportName(program.title, t("playground.untitled"));
-  download(name, `${JSON.stringify(program, null, 2)}\n`, "application/json");
-}
-
 export function ProgramPage() {
   const title = useProgram((s) => s.program.title);
   useTitle(title || t("playground.untitled"));
@@ -52,8 +45,8 @@ export function ProgramPage() {
         back="playground"
         title={<TitleField />}
         actions={
-          <Button variant="outline" onClick={exportProgram}>
-            {t("playground.export")}
+          <Button variant="outline" onClick={() => exportProgram(useProgram.getState().program)}>
+            {t("problem.export")}
           </Button>
         }
       />

@@ -1,6 +1,6 @@
-// What `⋯`, the Accepted view, and the Playground do to a whole program: `Open in
-// Playground` (each input becoming an assignment of the chosen case's value at the top of
-// `main`), Export, and Import.
+// What `⋯`, the Accepted view, the solution band, and the top bar do to a whole program: `Open
+// in Playground` (each input becoming an assignment of the chosen case's value at the top of
+// `main`), Export, Import, and replacing a problem's program.
 import { caseInputs } from "@/challenges/cases";
 import { inputValue } from "@/lang/data";
 import { migrate } from "@/lang/migrate";
@@ -9,7 +9,10 @@ import { createAssignment, createVariable } from "@/blocks/registry";
 import { isParseError, createDataExpr } from "@/python/parse";
 import { createPlaygroundProgram, useProgram } from "@/store/program";
 import { useRun } from "@/store/run";
+import { t } from "@/i18n/t";
+import { download } from "@/ui/app/download";
 import { navigate } from "@/ui/app/route";
+import { apply } from "./edits";
 
 /**
  * An input as the emitter writes it: `name = <value>`. A value the blocks cannot write throws,
@@ -47,6 +50,24 @@ export function openInPlayground(title: string): void {
 export function exportName(title: string, untitled: string): string {
   const name = title.trim() || untitled;
   return `${name}.algoflow.json`;
+}
+
+/** Export: gives the learner `program` as `<title>.algoflow.json`. */
+export function exportProgram(program: Program): void {
+  const name = exportName(program.title, t("playground.untitled"));
+  download(name, `${JSON.stringify(program, null, 2)}\n`, "application/json");
+}
+
+/**
+ * Replaces the open problem's program with `next` as one undoable edit, with the problem's
+ * `challengeId` and inputs (`Load into my program`, and `Import…` on the Problem page).
+ */
+export function replaceProgram(next: Program): void {
+  apply((program) => ({
+    ...structuredClone(next),
+    challengeId: program.challengeId,
+    inputs: program.inputs,
+  }));
 }
 
 /** Import: the program a file holds, or undefined when `migrate()` rejects it. */

@@ -101,6 +101,7 @@
     "back": "← Problems",
     "more": "More",
     "openInPlayground": "Open in Playground",
+    "export": "Export",
     "undo": "Undo",
     "redo": "Redo",
     "caseSeparator": " · ",
@@ -176,7 +177,6 @@
     "deleteText": "The program is removed from this browser. This cannot be undone.",
     "cancel": "Cancel",
     "back": "← Playground",
-    "export": "Export",
     "programTitle": "Program title",
     "rows": "Playground programs"
   },
