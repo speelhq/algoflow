@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 type Range = [number, number];
 
 /** A `unicode-range` descriptor as its code point ranges; a wildcard `?` spans 0 to F. */
-function toRanges(descriptor: string): Range[] {
+function parseUnicodeRanges(descriptor: string): Range[] {
   return descriptor.split(",").map((item) => {
     const [from = "", to] = item.trim().replace(/^U\+/i, "").split("-");
     const range: Range = [
@@ -38,7 +38,7 @@ function wordsRanges(): Range[] {
   const ranges = faces.flatMap(([, body = ""]) => {
     const family = /font-family:\s*['"]([^'"]+)['"]/.exec(body)?.[1];
     const descriptor = /unicode-range:([^;]+)/.exec(body)?.[1];
-    return family && families.has(family) && descriptor ? toRanges(descriptor) : [];
+    return family && families.has(family) && descriptor ? parseUnicodeRanges(descriptor) : [];
   });
   expect(ranges.length).toBeGreaterThan(0);
   return ranges;

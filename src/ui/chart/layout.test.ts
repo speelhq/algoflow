@@ -196,7 +196,7 @@ type Box = { x: number; y: number; w: number; h: number };
  * and on through the marks' column, 16 px from the longest line and 16 px wide; none for another
  * chart node.
  */
-function textBox(node: ChartNode): Box | undefined {
+function findTextBox(node: ChartNode): Box | undefined {
   if (node.shape !== "diamond" || node.spans.length === 0) return undefined;
   // The space that ends a line takes no room.
   const drawn = node.spans.filter((span) => span.text.trim() !== "");
@@ -213,7 +213,10 @@ const rise = (node: ChartNode) =>
   node.shape === "diamond" ? LINE * (new Set(node.spans.map((span) => span.dy)).size - 1) : 0;
 
 /** A chart node's box and its text's box. */
-const boxes = (node: ChartNode): Box[] => [node, ...(textBox(node) ? [textBox(node) as Box] : [])];
+function boxes(node: ChartNode): Box[] {
+  const text = findTextBox(node);
+  return text ? [node, text] : [node];
+}
 
 function rectsOverlap(a: Box, b: Box, inflate: number): boolean {
   return (
@@ -322,7 +325,7 @@ describe.each([
             if (node.id !== edge.from && node.id !== edge.to) {
               expect(crosses(a, b, node), `${edge.id} through ${node.id}`).toBe(false);
             }
-            const text = textBox(node);
+            const text = findTextBox(node);
             if (text)
               expect(crosses(a, b, text), `${edge.id} through ${node.id}'s text`).toBe(false);
           }
@@ -391,7 +394,7 @@ describe.each([
             { x: d.x + d.w, y: middle },
             { x: xNo, y: middle },
           ]);
-          const text = textBox(d);
+          const text = findTextBox(d);
           if (text) expect(xNo).toBeGreaterThanOrEqual(text.x + text.w + 16 - 1e-9);
           expect(no.points[2]?.x).toBe(xNo);
           // The No connector stands on the row of the Yes connector, 20 px below the diamond.
@@ -482,7 +485,7 @@ describe.each([
     (_n, c) => {
       for (const node of lay(c, measure).nodes.filter((each) => each.shape === "diamond")) {
         expect([node.w, node.h]).toEqual([48, 34]);
-        const text = textBox(node);
+        const text = findTextBox(node);
         if (!text) continue;
         // 12 px from the right corner, the last line's middle 16 px above the middle.
         expect(text.x - (node.x + node.w)).toBe(12);
