@@ -18,7 +18,7 @@
   "hints": [
     { "en": "Use a **while** block, which repeats its body as long as its condition holds." },
     {
-      "en": "Count down with `n` itself: a **while** block whose check is `n >= 0?`."
+      "en": "Count down with `n` itself: a **while** block whose check is `n >= 0`."
     },
     { "en": "Inside the loop, `print(n)`, then `n ← n - 1`, or the loop never ends." }
   ],
