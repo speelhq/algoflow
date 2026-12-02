@@ -94,6 +94,38 @@ test("zoom steps and returns to 100 %", async ({ page }) => {
   await expect(zoom).toContainText("100%");
 });
 
+test("Ctrl with the wheel zooms the chart about the pointer and leaves the page's scale", async ({
+  page,
+}) => {
+  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  await page.goto("/#/p/fizzbuzz");
+  const zoom = page.getByTestId("zoom");
+  const node = page.locator('[data-chart-node="fzb-prfz-001"]');
+  const center = async () => {
+    const box = await node.boundingBox();
+    if (!box) throw new Error("not drawn");
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
+  const before = await center();
+  await page.mouse.move(before.x, before.y);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -200);
+  await expect(zoom).toContainText("156%");
+  await page.keyboard.up("Control");
+  const after = await center();
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => window.devicePixelRatio)).toBe(pixelRatio);
+  // The run bar floats over the chart, so a wheel over it zooms the chart too.
+  await page.getByTestId("run-bar").hover();
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect(zoom).toContainText("195%");
+  expect(await page.evaluate(() => window.devicePixelRatio)).toBe(pixelRatio);
+});
+
 test.describe("with the panel at half of a window 1280 px wide", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

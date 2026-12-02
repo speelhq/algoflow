@@ -30,7 +30,7 @@ import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
 import { useHoverMessage, useClickToSelect, type OnSelect } from "./pointer";
 import { useEditorRoom, useScrollToCurrent } from "./scroll";
-import { useZoom, type Zoom } from "./zoom";
+import { useWheelZoom, useZoom, type Zoom } from "./zoom";
 
 /** Margin around the chart, in chart units. */
 const PAD = 24;
@@ -84,14 +84,15 @@ const OVERLAY_INSET = { top: 8, right: 16 } as const;
 export function ChartFrame(
   props: Pick<Frame, "overlay" | "bar"> & {
     zoom?: Zoom;
+    areaRef?: RefObject<HTMLDivElement | null>;
     overlayRef?: RefObject<HTMLDivElement | null>;
     children?: ReactNode;
   },
 ) {
-  const { overlay, bar, zoom, overlayRef, children } = props;
+  const { overlay, bar, zoom, areaRef, overlayRef, children } = props;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-0 flex-1 bg-muted" data-chart-area>
+      <div ref={areaRef} className="relative min-h-0 flex-1 bg-muted" data-chart-area>
         {children}
         <div ref={overlayRef} className="absolute z-10" style={OVERLAY_INSET}>
           {overlay}
@@ -492,6 +493,7 @@ export function Chart(props: Props) {
   const edited = editor && selectedId ? nodeFor(chart.nodes, selectedId) : undefined;
   // The editor stands right of the chart node's row, a diamond's condition included.
   const editedBox = edited && toRowBox(edited);
+  const area = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const canvasWidth = useElementSize(scroller).width;
@@ -507,6 +509,7 @@ export function Chart(props: Props) {
   const height = paddedSize.height * scale;
   // The chart is centered, and the canvas grows on its right while the editor needs the room.
   const offset = Math.max(0, (canvasWidth - width) / 2);
+  useWheelZoom(area, scroller, zoom.wheel, { scale, left: offset, top });
   const editorRoom = useEditorRoom(scroller, {
     canvasWidth,
     contentWidth: offset + width,
@@ -546,7 +549,7 @@ export function Chart(props: Props) {
   return (
     <ChartDrag moves={moves} edges={chart.edges}>
       {(drag) => (
-        <ChartFrame overlay={overlay} bar={bar} zoom={zoom} overlayRef={overlayRef}>
+        <ChartFrame overlay={overlay} bar={bar} zoom={zoom} areaRef={area} overlayRef={overlayRef}>
           <div
             ref={scroller}
             className="absolute inset-0 overflow-auto [scrollbar-gutter:stable]"
