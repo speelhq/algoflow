@@ -1,6 +1,7 @@
 // The open program, its undo history, and its persistence. A problem's program is
 // stored under its challenge id, a Playground program under its Playground id; a save
-// follows 500 ms after the last edit, or comes at once when the page is hidden.
+// follows 500 ms after the last edit, or comes at once when the window loses focus or the
+// page is hidden. A program that another tab saves is loaded when its `storage` event arrives.
 import { create } from "zustand";
 import { findChallenge } from "@/challenges";
 import { migrate } from "@/lang/migrate";
@@ -72,14 +73,20 @@ export function flushSave(): void {
   if (due) save(due.id, due.program);
 }
 
+/** Drops the edit waiting for its delay, if it is one of `id`. */
+function cancelSave(id: string): void {
+  if (pending?.id !== id) return;
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+  pending = null;
+}
+
 function scheduleSave(id: string, program: Program): void {
   if (pending && pending.id !== id) flushSave();
   pending = { id, program };
   if (timer !== null) clearTimeout(timer);
   timer = setTimeout(flushSave, SAVE_DELAY);
 }
-
-if (typeof window !== "undefined") window.addEventListener("pagehide", flushSave);
 
 /** Stores `program` as a new Playground program at once and returns its id. */
 export function createPlaygroundProgram(program: Program): string {
@@ -90,11 +97,7 @@ export function createPlaygroundProgram(program: Program): string {
 
 /** Removes a Playground program from storage, with any save still waiting for it. */
 export function deletePlaygroundProgram(id: string): void {
-  if (pending?.id === id) {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    pending = null;
-  }
+  cancelSave(id);
   forget(id, programKey(id));
 }
 
@@ -111,6 +114,8 @@ export type ProgramState = {
   lastField: string | null;
   /** Opens the program stored under `id` (the Problem and Playground program routes). */
   load: (id: string) => void;
+  /** Loads the stored program with an empty history, because another tab saved it. */
+  reload: () => void;
   /** Replaces the program as a history entry of its own, saved after the delay. */
   edit: (next: Program) => void;
   /**
@@ -157,6 +162,15 @@ export const useProgram = create<ProgramState>()((set, get) => {
       flushSave();
       set({ program: restore(id), id, past: [], future: [], lastField: null });
     },
+    reload: () => {
+      const { id } = get();
+      // With no program that migrate() accepts stored, the open program stays (`language.md`,
+      // Storage, Where a program is stored).
+      if (readProgram(id) === undefined) return;
+      // An edit of this tab still waiting would write over the program that replaces it.
+      cancelSave(id);
+      set({ program: restore(id), past: [], future: [], lastField: null });
+    },
     edit: (next) => commit(next, null),
     typeInto: (next, field) => commit(next, field),
     undo: () => {
@@ -173,3 +187,11 @@ export const useProgram = create<ProgramState>()((set, get) => {
     },
   };
 });
+
+if (typeof window !== "undefined") {
+  window.addEventListener("blur", flushSave);
+  window.addEventListener("pagehide", flushSave);
+  window.addEventListener("storage", (event) => {
+    if (event.key === programKey(useProgram.getState().id)) useProgram.getState().reload();
+  });
+}
