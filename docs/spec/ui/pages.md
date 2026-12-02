@@ -414,6 +414,11 @@ The tab's lines and the chart nodes are linked:
   chart.
 - In run mode, the line of the current statement is highlighted.
 
+While the solution is shown (Problem tab), the tab shows the solution's
+code, and its lines link to the solution's chart, because the learner
+reads the solution as Python beside its chart. A click on a line then
+selects nothing, because the solution is read-only.
+
 `Copy` and a `.py` download act on the shown file.
 
 When the program uses modules, a file row switches among `main.py` and
