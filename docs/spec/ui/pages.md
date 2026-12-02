@@ -119,7 +119,7 @@ The Problem page, during a run, looks like this:
 │                     │                │ Pause |◀ ▶| ⤼ ▶▶  Stop  ◔ ▾ │ │
 │ Case n ← 15 ▾ Submit│                │ ━━●━━━━━━━━━  step 23 of 124│ │
 │ Step                │                └─────────────────────────────┘ │
-│  3 % 15 == 0? No    │                 ● Start                        │
+│  3 % 15 == 0 ? No   │                 ● Start                        │
 │ Variables           │                 Input n ← 15 ▾                 │
 │  n ← 15   i ← 3     │                 ◇ next in range(1, n + 1) ✓    │
 │ Output   Expected   │                  │ Yes                         │
