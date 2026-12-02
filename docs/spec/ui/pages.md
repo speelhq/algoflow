@@ -174,7 +174,7 @@ Each input becomes an assignment of the chosen case's value
 The Problems page lists every problem by study plan, and a row opens
 the Problem page. A problem row shows:
 
-- a status icon: `✓` solved, `•` attempted, or blank
+- a status icon: a check when solved, a dot when attempted, or blank
 - the title
 - the difficulty: `Easy`, `Medium`, or `Hard`
 - the topic tags
@@ -509,13 +509,27 @@ names:
 - `text`: what it shows besides its name
 - `help`: a sentence that explains it
 - `hint`: what it shows while it is empty
-- `icon`: the symbol on its face
 - `symbol`: the symbol that a value list entry shows before its name
 
-For example: `problem.undo.label` is `Undo`, and `problem.undo.icon` is
-`↶`.
+For example: `chart.zoomReset.label` is `Zoom to 100 %`, and
+`chart.zoomReset.text` is `{n}%`.
 
-A label that holds its symbol, such as `Next problem →`, is one text.
+A control's symbol and a mark are icons of `lucide-react`, and no
+catalog text holds them, because the block editor and the primitives
+already draw their icons with it, and a fallback font draws a symbol
+that the page's typefaces don't hold differently on each system
+(Typefaces).
+
+The status icon of a problem row, a diamond's mark, a comparison's
+mark, a case's verdict, and a case's chip draw an icon where the spec
+writes `✓`, `✗`, or `•` (`run.md`, Path and marks; Submission).
+
+The catalog names a control whose face shows only an icon by its
+`label`, which a screen reader reads.
+
+A label that holds an arrow, such as `Next problem →`, keeps it in its
+one text, because the page's typefaces draw `←`, `→`, and `↔`
+(Typefaces).
 
 A control or field whose only text is its label has a key of its own,
 such as `chart.path`.
@@ -757,6 +771,10 @@ JetBrains Mono follows two more rules:
 - It draws the `←`, `→`, and `↔` in the text that Geist draws, because
   Geist holds none of them, and a fallback font draws them differently
   on each system.
+
+Every character of every catalog text lies in a `unicode-range` of a
+face that the page loads, so no catalog text is drawn in a fallback
+font.
 
 ## Verification
 

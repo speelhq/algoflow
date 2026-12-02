@@ -376,6 +376,10 @@ Result tab), judges every test on its own runner (`challenges.md`,
 Judging). It records the attempt (`challenges.md`, Progress) and selects
 the `Result` tab.
 
+`Submit` shows its name alone. A `✓` on it was rejected, because `✓`
+marks what is solved, passed, or true, and `Submit` has judged nothing
+yet.
+
 In run mode, `Submit` is disabled, because a verdict arriving during
 playback would replace the rows being watched.
 
@@ -413,7 +417,7 @@ A failed submission shows:
 - one chip per case, `✓` or `✗`, with the first failing one selected
 - for the selected case, the rows of the `Result` tab, with the first
   differing one highlighted
-- `▶ Watch this case`
+- `Watch this case`, with a play icon
 
 A chip of a wrong answer selects which test's rows are shown. It changes
 neither the Input chart nodes nor the run (`challenges.md`, Judging).
