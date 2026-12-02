@@ -1,7 +1,7 @@
-// The four pages and their hash routes; a hash that names nothing, a problem id with no
-// challenge, or a Playground id the Playground does not list, shows the Problems page. A route
-// that names a program opens it before React draws its page, so no page ever draws with the
-// program of the page before.
+// The four pages and their hash routes; a hash that names nothing or a problem id with no
+// challenge shows the Problems page, and a Playground id the Playground does not list shows the
+// Playground page. A route that names a program opens it before React draws its page, so no
+// page ever draws with the program of the page before.
 import { useSyncExternalStore } from "react";
 import { findChallenge } from "@/challenges";
 import { openProgram } from "@/store/open";
@@ -14,6 +14,7 @@ export type Route =
   | { page: "program"; id: string };
 
 const PROBLEMS: Route = { page: "problems" };
+const PLAYGROUND: Route = { page: "playground" };
 
 function decode(segment: string): string | undefined {
   try {
@@ -31,18 +32,18 @@ export function parseRoute(hash: string): Route {
   if (rest.length > 0) return PROBLEMS;
   const param = second === undefined ? undefined : decode(second);
   if (first === "play") {
-    if (second === undefined) return { page: "playground" };
+    if (second === undefined) return PLAYGROUND;
     return param === undefined ? PROBLEMS : { page: "program", id: param };
   }
   if (first === "p" && param !== undefined) return { page: "problem", id: param };
   return PROBLEMS;
 }
 
-/** As `parseRoute`, with an id that names no challenge or no Playground program sent to Problems. */
+/** As `parseRoute`, with a problem id that names no challenge sent to Problems, and a Playground id the Playground does not list to the Playground. */
 export function resolveRoute(hash: string): Route {
   const route = parseRoute(hash);
   if (route.page === "problem" && !findChallenge(route.id)) return PROBLEMS;
-  if (route.page === "program" && !isListed(route.id)) return PROBLEMS;
+  if (route.page === "program" && !isListed(route.id)) return PLAYGROUND;
   return route;
 }
 

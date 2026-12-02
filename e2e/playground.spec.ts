@@ -109,9 +109,9 @@ test("Export writes the program, and Import adds it back and opens it; a bad fil
   await expect(page.getByTestId("playground-row")).toHaveCount(2);
 });
 
-test("a Playground route the Playground does not list shows Problems", async ({ page }) => {
+test("a Playground route the Playground does not list shows the Playground", async ({ page }) => {
   await page.goto("/#/play/play-zzzzzzzzzzzz");
-  await expect(page.getByTestId("problems")).toBeVisible();
+  await expect(page.getByTestId("playground")).toBeVisible();
 });
 
 test("Open in Playground carries the inputs as assignments, and its ⋯ holds Help alone", async ({
