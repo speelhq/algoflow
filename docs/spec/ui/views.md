@@ -50,16 +50,22 @@ objects that the last 20 events touched, and it shows `N objects`.
 
 ## Highlight
 
-The tab highlights the refs that `lastEvent` read or wrote, for
-300 ms, in a color that the type of `lastEvent` chooses:
+The tab highlights every ref that the events of the current step
+(`stepEvents`) read or wrote, for 300 ms, in a color that the event
+chooses:
 
 - a `read`: blue
 - a `write`: orange
 
-The tab shows a written card by the type of `lastEvent`:
+A ref that the step both reads and writes is orange, because the write
+is what the step leaves behind. For example: the two items of a swap.
 
-- a `swap` step: the two cards slide past each other in 200 ms
-- a `write` step: the written card changes with no transition, so only
+The tab shows a written card by the step's writes:
+
+- two writes that exchange their places, each carrying in `from` the
+  place the other writes (`interpreter.md`, Events, `write`): the two
+  cards slide past each other in 200 ms
+- any other write: the written card changes with no transition, so only
   the slide tells an exchange apart from two writes
 
 ## Drawing

@@ -1,12 +1,13 @@
 # Interpreter
 
-The interpreter runs a program in the browser. Its runner executes the
-program and emits one event for each thing the run does. Its driver
-reads those events as the visible steps the screens show, answers the
-controls of the run bar, and publishes the state the screens draw. This
-file states the runner's interface, the events, the runtime errors, what
-a block definition's `run` receives, how a module function runs, the
-driver, and the check that holds the interpreter to CPython.
+The interpreter runs a program in the browser. Its runner walks the flow
+graph of each routine it runs and emits one event for each thing the run
+does. Its driver reads those events as the visible steps the screens
+show, one visit of a chart node each, answers the controls of the run
+bar, and publishes the state the screens draw. This file states the
+runner's interface and how it walks the graph, the events, the runtime
+errors, what a block definition's `run` receives, how a module function
+runs, the driver, and the check that holds the interpreter to CPython.
 
 ## Runner
 
@@ -28,7 +29,7 @@ export type Runner = {
   draws(): number[]; // every random result in order
 };
 export type Done =
-  | { type: "done"; events: number; loops: number }
+  | { type: "done"; events: number; visits: number }
   | { type: "error"; error: RuntimeError; events: number };
 export type State = { frames: Frame[]; heap: Heap };
 export type Frame = { routine: Routine; module?: Name; callNodeId?: NodeId; vars: Map<Name, Value> }; // Modules
@@ -47,14 +48,60 @@ then read as `main`'s.
 Each call of `next()` resumes the program's generator once, and each
 value the generator yields is one event.
 
+### Walking the flow graph
+
+The runner runs a routine by walking its flow graph (`language.md`, Flow
+graph) from `Start` to `End`. At each chart node that isn't a junction, a
+terminal, or an Input chart node, it emits `visit` and does what the
+chart node's `part` does:
+
+- `stmt`: runs its block definition's `run`, when it declares one
+  (`blocks.md`, Flow)
+- `cond`: evaluates its block's condition, emits the `compare` of the
+  whole condition (Events, `compare`), and answers `Yes` when the
+  condition is true (`language.md`, Semantics, Values and the run)
+- `check`: at the visit that enters the loop, evaluates its block's
+  `values`, with the `iterate` of their block definition when it declares
+  one (Block definitions); at every visit, emits `next` and answers `Yes` when a value
+  is left (`language.md`, Semantics, Loops)
+- `take`: stores the value that its loop's check took at the loop's
+  target, with the context's `store` (Block definitions)
+
+The runner then follows the chart node's one edge out, or the edge that
+the answer labels, and passes through every junction on the way.
+
+A visit of a check enters its loop when it arrives along the edge into
+the loop's top, and continues the loop when it arrives along a back
+edge. The runner keeps, for each loop under way in a frame, its values
+and how far it has taken them, and starts them anew when the loop is
+entered.
+
+When the walk reaches `End`, the routine returns the value that a
+`return` gave, or `None`.
+
+The runner walks the graph, rather than each control block running its
+own passes, because the chart then draws exactly the chart nodes and
+edges that a run can take (`language.md`, Flow graph).
+
+### Calls
+
 The runner owns the stack of frames. For each call, the runner does
 these in order:
 
-1. pushes a frame
-2. emits `call`
-3. executes the body
+1. emits `call`
+2. pushes a frame
+3. walks the called function's graph
 4. emits `return`
 5. pops the frame
+
+So a step that ends at a `call` holds the caller's frame on top and
+shows the caller's chart, with its chart node, and a step that ends at
+a `return` holds the called frame on top and shows the called chart
+(Steps and batches). Each step then shows the chart that holds its
+chart node, and Step over compares the frame counts of steps that
+the same chart shows.
+
+### The end of a run
 
 `next()` ends the run with an error at two limits:
 
@@ -78,11 +125,11 @@ the order Python does those things.
 
 ```ts
 export type Event =
-  | { type: "enter"; nodeId: NodeId }
+  | { type: "visit"; node: ChartNodeId; nodeId: NodeId } // `nodeId`: the chart node's block
   | { type: "read"; nodeId: NodeId; refs: Ref[] }
   | { type: "write"; nodeId: NodeId; ref: Ref; value: Value; from?: Ref } // `from`: `swap`
   | { type: "compare"; nodeId: NodeId; result: boolean }
-  | { type: "loop"; nodeId: NodeId; ref?: Ref; value?: Value } // `ref`: the place of a loop's target
+  | { type: "next"; nodeId: NodeId; value?: Value } // `value`: absent when none is left
   | { type: "call"; nodeId: NodeId; fn: Name; args: Value[] }
   | { type: "return"; nodeId: NodeId; fn: Name; value: Value }
   | { type: "print"; nodeId: NodeId; text: string };
@@ -99,16 +146,17 @@ entry, or an object's attribute.
 `Done` counts the run:
 
 - `events`: every event, whether or not a visible step shows it
-- `loops`: the `loop` events
+- `visits`: the `visit` events, a module's included (`run.md`,
+  Submission, Accepted)
 
-### The order of a statement's events
+### The order of a visit's events
 
-A statement emits its events in this order:
+A visit emits its events in this order:
 
-1. its `enter`
+1. its `visit`
 2. the events of its expressions: `read`, `compare`, and `call` with its
    `return`
-3. the events of its effect: `write`, `print`, or `loop`
+3. the events of its effect: `write`, `print`, or `next`
 
 A `swap` emits the events of its two places in Python's order
 (`language.md`, Semantics, Lists):
@@ -136,6 +184,7 @@ These block definitions emit `write`, directly or through the context's
 `store`:
 
 - `assign`
+- the take of a loop over values
 - `swap`
 - `append`, with the new index
 - `insert`
@@ -144,8 +193,8 @@ These block definitions emit `write`, directly or through the context's
 - `new`, one `write` for each attribute it sets
 
 The `write` of a `swap` carries in `from` the place where the `swap` read
-the value it writes, so the driver can recognize an exchange (Steps and
-batches).
+the value it writes, so the `Result` tab can tell an exchange of two
+places from two writes (`views.md`, Highlight).
 
 ### `compare`
 
@@ -158,32 +207,39 @@ The event doesn't carry the operand values, because the values alone
 hide where they came from (`run.md`, Narration). For example: the `3`
 and `0` of `i % 15 == 0` don't show where the 3 came from.
 
-When `if` or `while` has evaluated its condition, it emits a `compare`
-that carries the condition's node id and the condition's truth value
-(`language.md`, Semantics, Values and the run), because the driver can't
-infer the truth value from the region the run enters next: an empty
-region holds no statement for the run to enter, and a loop's exit enters
-whatever follows the loop.
+When a `cond` diamond has evaluated its condition, the runner emits a
+`compare` that carries the condition's node id and the condition's truth
+value (`language.md`, Semantics, Values and the run), because the driver
+can't infer the truth value from the chart node the run visits next: an
+empty region's edge leads to the merge, which both edges reach, and a
+loop's `No` edge leads to whatever follows the loop.
 
 When the last event of evaluating the condition is already a `compare`
-with that node id, `if` or `while` emits none. The last event alone
+with that node id, the runner emits none. The last event alone
 decides, because a call inside the condition can reach the same diamond
 in another frame and emit a `compare` with the same node id, and every
 call ends in its `return`.
 
 Each check of a diamond ends in one `compare` of its whole condition.
 
-### `loop`
+### `next`
 
-`for`, `foreach`, and `while` emit `loop` at the start of each pass.
+A loop's check emits `next` at each visit, after the events of
+evaluating `values` at the visit that enters the loop. It carries the
+loop's node id, and in `value` the value that the check takes, or no
+`value` when none is left.
 
-In a `while`, the `loop` follows the `compare` of its check.
+The take that follows stores that value with the context's `store`, so
+the events of finding the target's place come before its `write`, as the
+events of a statement's expressions come before its effect.
 
-A `for` or a `foreach` finds its target's place at each pass with the
-context's `locate` (Block definitions), saves the pass's value there, and
-then emits `loop` with that place in `ref` and the value in `value`. So
-the events of finding the place come before the `loop`, as the events of
-a statement's expressions come before its effect.
+`next` is an event of its own, not a `compare`, because the check
+compares no operands that the program writes (`compare`).
+
+No event marks the start of a pass. A pass starts where a loop's diamond
+or check answers `Yes` (`run.md`, Path and marks). A `loop` event at the
+start of each pass was rejected, because the step of a `while`'s first
+check then differed from the step of every later check.
 
 ## Errors
 
@@ -196,23 +252,27 @@ lists the codes, what raises each, and its params:
 | `E_INDEX`      | a list index (`language.md`, Semantics, Values and the run) | `index`, `length` |
 | `E_KEY`        | a missing dict key (same)                         | `key`                     |
 | `E_ATTRIBUTE`  | a missing attribute (`language.md`, Semantics, Objects) | `cls`, `attr`       |
-| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `for` bound, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
-| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, or unary `-` of a value of a type it doesn't take | `op`, `type` |
+| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
+| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
 | `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `op`, `text`     |
 | `E_EMPTY_RANGE`| `randint(a, b)` with `a > b`                      | `a`, `b`                  |
+| `E_RANGE_STEP` | `range` with a step of 0 (`language.md`, Semantics, Ranges) |               |
 | `E_DIV_ZERO`   | division or modulo by zero; zero to a negative power | |
 | `E_POP_EMPTY`  | `pop` on an empty list |                           |
 | `E_ARITY`      | `new` with more arguments than attributes         | `name`, `expected`, `got` |
 | `E_RECURSION`  | a call deeper than 200 frames (Runner)            |                           |
-| `E_EVENT_LIMIT`| the 1,000,000th event (Runner)                    |                           |
+| `E_EVENT_LIMIT`| the 1,000,000th event (Runner) | |
+| `E_RANGE_SIZE` | a `range` of more than 1,000,000 values outside a loop's values (`language.md`, Semantics, Ranges) | `count` |
 
 The params hold:
 
 - `left` and `right`, of `E_TYPE`: the type names of the two operands,
   `int`, `float`, `str`, `bool`, `none`, `list`, `dict`, or the class name
 - `op`, of `E_VALUE` and `E_NUMBER_TEXT`: the registry key of the failing
-  expression (`registryKey`)
+  block (`registryKey`)
 - `type`, of `E_VALUE`: the type name of the value
+- `count`, of `E_RANGE_SIZE`: the number of values that the `range`
+  would give
 
 A `bool` isn't a number for arithmetic, ordering, a list index, or `sum`,
 because no program of the block language needs Python's reading of
@@ -235,15 +295,13 @@ A block definition implements its behavior as a generator, its `run`
 context the runner gives it:
 
 ```ts
-export type Signal =
-  | undefined | { type: "break" } | { type: "continue" } | { type: "return"; value: Value };
-export type StmtRunner = (block: Stmt, ctx: RunContext) => Generator<Event, Signal, void>;
+export type StmtRunner = (block: Stmt, ctx: RunContext) => Generator<Event, Value | undefined, void>; // a value: `return`'s, the routine's value
 export type ExprRunner = (block: Expr, ctx: RunContext) => Generator<Event, Value, void>;
+export type ExprIterator = (block: Expr, ctx: RunContext) => Generator<Event, Iterator<Value>, void>; // evaluates the arguments, then gives the values one at a time
 export type RunContext = {
   program: Program;
   heap: Heap;
   eval(expr: Expr): Generator<Event, Value, void>;   // dispatches through the registry
-  exec(body: Stmt[]): Generator<Event, Signal, void>; // emits `enter` per statement (Events)
   locate(target: Expr, at: NodeId): Generator<Event, Ref, void>; // the target's block definition's `locate`
   read(target: Expr, at: NodeId): Generator<Event, { ref: Ref; value: Value }, void>;
   save(ref: Ref, value: Value): void;
@@ -256,6 +314,15 @@ export type RunContext = {
   print(line: string): void;
 };
 ```
+
+A block definition's `iterate` evaluates its arguments and gives its
+values one at a time, so `for i in range(10**9)` with a `break` builds
+no list (`language.md`, Semantics, Ranges).
+
+A statement's `run` is its box's effect (`blocks.md`, Flow). It runs no
+statement of a region, and it returns no signal for `break`, `continue`,
+or `return`, because those are edges of the graph (Walking the flow
+graph). Only `return`'s `run` returns a value.
 
 The context finds a target's place with `locate` and uses that place in
 `read` and `store`:
@@ -304,75 +371,67 @@ run bar, and publishes the state the screens draw.
 
 ### Steps and batches
 
-A visible step is one of these:
+A visible step is one visit of a chart node, or one part of a visit
+that a call splits: its events, from the event that starts it up to the
+next event that starts a step. These
+events start a step:
 
-- an event emitted while no module frame is on the stack, other than a
-  write of an exchange
-- the `return` event of a call into a module
-- an exchange of two writes
-- the call of `next()` that fails
+- a `visit` while no module frame is on the stack
+- the event after the `call` of a program's function
+- the event after the `return` of a program's function
 
-So a module call is one visible step. For example: taking the minimum of
-a heap.
+So a press of `Step` always moves along the chart's edges to the next
+chart node. A visit that calls a function takes one step up to its
+`call`, and goes on in a step after the function's `return`, because the
+chart that shows changes at both (`run.md`, Call stack). A module
+function's events belong to the step of the visit that calls it, so a
+module call is part of one visible step. For example: taking the minimum
+of a heap.
+
+A step's chart node is its visit's chart node, or, for a step that
+starts after a `return`, the chart node of the visit that made the call.
+A step that starts after a `call` and holds no visit, because the
+function's body is empty, has the called routine's `End` as its chart
+node.
+
+When the run fails, the step of the failing visit ends with the error.
+
+These were rejected:
+
+- a step of one event, because a third to a half of the steps would
+  show nothing, and a press of `Step` could leave the chart as it was
+- joining only the steps that show nothing to the next step, because an
+  item's read would stay a step while a variable's read is none, so steps
+  would still differ in size
+- two sizes of step, one chart node and one event, because a beginner
+  would have to choose between them
 
 The run steps into a function the learner is still building, because
 the function belongs to the program until the learner moves it with
 `Move to module…`.
 
-The screen uses the word `step` only for a visible step.
-
-Two `write` events in a row form an exchange when each carries in `from`
-the place the other writes.
-
-The event of an exchange is `{ type: "swap"; nodeId: NodeId; a: Ref; b: Ref }`,
-where `a` and `b` are the places the two writes write (`views.md`;
-`run.md`, Narration).
-
-The driver shows each `write` of a `swap` as a step of its own in two
-cases:
-
-- when the `swap` finds its places again elsewhere. For example:
-  `i ↔ nums[i]`.
-- when the `swap` emits an event while it finds the second place again.
-
-The driver shows the writes of such a `swap` apart, because one `swap`
-step would follow a step that already shows the first write alone, and
-the slide would hide that step.
-
-The exchange belongs to the driver, not to the runner, because only the
-event after the first write reveals the exchange, and the runner can't
-know that event before it has run the code that makes it.
+The screen uses the word `step` for two counts. The position bar and
+the narration count visible steps, and an accepted submission counts
+visits, a module's included (`run.md`, Submission, Accepted). Visible steps
+count one more for each call of a program function, because the call
+splits its visit, and leave out a module function's visits.
 
 `src/store/steps.ts` reads a runner one visible step at a time. The
 pre-run, Step, Seek, and Skip all read through it, so every count of
 visible steps agrees.
 
-To recognize an exchange, the driver does these after a `write` that
-carries `from`:
+To find where a step ends, the driver reads the event after it, unless
+the step ends at a `call` or a `return`. That event is a `visit` or the
+end of the run, and the runner changes no variable and no heap entry
+between a visit's last event and the next `visit`, so the driver
+publishes the runner's own state.
 
-1. When it will publish the write's step, it copies the state.
-2. It reads the next event.
-3. When that event isn't the other write of an exchange, it publishes
-   the write's step with that copy.
-
-The driver publishes the copy so that no screen shows a frame that a
-call in the second place pushes before its `call`.
-
-The driver takes that copy only for a step it publishes:
-
-- a Step
-- a step of Play
-- the step a Seek reaches
-- the last step of a batch
-
-The driver copies for no other step, because a Seek through a long run
-would otherwise copy the heap at every `swap`.
-
-The driver works through runners in batches of 20,000 visible steps,
-with `setTimeout(0)` between batches, because a batch of that size takes
-about 13 ms, under one display frame. A visible step costs one call of
-`next()`, or two for an exchange, and a call costs about 0.65 µs at the
-heaviest work measured.
+The driver works through runners in batches of 20,000 events, with
+`setTimeout(0)` between batches, because a batch of that size takes
+about 13 ms, under one display frame. An event costs one call of
+`next()`, and a call costs about 0.65 µs at the heaviest work measured.
+A batch counts events, not visible steps, because a step holds as many
+events as its visit makes.
 
 A batch bounded by time was rejected because it would never yield under
 the tests' fake timers, which stop `performance.now`.
@@ -412,8 +471,8 @@ At its end, a run is `done` or in `error`:
   unwound.
 - A failed run is in `error` at step `total`.
 
-A failed run's `total` is one more than its steps with an event, so the
-position bar's last position shows the error.
+A failed run's last step is the failing visit's, which ends with the
+error, so the position bar's last position shows the error.
 
 ### Controls
 
@@ -423,8 +482,8 @@ The driver answers these controls:
 - Play: one Step every `1000 / speed` ms, where speed is 1, 4, or 15 for
   `Slow`, `Normal`, and `Fast` (`run.md`, Run bar).
 - Seek(k): a new runner advanced to visible step `k` in batches. The
-  driver rebuilds `state`, `stdout`, `marks`, and `comparisons` from
-  every event the runner passes. When `k` is at or after the current
+  driver rebuilds `state`, `stdout`, `taken`, `marks`, and `comparisons`
+  from every event the runner passes. When `k` is at or after the current
   step, Seek continues the shown runner instead of starting a new one,
   because the shown runner reaches the same position as a new one would
   (Runner).
@@ -432,9 +491,7 @@ The driver answers these controls:
   Seek(`k - 1`).
 - Step over: visible steps, in batches, until the frame count of a step's
   state is at most that of the step it started from, or until the run
-  ends. A step's state is the state the step would publish (Steps and
-  batches), not the runner's, because the runner's state can be one call
-  deeper after the driver has read past a write.
+  ends.
 - Skip: visible steps, in batches and without publishing the steps in
   between, until a pause at the breakpoint or the end of the run.
 - Stop: discards the runner.
@@ -461,20 +518,23 @@ show.
 sixth status would make every test of `status` in the screens
 three-way.
 
-The driver holds at most one breakpoint, a statement's `NodeId`, from
-when the learner sets it until Stop.
+The driver holds at most one breakpoint, a chart node of a routine,
+`{ routine: Routine; node: ChartNodeId }`, from when the learner sets it
+until Stop.
 
-Play, Step over, and Skip pause at a visible `enter` of the breakpoint's
-statement. When the statement is a loop, they also pause at each of its
-`loop` events, where the run is at the loop's check.
+Play, Step over, and Skip pause at the step of each visit of the
+breakpoint's chart node, after its events, so the learner sees what the
+chart node did. At a visit that a call splits, they pause at its first
+step.
 
 Step and Seek ignore the breakpoint.
 
 A breakpoint says by its location where the run pauses. `Next pass`, a
-run to the next `loop` event, was rejected because in bubble sort it
+run to the next pass of a loop, was rejected because in bubble sort it
 stops at every inner pass, not once per outer pass, and it can't say
-which loop is meant. For example: a breakpoint on the outer loop pauses
-once per outer pass, and one on a `print` pauses at the next output.
+which loop is meant. For example: a breakpoint on the outer loop's check
+pauses once per outer pass, and one on a `print` pauses at the next
+output.
 
 ### Published state
 
@@ -487,22 +547,20 @@ The driver publishes these fields:
 | `total` | the number of visible steps of the run (Steps and batches) |
 | `outcome` | how the pre-run ended, or none (Steps and batches) |
 | `prints` | the visible step of each `print` (Steps and batches) |
-| `lastEvent` | the event of the current visible step, or none (Steps and batches) |
+| `stepEvents` | the events of the current visible step, none at step 0 (Steps and batches) |
 | `state` | refreshed after each step of Step and Play, at the end of each batch, and on pause, done, and error |
 | `frame` | the index of the frame shown (`run.md`, Call stack) |
 | `stdout` | the shown runner's output (Runner) |
-| `marks` | the last check result of each diamond in the shown frame's current pass (`run.md`, Path and marks) |
-| `comparisons` | for each diamond, the result of each comparison inside its condition since its mark was last cleared (`run.md`, Path and marks, A comparison's mark) |
-| `taken` | the statements entered in the shown frame's current pass (`run.md`, Path and marks) |
-| `pass` | for a `loop` `lastEvent`, the number of that loop's passes since it was entered (`run.md`, Narration) |
-| `activeId` | the owner of `lastEvent`'s block, or, after an error, of the failing block (`chart.md`, Shapes; Zoom and highlight) |
-| `breakpoint` | a `NodeId` or none (Controls) |
+| `marks` | the last answer of each diamond and check in the shown frame's current pass, by chart node (`run.md`, Path and marks) |
+| `comparisons` | for each diamond's chart node, the result of each comparison inside its condition since its mark was last cleared (`run.md`, Path and marks, A comparison's mark) |
+| `taken` | the chart nodes visited in the shown frame's current pass (`run.md`, Path and marks) |
+| `pass` | for a step of a loop's take, the number of that loop's passes since the visit that entered it (`run.md`, Narration) |
+| `activeNode` | the chart node of the current step, or of the failing step (Steps and batches; `chart.md`, Zoom and highlight) |
+| `breakpoint` | a chart node of a routine, or none (Controls) |
 | `busy` | a boolean (Controls) |
 | `caseIndex` | the chosen case (`chart.md`, Input chart nodes) |
 | `verdict` | the chosen case's result (`challenges.md`, Judging), only while the run is at step `total` |
 | `difference` | `{ step, line? }`, the step at which a run started by `Watch this case` opened (`run.md`, Submission), until Stop |
-
-After an error, `lastEvent` is none at step `total`.
 
 The driver keeps `taken`, `marks`, and `comparisons` per frame:
 
@@ -520,7 +578,7 @@ The driver refreshes `state` while playing because the `Result` tab
 follows every step, the fastest speed included.
 
 The driver updates `taken` and `pass` from every visible step it passes,
-because neither can be rebuilt from `lastEvent` after a Seek.
+because neither can be rebuilt from `stepEvents` after a Seek.
 
 `Watch this case` is an option of Run, not a step that the caller passes
 to Run, because only the driver's own pre-run knows where the first
@@ -566,3 +624,6 @@ Tests cover:
   modules (Runner), in the tests of `src/runtime` and `src/store/run.ts`
 - every statement of Driver, in the tests of `src/runtime` and
   `src/store/run.ts`
+- for every challenge solution and test, that each `visit` of the run is
+  of a chart node of the routine's flow graph, reached from the chart
+  node before it along the graph's edges (Walking the flow graph)

@@ -1,8 +1,8 @@
 # Chart
 
 A chart is the flowchart of one routine. The application lays it out
-from the `Program`, the canvas shows it, and the learner builds the
-program on it. This file states which chart the canvas shows and how the
+from the routine's flow graph (`language.md`, Flow graph), the canvas
+shows it, and the learner builds the program on it. This file states which chart the canvas shows and how the
 path bar names it, the Input chart nodes, the shape of every chart node,
 how the learner edits on the chart, zoom and the run's highlight, and
 the verification.
@@ -13,9 +13,9 @@ The canvas shows one chart or attribute table, and the path bar below it
 lists every chart and attribute table and shows the path to the one
 shown.
 
-The application lays each chart out top-down as a flowchart, and it
-positions every chart node and routes every edge, so nothing is placed by
-hand. Sentence blocks were rejected, because they keep branches as
+The application lays each chart out top-down as a flowchart, region by
+region of the routine's flow graph, and it positions every chart node and
+routes every edge, so nothing is placed by hand. Sentence blocks were rejected, because they keep branches as
 indented text and never show two paths. A free graph of chart nodes was
 rejected too, because it makes the learner draw edges and loops by hand
 and doesn't fit a structured `Program`.
@@ -119,18 +119,21 @@ An Input chart node opens its menu only in build mode.
 ## Shapes
 
 A chart node is a figure that the chart draws and joins to others with
-edges.
+edges. The chart draws each chart node of the flow graph and each edge
+between them (`language.md`, Flow graph).
 
-A generated chart node is one of the three chart nodes that the chart
-draws for a `counted` loop's init, check, and update (`blocks.md`, Chart
-form).
+`layout()` places each chart node as a `PlacedNode`, which holds the
+chart node with its place and its text. The laid-out node has a name of
+its own, because `ChartNode` names the graph's chart node, and one name
+for both would mean two things.
 
 A chart node has one of five shapes:
 
 - `terminal`: `Start` and `End`
 - `input`: an Input chart node
 - `junction`: a point where edges join
-- `box` or `diamond`: a statement block or a generated chart node
+- `box` or `diamond`: a statement block's box or diamond, or a loop's
+  take or check
 
 No chart node's text comes from a catalog. `Start`, `End`, and the
 `Input` of an Input chart node are the same in every locale, as a
@@ -140,42 +143,59 @@ rejected, because a chart node would then hold the learner's language
 beside the notation, in two typefaces (`pages.md`, Typefaces).
 
 A statement block's chart nodes take their shapes from its block
-definition's `chart` field (`blocks.md`, Chart form):
+definition's `flow` (`blocks.md`, Flow):
 
-| `chart`  | Rendering |
+| `flow`   | Rendering |
 | -------- | --------- |
 | absent   | a rounded box with the block's notation (`blocks.md`, Notation) |
 | `branch` | a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads straight down into the `yes` region, and `No` leaves the diamond's right corner and turns down into the `no` region, both regions starting on one row and merging below (Shapes, Branches); an empty region is a bare edge |
-| `checked`| a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads down into the body, whose last chart node returns by a back edge to the loop's top, a junction above the diamond; `No` leads on past the loop |
-| `counted`| three generated chart nodes around the body: `i ← start`, the diamond `i < stop`, and `i ← i + 1` (texts of the block definition's `counted`, `blocks.md`, Chart form), their text drawn gray; the body and the back edge as for `checked` |
-| `jump`   | a box with the notation whose edge leaves by the right and runs down a lane inside the extent of the innermost loop around it, in place of an edge to the next chart node: for `exit` past the loop, joining its `No` lane; for `next` into its next pass, at the update chart node of a `counted` loop and at the start of the back edge of a `checked` loop; the edge carries the connector after it (Editing on the chart); outside every loop, a box as for an absent `chart` |
+| `loop`   | a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads down into the body, whose last chart node returns by a back edge to the loop's top, a junction above the diamond; `No` leads on past the loop |
+| `each`   | the check, a diamond with its text on its right (Shapes, Loops), and below it the take, a rounded box; `Yes` leads down from the check to the take, the take leads into the body, and the body and the back edge are as for `loop` |
+| `jump`   | a box with the notation whose edge leaves by the right, in place of an edge to the next chart node: for `exit` and `next`, down a lane inside the extent of the innermost loop around it, past the loop and joining its `No` lane for `exit`, and into the start of the loop's back edge for `next`; for `end`, to `End` (Shapes, Jumps and `Return`); the edge carries the connector after it (Editing on the chart); for `exit` and `next` outside every loop, a box as for an absent `flow` |
 
 The owner of a block or a function is the statement block or function that
 stands for it on a chart: a statement block and a function are their own
 owners, and an expression's owner is the statement block that holds it.
 
-A chart node carries the `NodeId` of its owner:
+A chart node carries its `block`, the node id of the block it belongs to
+(`language.md`, Flow graph):
 
-- a generated chart node: its loop block
-- any other box or diamond: the statement block that it draws
+- a box or a diamond: the statement block that it draws, a loop's check
+  and take included
 - a junction: the branch or loop block whose edges it joins
 - a function chart's `Start` terminal: the function
-- `main`'s `Start` terminal, an `End` terminal, or an Input chart node: no
-  owner
+- `main`'s `Start` terminal, an `End` terminal, or an Input chart node:
+  none
 
 ### Loops
 
-Init, check, body, and update are the order in which a `for` runs, and
-`while` runs the same way without the init and the update, so the
-chart draws every loop alike. The `counted` form draws a `for` in that
-order. The loop-limit pair of JIS X 0121 and ISO 5807, the counted
-loop of Japanese textbooks and the FE exam, was rejected, and so was a
-dashed container, because both hide the check.
+A loop over values takes each of its values in turn, as Python's `for`
+does. The chart draws it as its check, a diamond that asks whether a
+value is left, and its take, a box that stores that value in the loop's
+variable, above its body (`blocks.md`, Flow). For example: the check
+`next in range(1, n + 1)` and the take `i ← next`. A run visits both at
+every pass, and the visit of the check that ends the loop answers `No`
+(`run.md`, Path and marks). `while` draws the same diamond with its
+condition and no take, so every loop is a diamond, its body, and a back
+edge to the diamond. These were rejected:
 
-The check reads `i < stop` and shows the bound as the learner wrote
-it, as the emitted `range` does. An inclusive `Repeat i from 1 to n`
-and a display-only `Is i <= n?` were rejected, because they would mix
-`<` and `<=` across loops.
+- an init, a check, and an update, as a counting loop, because Python's
+  `for` takes the next value whatever its body stored, so the update and
+  the check that ends the loop would be chart nodes that the run never
+  visits
+- one diamond that asks and stores, such as `i in range(1, n + 1)`,
+  because `in` there would read as the membership test that it is
+  everywhere else in the notation, and a diamond would change a variable
+- the values alone in the check, such as `range(1, n + 1)`, because the
+  diamond would then not say what it asks
+- the loop-limit pair of JIS X 0121 and ISO 5807, the counted loop of
+  Japanese textbooks and the FE exam, and a dashed container, because
+  both hide the check
+
+The check writes the values as Python writes them, such as
+`range(1, n + 1)`, so it leaves out the stop as the `Python` tab does.
+An inclusive `Repeat i from 1 to n` was rejected, because the chart would
+then write a bound that the `Python` tab doesn't.
 
 ### Jumps and `Return`
 
@@ -187,14 +207,14 @@ wouldn't say where control goes.
 Each block definition declares its jump, because the chart never
 branches on a block's type (`blocks.md`, The block definition).
 
-A block with `requires: "function"` has no edge to the next chart node:
-its edge runs to `End` along one vertical line on the right, and carries
-the connector after it.
+A `jump` to `end`, such as `Return`, has no edge to the next chart
+node: its edge runs to `End` along one vertical line on the right, and
+carries the connector after it.
 
 ### Diamonds
 
-Every `branch` and `checked` diamond, and the diamond of a `counted`
-loop's check, is 48 px wide and 34 px high, whatever its condition. A
+Every diamond, a loop's check included, is 48 px wide and 34 px high,
+whatever its condition. A
 diamond sized to its text was rejected, because a long condition then
 widens the diamond and moves every edge around it, while the diamond
 still holds two lines at most.
@@ -202,7 +222,7 @@ still holds two lines at most.
 The text of a diamond is its condition as the chart writes it
 (`blocks.md`, Notation), without `?`, because the diamond shows that the
 row asks a question, and a `?` after the condition reads as part of the
-code. For example: `i < n + 1`, `i % 15 == 0`.
+code. For example: `next in range(1, n + 1)`, `i % 15 == 0`.
 
 The narration keeps the question and its answer (`run.md`, Narration,
 Conditions). A block with a caption shows its caption instead
@@ -264,14 +284,31 @@ are alternatives of one decision. These were rejected:
   right, because the branch then splits on a line below the decision
   instead of at the diamond
 
-The `No` edge turns down 16 px past the condition's marks' column, or
-where it leaves 40 px between the two regions, whichever is farther. A
-`Return` in the `yes` region adds a lane between them for its edge to
-`End`. The regions merge on a junction below the diamond, 48 px
+The `No` edge turns down where it leaves 24 px between the `yes` region
+and the `no` region, each taken as a column as wide as its widest part,
+because the `no` region's chart nodes stand centered on the edge. The
+24 px are the length of an edge without a connector. Two
+columns keep the 24 px even where their chart nodes stand on different
+rows, so a column never reads as part of its neighbor. Measuring only
+the chart nodes that share a row was rejected, because it packs a
+chain's results so closely that two columns seem to touch.
+
+A loop's `No` edge turns down where it leaves 40 px clear of everything
+below the diamond's row that it passes: the body and the take, their
+chart nodes, conditions, marks, lanes, and the `Yes` and `No` beside
+those lanes. So an inner loop's `No` keeps 40 px from the outer `No`
+edge.
+
+A diamond's own condition stands above its `No` edge, so it doesn't move
+the turn. Turning down past the condition and its marks' column was
+rejected, because the edge then grows with the condition, and a long
+condition draws a long edge that leads nowhere sooner. A `Return` in the
+`yes` region adds a lane between the regions for its edge to `End`.
+The regions merge on a junction below the diamond, 48 px
 below the lower region's last chart node.
 
 A chain is a branch whose `no` region holds exactly one statement, and
-that statement's chart form is `branch`. This is the `else` that Python
+that statement's `flow` is `branch`. This is the `else` that Python
 writes as `elif`. The chart has one branch block, and a chain needs no
 rule of its own: the inner branch stands at the top of the outer `no`
 region, so the checks step down to the right in the order Python checks
@@ -295,10 +332,9 @@ them, each with its result right below it. These were rejected:
 An edge with a connector (Editing on the chart, Connectors) is 48 px,
 the 24 px connector with line above and below it. An edge without a
 connector is 24 px, the line alone, as from `Start` to the first Input
-chart node, and from a `counted` loop's `i ← start` to its diamond, with
-the loop's top junction 10 px below `i ← start`. The edge that enters a
-`checked` loop carries a connector, so it is 48 px, with the loop's top
-junction 14 px above the diamond. A branch's `Yes` edge and the edge
+chart node, and from a loop's check to its take, where no statement can
+stand. The edge that enters a loop carries a connector, so it is 48 px,
+with the loop's top junction 14 px above the diamond. A branch's `Yes` edge and the edge
 from a region's last chart node to its merge each carry a connector, so
 each is 48 px. When one region ends higher than the other, the edge from
 its last chart node runs on down to the merge's row, with its connector
@@ -317,9 +353,11 @@ top from its back edge. An edge that reaches any other junction has no
 arrowhead, because the edge goes on through the junction.
 
 `Yes` and `No` stand 18 px right of their edge, beside its connector. A
+check's `Yes`, whose edge to the take has no connector, stands 18 px
+right of the edge, at its middle. A
 loop's `No`, whose edge has no connector before it leaves the loop,
-stands in the middle of the part of its edge past the condition and its
-marks' column, on the condition's last line.
+stands 18 px right of the part of its edge that runs down, on the row of
+the loop's `Yes`, so the two answers of a diamond read on one row.
 
 The chart's canvas is `--muted`. An edge and its arrowhead are 1 px
 `--foreground` at 15%, and the taken path stays `--taken` at 2 px. A
@@ -362,7 +400,7 @@ No edge and no connector follow a branch whose regions all end in a
 
 ### Selection and keys
 
-A click on a chart node whose owner is a statement block (Shapes) selects
+A click on a chart node whose block is a statement block (Shapes) selects
 that block. These keys work on the selection:
 
 - Delete and Backspace remove it while its editor is closed, and a
@@ -379,13 +417,13 @@ the path bar, Functions and classes). Selecting a function was rejected,
 because Delete and Backspace would then either do nothing to it or remove
 at one key press a definition whose calls stay on other charts.
 
-Generated chart nodes can't be selected on their own: clicking one
-selects the loop block, whose editor holds the variable and the bounds.
-The slots drawn on a generated chart node are the loop's slots, so
-clicking the start value on `i ← 0` opens the loop's editor on that slot
-(`editor.md`, Block editor). The slots are the loop's, because then one
-rule, that clicking a slot opens the editor on it, leads from `i ← 0`
-to the start value, where beginners most often go wrong.
+Clicking a loop's check or take selects the loop block, whose editor
+holds its values. The slots drawn on the check are the loop's slots, so
+clicking `range(1, n + 1)` on `next in range(1, n + 1)` opens the loop's
+editor on its values (`editor.md`, Block editor). The slots are the
+loop's, because then one rule, that clicking a slot opens the editor on
+it, leads from the check to the values, where beginners most often go
+wrong.
 
 ### Dragging
 
@@ -400,9 +438,9 @@ change makes that drop valid.
 
 A chart node with a diagnostic shows a red dot. Hovering the chart node
 shows the message and, when `fix` is set, a button that applies the fix.
-Its owner's editor shows the same message and button at its top.
+Its block's editor shows the same message and button at its top.
 
-A chart node shows no dot, and its owner's editor no message at its top,
+A chart node shows no dot, and its block's editor no message at its top,
 for a diagnostic of what the learner hasn't finished, because a block
 drawn red while it is built would report an error before the learner had
 finished its value. What the learner hasn't finished is:
@@ -445,10 +483,9 @@ the new scale. A chart narrower than the canvas stays centered, and a
 chart shorter than the canvas keeps the room above it for the run bar,
 because the canvas can't scroll along that axis.
 
-The chart highlights the chart node of the owner of the `nodeId` of the
-step's event (Shapes; `run.md`, Path and marks), because an expression
-has no chart node of its own. On an error, the chart highlights the chart
-node of the failing block's owner (`run.md`, Errors).
+The chart highlights the chart node of the current step (`interpreter.md`,
+Steps and batches; `run.md`, Path and marks). On an error, the chart
+highlights the chart node of the failing step (`run.md`, Errors).
 
 ## Verification
 

@@ -120,7 +120,7 @@ because those colors mark the path (Path and marks) and the current
 chart node.
 
 Once the run has ended, in `done` or `error`, clicking a chart node also
-returns to build mode and opens its owner's editor. A click edits after
+returns to build mode and opens its block's editor. A click edits after
 the end because a finished run has no position to keep, so the failing
 chart node of an error is one click from its correction.
 
@@ -138,7 +138,8 @@ breakpoint, or pressing Esc, clears the breakpoint.
 
 The chart node that holds the breakpoint shows it (`chart.breakpoint`).
 
-The run pauses each time it arrives at the breakpoint.
+The run pauses at each visit of the chart node that holds the breakpoint
+(`interpreter.md`, Controls).
 
 `Skip` continues to the next arrival without drawing the steps in
 between. When no breakpoint is set, `Skip` continues to the end of the
@@ -151,6 +152,11 @@ In build mode, a click edits and sets no breakpoint.
 In run mode, the chart shows the path and the marks of the shown
 frame's current pass.
 
+`toPath()` in `src/ui/chart/path.ts` gives the path, the marks, the
+current chart node, and the breakpoint from the published state
+(`interpreter.md`, Published state). Each of them is keyed on a chart
+node, so nothing maps an event back to a chart node.
+
 A diamond's mark is the `✓` or `✗` that it shows after its check.
 
 The mark is drawn inside the diamond, without a circle, so the answer
@@ -162,18 +168,17 @@ the condition's last comparison and reads as that comparison's mark
 
 ### The path
 
-The path is the chart nodes and edges of the running frame's current
-pass. The path holds these edges:
+The path is the chart nodes that the running frame visited in its
+current pass, and the edges that the run followed between them, through
+the junctions on the way (`language.md`, Flow graph, Edges). The edge
+that leaves a diamond or a check is on the path while that chart node's
+mark labels it, so the check that ends a loop shows its No edge and not
+the Yes edge of an earlier visit in the same pass.
 
-- a `Yes` edge, when its diamond's mark is `✓`
-- a `No` edge, when its diamond's mark is `✗`
-- an unlabeled edge, when both its ends are on the path
-- once control has left a loop that has ended, the loop's `No` edge, when
-  what it leads to is on the path: a statement, the first chart node of
-  the next loop, or a branch's merge
-
-The marks decide the labeled edges because the path holds both ends of a
-diamond's `Yes` and `No` edges whenever the diamond was entered.
+A pass of a loop starts when its diamond or check answers `Yes`. The new
+pass takes off the path every chart node of the loop's body, the take
+included, and the edges between them, because the path shows the
+current pass only.
 
 In run mode, the chart draws the path in the taken-path color.
 
@@ -189,10 +194,12 @@ color and scrolls it into view.
 
 ### What a mark shows
 
-A diamond's mark is the result of one of these:
+A diamond's mark is the answer of its last visit:
 
-- the `compare` of its whole condition (`interpreter.md`, Events)
-- the `loop` event of a generated check
+- for a diamond of a branch or a `while`: the `compare` of its whole
+  condition (`interpreter.md`, Events)
+- for a loop's check: its `next`, `✓` when it takes a value and `✗` when
+  none is left
 
 A diamond's mark is never the result of a comparison inside the
 condition, because the last inner compare of `not (a < b)` or
@@ -225,28 +232,17 @@ mark).
 
 The driver clears a diamond's mark:
 
-- when the diamond is entered again
-- when a loop containing it starts a new pass: the loop's `loop` event
-  clears every diamond in its body
+- when the diamond is visited again, before the visit's events
+- when a loop around it starts a new pass
 
-A new pass clears the mark because clearing a mark only on re-entry would
-leave a diamond that the current pass skipped showing the previous pass's
-`✗`, which reads as false now for a condition never evaluated.
+A new pass clears the mark because clearing a mark only on a new visit
+would leave a diamond that the current pass skipped showing the previous
+pass's `✗`, which reads as false now for a condition never evaluated.
 
-A `compare` inside a diamond's condition that arrives while the diamond
-has its mark starts a new check of the condition, as a `while` checks
-it before each pass without an `enter`. It clears the diamond's mark
-first, so no mark of the previous check stands beside the check under
-way. Keeping the diamond's mark until the new answer was rejected,
-because the comparisons not yet checked would then be drawn gray (A
-comparison's mark).
-
-The driver also clears the mark of a loop's own diamond at the first
-`enter` of a statement outside that loop, so a loop that has ended shows
-no mark once the run has moved on. A loop that is the last statement of
-its frame is followed by no `enter` and keeps its mark. An event for a
-`for`'s failed check was rejected, because it would change the event
-count of every finished loop.
+A loop's check keeps its `✗` once the loop has ended, and its `No` edge
+stays on the path, because the visit that ends the loop is a step of its
+own (`interpreter.md`, Steps and batches), and why a loop ended is what a
+beginner most often gets wrong about it.
 
 ### No values on the chart
 
@@ -268,22 +264,35 @@ stack). These alternatives were rejected:
 
 ## Narration
 
-In run mode, the narration describes the event of the step
-(`lastEvent`) in one sentence (`run.narrate.*`):
+In run mode, the narration describes the current step in one sentence
+(`run.narrate.*`): the sentence of the step's last event other than a
+`visit` or a `read`. A step with no such event is narrated as `Running`
+and the notation of its chart node, such as `Running break`.
 
-| What happened | Sentence |
+| Event | Sentence |
 | --- | --- |
-| `enter` | `Checking i % 3 == 0` for a condition, and otherwise `Running` and its notation (`Running total ← total + i`) |
-| `read` | `Read nums[2]: 5`, or for several items `Read 3 items of nums` |
-| `compare` | the comparison as the chart writes it (`blocks.md`, Notation), with every variable that holds a number, a text, a boolean, or none written as its value in the frame the event ran in, then `is` and the comparison's value (`3 < 10 is True`); for a diamond's whole condition, its question and answer (below) |
-| `write` | `i is now 3` |
-| `swap` | `Swapped nums[1] and nums[2]` |
-| `loop` | `Pass 3: i is 3`, with the loop's target written as a location (Locations), or without a target `Pass 3` |
+| `compare` | the comparison as the chart writes it (`blocks.md`, Notation), with every variable that holds a number, a text, a boolean, or none written as its value in the frame the event ran in, and every item, key, or attribute that the step read written as the value read, then `is` and the comparison's value (`3 < 10 is True`); for a diamond's whole condition, its question and answer (Conditions) |
+| `next` | the check's question and answer (Conditions) |
+| `write` | `i is now 3`; for a loop's take, `Pass 3: i is 3`, with the number of the loop's passes since it was entered (`interpreter.md`, Published state, `pass`) |
+| the last two events, when they are two `write` events that exchange their places, each carrying in `from` the place the other writes | `Swapped nums[1] and nums[2]` |
 | `print` | `Printed "Fizz"` |
 | `call` | `Calling f(2)` |
-| `return` | `f returned 4`, which is the only narration of a module call (`interpreter.md`, Steps and batches) |
-| the end of the run | `Finished in 124 steps` |
+| `return` | `f returned 4` |
+| the end of the run | `Finished in 124 steps`, the count of visible steps that the position bar shows |
 | an error | the message (`pages.md`, Messages) |
+
+The narration describes what the chart node did, and the `Result` tab
+highlights every place that the step read or wrote (`views.md`,
+Highlight). A sentence for each event of the step was rejected, because
+the reads would then outnumber the sentence that says what the chart
+node did.
+
+A comparison writes an item that its step read as the value read, as it
+writes a variable, so a comparison of a sort reads `3 > 1`, not
+`nums[0] > nums[0 + 1]`. The narration takes these reads from the whole visit of the chart
+node, the steps before a call that splits it included (`interpreter.md`,
+Steps and batches), so `nums[0] > f(1)` reads `3 > 4` and the narration
+names the two values at the moment the program decides.
 
 The narration stands in the `Result` tab, above `Variables`
 (`pages.md`, Panel, Result tab), because it names the values that
@@ -307,7 +316,11 @@ say a third time what the mark and the edge show, with a word found
 nowhere on the chart.
 
 The narration writes the condition as it writes a comparison
-(Narration). For example: `3 % 15 == 0? No`, `3 < 15 + 1? Yes`.
+(Narration). For example: `3 % 15 == 0? No`, `3 > 1? Yes`.
+
+A loop's check is narrated as its text, `next in` and its values, with
+its values written as a comparison writes its operands, and the label of
+the edge taken. For example: `next in range(1, 4)? Yes`.
 
 A condition that is one variable instead keeps its name, because its
 value in its place would drop the question. For example: `found? Yes`,
@@ -329,7 +342,7 @@ A list that no variable of that frame references is `a list`
 
 A runtime error:
 
-- outlines the failing chart node in the error color
+- outlines the chart node of the failing step in the error color
 - shows the message (`pages.md`, Messages) in the narration, in the
   error color
 - stops playback
@@ -467,7 +480,7 @@ An accepted submission shows:
 
 - `Accepted`
 - one `✓` chip per case
-- the events and loops of the first case
+- the steps of the first case
 - `What you used`: the challenge's `takeaway` (`challenges.md`, Schema)
 - `Move to module <name>`, when the challenge names a module
   (`challenges.md`, Modules and definitions) and the program has a
@@ -481,13 +494,16 @@ The chips of an accepted submission select nothing.
 
 The problem becomes solved (`challenges.md`, Progress).
 
-The count of events includes every event (`Done`), a module's included.
-The count is the work done, not the visible steps of the position bar,
-so `dijkstra-heap` shows fewer events than `dijkstra-grid`, although each
-heap call is one visible step.
+The count of steps counts every visit of a chart node (`Done`), a
+module's included. The count is the work done, not the visible steps of
+the position bar (`interpreter.md`, Steps and batches), so `dijkstra-heap` shows fewer steps than
+`dijkstra-grid`, although each heap call is one visible step.
 
-The count is named `Events`, because `step` names only what the position
-bar counts (`interpreter.md`, Steps and batches).
+The count is named `Steps`, because a step is one visit of a chart node,
+and a module's visits are steps that the position bar joins into one
+(`interpreter.md`, Steps and batches). A count of events was rejected,
+because an event is nothing that the learner sees on the screen, and the
+number of events changes with the events a block emits.
 
 `Next problem` leads to the first unsolved problem of the current plan
 after this one. It wraps to the plan's start, because a skipped problem

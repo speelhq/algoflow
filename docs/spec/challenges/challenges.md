@@ -141,7 +141,7 @@ names:
 
 - a number that mathematics names with a letter: one letter, such as
   `n`, `a`, `b`, and `c`
-- the variable of a `for` block, which the application names
+- the variable of a loop over values, which the application names
   (`language.md`, Edits, Loop variables)
 - the table that a dynamic-programming problem fills: `dp`
 

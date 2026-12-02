@@ -23,15 +23,17 @@ statement (`blocks.md`).
 The menu groups the block definitions by category, in this order:
 `Basic`, `Control`, `List`, `Function`, `Dict`, `Class`. The order puts
 `Basic` and `Control` before `List`, because a beginner needs `if` and
-`for` before the block definitions of `List`.
+loops before the block definitions of `List`.
 
-Each category keeps a fixed order, with `assign`, `print`, `if`, `for`,
+Each category keeps a fixed order, with `assign`, `print`, `if`, `each`,
 and `while` first in their categories.
 
-An entry reads as the block definition's label followed by its notation,
-with every slot written as its hint (`blocks.md`, Notation, Drawing). For
-example: `Assign  variable ← value`, `Print  print(values)`,
-`For loop  variable ← start`, `For each loop  for variable in list`.
+An entry reads as its label followed by the notation of the block that
+it inserts, with every empty slot written as its hint (`blocks.md`,
+Notation, Drawing). Its label is the block definition's label, or the
+label of the entry of its `menu` (`blocks.md`, Statements). For example:
+`Assign  variable ← value`, `Print  print(values)`,
+`Count loop  for i in range()`, `For each loop  for x in values`.
 
 The menu lists a block definition whose `requires` the connector doesn't
 meet as disabled, with the reason (`menu.requires.loop`,
@@ -164,17 +166,17 @@ chooses:
 
 - `expr`, `exprs`, and a `target` that declares no `names`: a value line
   (Value line; Targets)
-- a `target` that declares `names`, such as a `for`'s variable: its
+- a `target` that declares `names`, such as a loop's variable: its
   variable, drawn as text, because the application names it
   (`language.md`, Edits, Loop variables)
 - `body`: not shown
 
-A `for`'s variable in a value line, which the learner names, was
+A loop's variable in a value line, which the learner names, was
 rejected, because a learner who has never programmed doesn't know which
 name to give it.
 
-For example: a `for`'s lines read `Start  i ← 1` and
-`Condition  i < n + 1`, and the start and the stop are edited in place.
+For example: a loop's line reads `For loop  i in range(1, n + 1)`, and
+its values are edited in place.
 
 An optional `expr` slot's value line is drawn whether the slot holds a
 value or not, and the slot holds no value while the line has no text. An
@@ -188,10 +190,9 @@ field of the lines.
 Every field is drawn as the application's input (`Input`), and only the
 field that has the keyboard draws the selection color's border and ring.
 
-A loop's editor edits the bounds of a `for`, the variable and the list of
-a `foreach`, or the condition of a `while`. A `foreach`'s variable is a
-target that binds, edited in a target's line (Targets). The generated
-chart nodes (`chart.md`, Shapes) change with what the editor sets.
+A loop's editor edits the values of a loop over values, or the condition
+of a `while`. A loop's check and take (`chart.md`, Shapes, Loops) change
+with what the editor sets.
 
 Clicking a slot drawn on the chart node opens the editor on that slot.
 When the editor opens, a field takes the keyboard:
@@ -203,8 +204,8 @@ When the editor opens, a field takes the keyboard:
 - otherwise: the first field that holds a draft
 
 Opening an inserted block on its first field was rejected, because a new
-`for` would then open on its start, which holds `0`, with the caret
-before it.
+counting loop would then open on its values with the caret before
+`range()`, outside the parentheses where its stop goes.
 
 When no field takes it, the editor itself takes it: the popup, outside
 every field and control.
@@ -260,7 +261,7 @@ takes the keyboard.
 ## Value line
 
 A value line is a text field that edits one slot of a statement as
-text. It writes the slot's value as the emitter writes it (`emitter.md`,
+text. It writes the slot's value as `unparse` writes it (`emitter.md`,
 Expressions), and a draft as its text (`language.md`, Expressions,
 Drafts). While it has the keyboard, it keeps the text as the learner
 typed it, spaces included.
@@ -329,7 +330,7 @@ When Tab enters a field that holds a value, or the editor opens on it,
 the field's text is selected, except in a block that the block menu has
 just inserted (Block editor). The text is selected because a field
 reached by Tab already holds a value, which a caret after it would
-extend. For example: a new `for` holds `0`, which would become `01`.
+extend. For example: a field that holds `5` would become `51`.
 
 Every typed character replaces the selected text, as in a text field,
 because a field that kept its text for some keys and replaced it for
@@ -536,7 +537,7 @@ The learner builds a value left to right, as it is typed and read,
 because choosing `abs` first would make the learner build the value again
 inside it.
 
-A choice writes the entry, as the emitter writes it, in place of the
+A choice writes the entry, as `unparse` writes it, in place of the
 value it takes or of the word being typed. The value it takes goes into
 the entry's first slot, and each slot that the choice doesn't fill holds
 nothing. A separator that only such slots follow is left out. The caret
@@ -649,12 +650,12 @@ of its notation or its condition. While a slot of the block holds a draft,
 the chart node shows its notation instead, with each draft's text or
 each empty slot's hint.
 
-A counted loop with a caption shows it on its check, and its other
-generated chart nodes keep their text.
+A loop over values with a caption shows it on its check, and its take
+keeps its text.
 
 Hovering a chart node whose block has a caption shows the text that the
-caption replaces: its notation, its condition, or, for a counted loop, its
-check.
+caption replaces: its notation, its condition, or, for a loop over
+values, its check's text.
 
 The `Python` tab writes the caption as a comment above the statement
 (`emitter.md`). A `comment` block definition was rejected, because it
