@@ -89,6 +89,26 @@ test.describe("Python tab", () => {
     await expect(lines.nth(1)).not.toHaveAttribute("data-selected");
   });
 
+  test("shows the solution's code while the solution is shown, linked to its chart", async ({
+    page,
+  }) => {
+    await seedProgress(page, {});
+    await page.goto("/#/p/fizzbuzz");
+    await page.getByRole("button", { name: "Show solution" }).click();
+    await page.getByTestId("tab-python").click();
+    const lines = page.getByTestId("python-line");
+    await expect(lines.nth(1)).toHaveText("2for i in range(1, n + 1):");
+    const fizz = lines.filter({ hasText: 'print("Fizz")' });
+    await fizz.hover();
+    await expect(page.locator('[data-chart-node="fzb-prfz-001"] [data-shape]').first()).toHaveCSS(
+      "stroke-dasharray",
+      "4px, 3px",
+    );
+    // The solution is read-only, so a click selects nothing.
+    await fizz.click();
+    await expect(page.locator('[data-testid="python-line"][data-selected]')).toHaveCount(0);
+  });
+
   test("Copy and Download .py give the shown file", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await seedProgress(page, {});

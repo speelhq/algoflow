@@ -85,7 +85,7 @@ export function Panel({ challenge }: { challenge?: Challenge }) {
             <ResultTab challenge={challenge} />
           </TabsContent>
           <TabsContent value="python" className="min-h-0 overflow-y-auto p-4">
-            <PythonTab />
+            <PythonTab challenge={challenge} />
           </TabsContent>
         </Tabs>
       </aside>
