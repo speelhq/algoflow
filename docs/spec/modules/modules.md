@@ -13,7 +13,7 @@ A module is one JSON value:
 
 ```ts
 export type Module = {
-  version: 1;
+  version: 2;
   name: Name; // a name as `language.md`, Identifiers, allows; its Python file is <name>.py (`emitter.md`)
   title?: Localized; // built-in modules only; a learner module shows `name`
   classes: ClassDef[];
@@ -175,7 +175,9 @@ program export (`language.md`, Storage) embeds the modules it uses under
 When the learner imports a module file or a program export, the
 application:
 
-1. validates each module by `version`
+1. validates each module by `version`, and turns a module of `version`
+   1 into one of `version` 2 by the rules for a program (`language.md`,
+   Export and import)
 2. adds the modules whose names are new
 3. keeps existing ones unchanged, and reports
    `Kept existing module <name>`

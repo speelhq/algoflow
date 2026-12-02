@@ -119,9 +119,9 @@ The Problem page, during a run, looks like this:
 │ Step                │                └─────────────────────────────┘ │
 │  3 % 15 == 0? No    │                 ● Start                        │
 │ Variables           │                 Input n ← 15 ▾                 │
-│  n ← 15   i ← 3     │                 i ← 1                          │
-│ Output   Expected   │                 ◇ i < n + 1 ──No──▶ ● End      │
-│  1        1         │                  │ Yes                         │
+│  n ← 15   i ← 3     │                 ◇ next in range(1, n + 1) ✓    │
+│ Output   Expected   │                  │ Yes                         │
+│  1        1         │                 i ← next                       │
 │  2        2         │                 ◇ i % 15 == 0 ✗                │
 │           Fizz      ├────────────────────────────────────────────────┤
 │                     │ ▾ main                              −  100%  + │

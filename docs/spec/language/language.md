@@ -1,10 +1,10 @@
 # Language
 
 This file states the program model: how a program is stored as an AST,
-how its values are written in files and held during a run, what each
-statement and expression means, which names are visible where, which
-faults validation reports, how a program is edited, and where it
-persists.
+how its values are written in files and held during a run, the flow
+graph of each routine, what each statement and expression means, which
+names are visible where, which faults validation reports, how a program
+is edited, and where it persists.
 
 ## Identifiers
 
@@ -30,7 +30,7 @@ A program is one `Program` value:
 
 ```ts
 export type Program = {
-  version: 1;
+  version: 2;
   title: string;
   challengeId?: string;
   inputs: InputDecl[]; // empty in Playground (`scope.md`, Curriculum)
@@ -231,8 +231,7 @@ export type Stmt =
   | (S & { type: "assign"; target: Expr; value: Expr })
   | (S & { type: "delete"; target: Expr })
   | (S & { type: "if"; cond: Expr; then: Stmt[]; else: Stmt[] })
-  | (S & { type: "for"; var: Expr; start: Expr; stop: Expr; body: Stmt[] })
-  | (S & { type: "foreach"; var: Expr; list: Expr; body: Stmt[] })
+  | (S & { type: "each"; var: Expr; values: Expr; body: Stmt[] })
   | (S & { type: "while"; cond: Expr; body: Stmt[] })
   | (S & { type: "break" })
   | (S & { type: "continue" })
@@ -354,7 +353,7 @@ Each consumer handles a draft in its own way:
   that `migrate()` rejects).
 - `create()` fills with a draft with no text every `expr` and `target`
   slot that it gives no value and that isn't `optional`. For example: a
-  new `for` starts at `0`, and its stop is an empty slot.
+  new `assign`'s target and value are empty slots.
 - `create()` gives a statement's `exprs` slot no item, as a field with no
   text holds it. For example: a new `print` writes `print()`.
 - What an expression's `create()` makes only gives the text that a choice
@@ -365,6 +364,101 @@ Each consumer handles a draft in its own way:
 - The chart writes its text, or its hint when it has none (`blocks.md`,
   Notation, Drawing).
 - The interpreter never executes it.
+
+## Flow graph
+
+The flow graph of a routine is its chart nodes, the edges between them,
+and the regions that nest them. The chart draws it (`chart.md`), and the
+runner walks it (`interpreter.md`, Runner), so the chart draws exactly
+the chart nodes and edges that a run can take.
+
+```ts
+export type FlowGraph = { nodes: ChartNode[]; edges: FlowEdge[]; region: FlowRegion };
+export type ChartNodeId = number; // the chart node's place in the graph's order
+export type ChartNode = {
+  id: ChartNodeId;
+  block: NodeId | null; // the block it belongs to (`chart.md`, Shapes)
+  part: "start" | "input" | "end" | "stmt" | "cond" | "check" | "take" | "top" | "merge" | "exit";
+  shape: "terminal" | "input" | "box" | "diamond" | "junction";
+};
+export type FlowEdge = { from: ChartNodeId; to: ChartNodeId; label?: "yes" | "no"; back?: true };
+export type FlowRegion = FlowPart[];
+export type FlowPart =
+  | { node: ChartNodeId } // a box
+  | { branch: { cond: ChartNodeId; yes: FlowRegion; no: FlowRegion; merge?: ChartNodeId } } // merge: absent when both regions end in a jump
+  | { loop: { top: ChartNodeId; check: ChartNodeId; take?: ChartNodeId; body: FlowRegion; exit: ChartNodeId } };
+```
+
+`toFlowGraph(program, routine)` in `src/lang/flow.ts` builds the graph of
+one routine, once per `Program`, as `validate()` runs once per
+`Program`.
+
+### Chart nodes
+
+A routine's graph holds these chart nodes, in this order:
+
+1. `Start`, a terminal
+2. on `main`, one Input chart node per input (`chart.md`, Input chart
+   nodes)
+3. the chart nodes of the routine's statements, in program order, each
+   compound statement's own chart nodes before those of its regions
+4. `End`, a terminal
+
+Each statement gives the chart nodes that its block definition's `flow`
+states (`blocks.md`, Flow), and a statement without `flow` gives one box.
+Its `part` names what the chart node is:
+
+- `stmt`: a statement's box
+- `cond`: the diamond of a branch or a `while`
+- `check` and `take`: a loop over values' check and take
+- `top`: the junction above a loop's diamond, where its back edges join
+- `merge`: the junction below a branch, where its regions join
+- `exit`: the junction below a loop, where its `No` edge and its
+  `break` edges join
+
+A chart node's id is its place in that order, so two builds of one
+program give the same ids. An id built from the block's node id and a
+suffix, such as `<id>:init`, was rejected, because a reader would then
+parse a string for the block and the part that the chart node holds as
+fields.
+
+### Edges
+
+The edges of a graph join:
+
+- each part of a region to the next part, and the last part of a
+  region to what follows the region
+- a branch's diamond to the first chart node of `yes` by `Yes`, and of
+  `no` by `No`, or to the merge when the region is empty
+- a loop's top to its diamond or check, the diamond or check to the
+  first chart node of its body, or to its take, by `Yes`, and to its
+  exit by `No`
+- the last chart node of a loop's body, or its take when the body is
+  empty, to its top, by a back edge; a `while` with an empty body joins
+  its diamond to its top, by a back edge labeled `Yes`
+- a `break` to the exit of the innermost loop around it, a `continue` to
+  that loop's top by a back edge, and a `return` to `End`
+
+A region ends in a jump when its last part is a jump's box, or a branch
+whose two regions end in a jump. A box of a jump has no edge to the part
+after it, and a region that ends in a jump has none to what follows it.
+A branch whose two regions end in a jump has no merge, because no edge
+would reach it, and the chart would draw a junction that no run passes.
+
+Each junction and each box has at most one edge out, and only a diamond
+or a check has two. So the edges between two chart nodes that a run
+visits one after the other are one path, which the diamond's answer
+chooses.
+
+### Regions
+
+The graph keeps the regions of the program (Program): `region` is the
+routine's region, and each branch and loop holds its regions. Each region
+of the graph is one indented block of the `Python` tab (`emitter.md`).
+A graph of chart nodes and edges alone was rejected, because the chart
+lays a branch's two regions side by side and a loop's body in its lanes
+(`chart.md`, Shapes), so it would have to find the regions again from
+the edges.
 
 ## Semantics
 
@@ -393,17 +487,20 @@ refuse one (`interpreter.md`, Errors). It accepts one because `==` and
 `in` never fail, so a stricter `==` would answer differently from the
 emitted Python with no message.
 
-### Loops (`for`, `foreach`)
+### Loops (`each`)
 
 | Rule | Example |
 | --- | --- |
-| `for` iterates `start … stop-1`, bounds evaluated once, `int` only else `E_TYPE` | |
-| `foreach` visits `list[0]`, `list[1]`, … and reads the list's length before each pass, as Python does, so changing the list inside the loop changes the passes | appending in the body adds a pass |
-| each pass finds its target's place again and stores the pass's value there | `for nums[k] in range(3)` with a body `k ← 1`, `k = 0`, and `nums = [9, 9]` → `nums = [0, 2]` |
+| the check evaluates `values` once, at the visit that enters the loop | |
+| `values` that aren't a list or a text, and aren't a `range` call that the loop's values hold → `E_VALUE` | `for x in 5` |
+| a list gives `list[0]`, `list[1]`, …, and each check reads the list's length, as Python does, so changing the list inside the loop changes the passes | appending in the body adds a pass |
+| a text gives its characters in order | `for x in "ab"` gives `"a"`, then `"b"` |
+| a `range` call that the loop's values hold gives its numbers one at a time, without building a list (`interpreter.md`, Block definitions, `iterate`) | |
+| each take finds its target's place again and stores the check's value there | `for nums[k] in range(3)` with a body `k ← 1`, `k = 0`, and `nums = [9, 9]` → `nums = [0, 2]` |
 
-`foreach` reads the live list, not a snapshot, because a snapshot would
-run a body that changes the list differently from the emitted Python, with
-no sign of it.
+A loop over a list reads the live list, not a snapshot, because a
+snapshot would run a body that changes the list differently from the
+emitted Python, with no sign of it.
 
 A loop finds its target's place again at each pass, because Python
 assigns its target at each pass. Finding the place once, before the first
@@ -421,6 +518,34 @@ values, Int range), is stricter and ends in an error:
   `E_LOOP_VARIABLE_OUTSIDE` (Scope, Visibility).
 - A variable that shares its name with a loop's variable of its routine
   gives `E_DUPLICATE_NAME` (Scope, Names a definition can't take).
+- A loop over a dict gives `E_VALUE` (Loops), where Python takes its
+  keys.
+- A `range` of more than 1,000,000 values outside a loop's values
+  gives `E_RANGE_SIZE` (Ranges).
+
+### Ranges (`call:range`)
+
+| Rule | Example |
+| --- | --- |
+| `range(stop)`, `range(start, stop)`, and `range(start, stop, step)` give the `int`s from `start` (0 when absent) up to `stop`, `stop` left out, by `step` (1 when absent); a negative `step` counts down | `range(3)` → `[0, 1, 2]`, `range(5, 0, -2)` → `[5, 3, 1]` |
+| an argument that isn't an `int` → `E_VALUE` | `range(1.0)` |
+| `step` 0 → `E_RANGE_STEP` | `range(1, 5, 0)` |
+| outside a loop's values, `range` gives a new list | `print(range(3))` prints `[0, 1, 2]` |
+| a `range` of more than 1,000,000 values outside a loop's values → `E_RANGE_SIZE` | `range(10000000)` |
+
+An argument that isn't an `int` gives `E_VALUE`, as a value that `abs`
+or `len` doesn't take does, because the message names the one argument
+and its type (`interpreter.md`, Errors). `E_TYPE`, as a bound of
+`randint` gives, was rejected, because its message names two operands,
+and `range` takes one to three.
+
+A `range` outside a loop's values stops at 1,000,000 values, because
+building its list emits no event, so the event limit alone would let one
+`range` hold the page. It stops with `E_RANGE_SIZE` rather than
+`E_EVENT_LIMIT`, because the message of `E_EVENT_LIMIT` sends the
+learner looking for a loop that doesn't end (`run.md`, Starting a run).
+Allowing `range` only as a loop's values was
+rejected, because Python allows it anywhere.
 
 ### Lists (`swap`, `method:copy`)
 
@@ -475,7 +600,7 @@ take, and how a call finds what it names.
 A name becomes visible at one of three places:
 
 - its first `assign`
-- the `for` or `foreach` that introduces it as its variable
+- the loop over values that introduces it as its variable
 - the function that takes it as a parameter
 
 A name stays visible to the end of its region and in the regions inside
@@ -488,16 +613,15 @@ ran last.
 
 A `target` slot that `binds` (`blocks.md`, The block definition) declares
 the variable that its target names, and it doesn't read that variable.
-The slots of `assign`, `for`, and `foreach` bind; `delete`'s and `swap`'s
-slots don't.
+The slots of `assign` and `each` bind; `delete`'s and `swap`'s slots
+don't.
 
 Two kinds of target read their expressions before the value is stored:
 
 - an item, a key, or an attribute in a binding slot
 - every target of a slot that doesn't bind
 
-The loop reads its bounds, or the iterated list, before the variable
-exists.
+The loop reads its values before the variable exists.
 
 A function sees only its parameters and its body.
 
@@ -674,6 +798,12 @@ its place leaves none of its names free.
 Each use of a renamed variable changes with it: each read, and each
 assignment of the variable inside the loop.
 
+`setExpr` names a loop's variable again when the edit changes the names
+that its block definition gives it, and only then. For example: values
+changed from a list to `range(n)` turn `x` into `i`. Keeping the name
+was rejected, because a loop over a range would then keep a name that
+reads as one of a list's values (`blocks.md`, Slots).
+
 `migrate()` names a loop's variable that holds a draft the same way,
 because the learner can't fill or fix the variable in the block editor
 (`editor.md`, Block editor).
@@ -739,7 +869,17 @@ When the learner exports a program, the application writes
 (`modules.md`, Operations).
 
 When the learner imports a file, `migrate()` checks it. `migrate()` reads
-a program of `version` 1 and rejects any other `version`.
+a program of `version` 2, and a program of `version` 1 as these rules
+turn it into one of `version` 2:
+
+- a `for` of `var`, `start`, and `stop` becomes an `each` of the same
+  `var` whose `values` are `range(start, stop)`
+- a `foreach` of `var` and `list` becomes an `each` of the same `var`
+  whose `values` are `list`
+
+It rejects any other `version`. It reads `version` 1 so that the programs
+that learners stored or exported before the loop over values keep
+opening, with the same loops and the same results.
 
 ### Playground programs
 
@@ -784,11 +924,12 @@ A variable's kind is found in this order:
 1. the kind its input declares
 2. the kind of the value that its first assignment stores, in program
    order (`stores`; `blocks.md`, The block definition)
-3. the kind that the block definition of a loop declares for the variable
-   that the loop's binding target names (`declares`)
+3. for a loop's variable, the kind of each value that its `values` give:
+   the `items` of a builtin's block definition, such as a number for
+   `range(...)` (`blocks.md`, The block definition), or a text for a
+   text
 
-A `for` variable's block definition declares `number`. A parameter and a
-`foreach` variable have no kind.
+A parameter, and a loop's variable over a list, have no kind.
 
 ## Verification
 
@@ -796,5 +937,6 @@ The tests of `src/lang` show three things:
 
 - Every validation code has a failing and a passing case.
 - Every edit keeps node ids unique.
-- `migrate()` accepts a program of `version` 1 and rejects a malformed
-  program with the path of the fault.
+- `migrate()` accepts a program of `version` 2, turns a program of
+  `version` 1 into one, and rejects a malformed program with the path of
+  the fault.

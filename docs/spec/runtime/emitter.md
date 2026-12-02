@@ -95,7 +95,12 @@ Each emitted file:
 This section states where the emitter writes parentheses and how it
 writes a literal and a draft.
 
-`unparse(expr)` writes one expression as the emitter writes it in a file.
+`unparse(expr)` writes one expression as the emitter writes it in a
+file, with `iterated` true (Block definitions), so it writes a `range`
+call as `range(<args>)` in every slot. The value line and the parser use
+`unparse` (`editor.md`, Value line; `parser.md`), and `list` is no
+builtin, so a value line that showed `list(range(5))` would fail to
+parse.
 
 The emitter writes a draft (`language.md`, Expressions, Drafts) as its
 text rather than as `...`, so the `Python` tab shows the text that the
@@ -156,13 +161,23 @@ The emitter flattens the lines. It:
 - records the line map as it goes
 
 A block definition's `python()` receives this context:
-`EmitContext = { expr(e): string; operand(e, precedence, side): string; slot(block, name): string; region(stmts): PyLine }`.
+`EmitContext = { expr(e): string; operand(e, precedence, side): string; slot(block, name): string; region(stmts): PyLine; iterated: boolean }`.
 
 - `operand` writes `e` as the child on `side` of a parent at
   `precedence`, and applies the parentheses rule (Parentheses).
 - `slot` writes the value of a slot. When the slot declares `atom`
   (`blocks.md`, Notation), `slot` writes the value as an atom, so `slot`
   parenthesizes an operation in the slot.
+- `iterated` is true while `python()` writes the whole value of a slot
+  that declares `iterated` (`blocks.md`, Slots), and false inside it.
+
+`call:range` writes `range(<args>)` where `iterated` is true, and
+`list(range(<args>))` anywhere else, because the run holds a range
+outside a loop as a list (`language.md`, Semantics, Ranges), while
+Python's `range` is no list: `print(range(3))` prints `range(0, 3)`.
+Writing `list(range(<args>))` everywhere was rejected, because a loop
+would then read `for i in list(range(n)):`, which no Python program
+writes.
 
 The emitter writes a target as the expression it is (`language.md`,
 Statements, Targets).

@@ -1,10 +1,11 @@
 # Blocks
 
 A block definition is one kind of statement or expression of the block
-language. It declares its slots, how it runs, the Python it emits, its
-text on the chart, and its entries in the value list, and every other part
-of the application reads those declarations. This file states what a block
-definition declares and lists every block definition.
+language. It declares its slots, its part of the flow graph, what its
+visit does, the Python it emits, its text on the chart, and its entries
+in the value list, and every other part of the application reads those
+declarations. This file states what a block definition declares and
+lists every block definition.
 
 ## The block definition
 
@@ -22,13 +23,13 @@ export type BlockDef = {
   aliases?: string[]; // Python spellings the parser accepts (`parser.md`), e.g. "random.randint"
   imports?: "random"; // a builtin's module (Builtin calls)
   precedence?(block: Expr): number; // `emitter.md`; undefined = atom
-  loop?: boolean; // its body regions are loop bodies
   requires?: "loop" | "function"; // where the statement may appear (E_BREAK_OUTSIDE, E_RETURN_OUTSIDE)
   hidden?: boolean; // not in the block menu (`draft`, `expr`)
   createZero?(block: Expr): Expr; // a literal block's zero of the same type (`hoistAssign`)
   callee?(block: Expr): Callee; // a call-like block's callee and argument count
   create(): Stmt | Expr; // an expression slot it gives no value holds a draft with no text (`language.md`, Expressions, Drafts)
-  run: StmtRunner | ExprRunner; // `interpreter.md`, Block definitions
+  menu?: MenuEntry[]; // a statement's entries of the block menu, when it has more than one (Statements)
+  run?: StmtRunner | ExprRunner; // `interpreter.md`, Block definitions; a statement's: its box's effect, absent where its `flow` has no box that does one (Flow)
 
   python(block: Stmt | Expr, ctx: EmitContext): PyLine[] | string; // `emitter.md`: stmt → lines, expr → text
   notation(block: Stmt | Expr): string; // Notation
@@ -36,15 +37,18 @@ export type BlockDef = {
   fieldsError?(fields: Readonly<Record<string, unknown>>): FieldFault | undefined; // `language.md`, Data
   text?(block: Stmt | Expr, slot: string): string; // Notation
   yields?(block: Expr, findKind: (e: Expr) => Kind | undefined): Kind | undefined; // Kinds
-  declares?: Kind; // a loop's: the kind of the variable its binding target names (`language.md`, Kinds)
+  items?: Kind; // a builtin's: the kind of each value that a loop takes from it (`language.md`, Kinds)
+  iterate?: ExprIterator; // a builtin's: its values one at a time, where an `iterated` slot holds it (`interpreter.md`, Block definitions)
+  names?(block: Stmt): [Name, ...Name[]]; // a loop's: the names the application gives its variable (Slots)
   locate?(block: Expr, ctx: RunContext, at: NodeId): Generator<Event, Ref, void>; // a target's place (`interpreter.md`, Block definitions)
   entries?: ValueEntry[]; // the entries of the value list (Value list entries)
-  chart?:
+  flow?:
     | { branch: { cond: string; yes: string; no: string } }
-    | { checked: { cond: string; body: string } }
-    | { counted: { body: string; init: string; check: string; update: string } }
-    | { jump: "exit" | "next" }; // Chart form
+    | { loop: { cond: string; body: string } }
+    | { each: { var: string; values: string; body: string } }
+    | { jump: "exit" | "next" | "end" }; // Flow
 };
+export type MenuEntry = { name: string; create(): Stmt }; // label and help: block.<key>.<name>.label / .help
 export type EditorLine = { label: "label" | `line.${string}`; notation: string }; // label: a catalog key under block.<key>. (Catalog keys)
 export type Param = { name: string; optional?: true }; // `name` as the notation writes it
 export type FieldFault = { field: string; message: string }; // a stored field no edit writes
@@ -54,8 +58,8 @@ export type Callee = {
   family: "builtin" | "function" | "class" | "method"; // builtin, method: arity from `params`
 };
 export type Slot = // Slots
-  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation)
-  | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: [Name, ...Name[]] } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the names the application gives its variable (Slots)
+  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; iterated?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
+  | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
 export type Kind = "number" | "text" | "truefalse" | "none" | "list" | "dict" | "object"; // `language.md`, Kinds
@@ -113,16 +117,21 @@ statement would be a second form of an empty slot, one with no node id.
 
 A binding `target` slot names in `stores` the expression slot whose value
 it stores. For example: `assign`'s `target` stores `value`. A loop's
-binding slot has no `stores`, because each pass gives its value, and the
-loop's `declares` gives that value's kind (`language.md`, Kinds). Taking
-the value from the statement's first expression slot was rejected,
-because a `for`'s first expression slot is its start.
+binding slot has no `stores`, because each pass gives it one of the
+loop's values, whose kind `language.md`, Kinds, states.
 
 A binding `target` slot that declares `names` holds a variable that the
-application names from those names (`language.md`, Edits, Loop
-variables).
+application names from its block definition's `names()` (`language.md`,
+Edits, Loop variables).
 
-`for`'s `var` declares `i`, `j`, `k`, and the letters after `k`.
+`each` names its variable from `i`, `j`, `k`, and the letters after `k`
+when its values are a `range(...)` call, and from `x`, `y`, `z`, and
+the letters before `x` otherwise. One list of names for every loop was rejected, because `i`
+reads as a position, and a learner who takes a list's value for its
+position writes `nums[i]` where `i` already holds the item.
+
+`iterated` marks the `expr` slot whose values a loop takes one at a time:
+`each`'s `values`.
 
 An `exprs` slot with no item is no empty slot. A list that must hold an
 item was rejected, because a builtin's parameters already say how many
@@ -170,9 +179,10 @@ provides the same keys:
   is `value`.
 - `block.<key>.line.<line>`: the label of a line of the block editor
   that has a label of its own (Editor lines). For example,
-  `block.for.line.start` is `Start`.
+  `block.while.line.condition` is `Condition`.
 - `block.<key>.<name>.label` and `block.<key>.<name>.help`: the label and
-  the help of a value list entry with a `name`
+  the help of a value list entry with a `name`, or of an entry of the
+  block definition's `menu`
 
 The hidden `draft` block definition has its label and help.
 
@@ -194,8 +204,7 @@ each `expr`, `target`, and `exprs` slot, in the order of the slots
 | ---------- | -------- | ---------------------- | --------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `assign`   | basic    | target, value          | `variable`, `value`         | `{target} ← {value}`                           | `<target> = <value>`                                                                     |
 | `if`       | control  | cond, then, else       | `condition`                 | `{cond}` (its diamond, `chart.md`, Shapes)     | `if <cond>:` … `elif <cond>:` / `else:` (else omitted when empty; empty region → `pass`) |
-| `for`      | control  | var, start, stop, body | `variable`, `start`, `stop` | `{var} ← {start}`, its init (Chart form)       | `for <var> in range(<stop>):` when start is `num` 0, else `range(<start>, <stop>):`      |
-| `foreach`  | list     | var, list, body        | `variable`, `list`          | `for {var} in {list}`                          | `for <var> in <list>:`                                                                   |
+| `each`     | control  | var, values, body      | `variable`, `values`        | `for {var} in {values}`                        | `for <var> in <values>:`                                                                 |
 | `while`    | control  | cond, body             | `condition`                 | `{cond}` (its diamond)                         | `while <cond>:`                                                                          |
 | `break`    | control  |                        |                             | `break`                                        | `break`                                                                                  |
 | `continue` | control  |                        |                             | `continue`                                     | `continue`                                                                               |
@@ -208,7 +217,24 @@ each `expr`, `target`, and `exprs` slot, in the order of the slots
 `if` writes its `else` region as `elif` where `emitter.md`, Block
 definitions, says, and as `else:` otherwise.
 
-A new `for`'s variable is `i`, the first of its names.
+`each` is the loop over values, as Python's `for`. Its `menu` offers it
+as two entries:
+
+| name    | label         | creates                   |
+| ------- | ------------- | ------------------------- |
+| `count` | Count loop    | `for i in range()`        |
+| `list`  | For each loop | `for x in values`, its values an empty slot |
+
+`create()` gives the block of `count`. The values of `count` are a
+`range` call with no argument, as a choice of `range` in the value list
+writes it (`editor.md`, Value list, Choosing), because no expression
+holds a draft (`language.md`, Expressions, Drafts).
+
+Two loop block definitions, one that counts and one over a list, were
+rejected, because Python has one `for`, and a counting loop of its own,
+as JavaScript's `for`, would be emitted as a `while`. One menu entry was
+rejected, because a learner who wants to count from 1 to `n` wouldn't
+think to write `range` into a loop over values.
 
 An assignment is made from its target and its value by
 `createAssignment()` in `assign.ts`, whether an edit, a copy of a
@@ -266,11 +292,20 @@ The builtins, each an expression:
 | `sum`                        | list     | a    | `sum({a})`                                         | `sum(<a>)`                             |
 | `str`, `int`, `float`        | basic    | x    | `str({x})` / `int({x})` / `float({x})`             | `str(<x>)` / `int(<x>)` / `float(<x>)` |
 | `randint`                    | basic    | a, b | `randint({a}, {b})`                                | `random.randint(<a>, <b>)`             |
+| `range`                      | basic    | a, b?, c? | `range({a})` / `range({a}, {b})` / `range({a}, {b}, {c})` | `range(<args>)` in an `iterated` slot, else `list(range(<args>))` |
 
 A builtin is named as Python names it. A name of its own, such as
 `random_int`, was rejected because the chart writes the Python name: a
 function could take that name and be drawn as the builtin, and the name
 the function couldn't take would be one the learner never reads.
+
+`range` takes its arguments as Python's `range` does: `range(stop)`,
+`range(start, stop)`, and `range(start, stop, step)` (`language.md`,
+Semantics, Ranges). Its parameters are named `a`, `b`, and `c`, because
+the first argument is the stop when it is the only one and the start
+otherwise, so no one name fits it. A loop takes its values one at a
+time, so the emitter writes `range` there as Python's own, and anywhere
+else as the list that the run holds (`emitter.md`, Block definitions).
 
 Python calls a builtin of a module, such as `randint` of `random`, as
 `<module>.<name>`. The parser accepts that spelling as the builtin's
@@ -454,35 +489,52 @@ typefaces (`pages.md`, Typefaces).
 A block is drawn as its notation writes it, with no capital letter
 added.
 
-## Chart form
+## Flow
 
-A block definition with body regions, or one that sends control somewhere
-other than the next statement in a loop, declares `chart` (`chart.md`,
-Shapes). The chart draws every other block as a box with its notation.
-`chart` doesn't affect the interpreter or the emitter.
+A block definition's `flow` states its part of the flow graph
+(`language.md`, Flow graph): its chart nodes, the edges between them,
+and the regions it holds. The chart draws that part (`chart.md`,
+Shapes), and the runner walks it (`interpreter.md`, Runner). A statement
+block definition without `flow` is one box, whose visit runs its `run`.
 
-- `if` declares `{ branch: { cond: "cond", yes: "then", no: "else" } }`.
-- `while` declares `{ checked: { cond: "cond", body: "body" } }`, where
-  `cond` names the slot of the condition its diamond asks.
-- `for` and `foreach` declare `counted`, which names their body and the
-  texts of their generated chart nodes.
-- `break` declares `{ jump: "exit" }` and `continue` declares
-  `{ jump: "next" }`. The edge of `break` leads out of the innermost loop,
-  and the edge of `continue` leads into the loop's next pass.
+- `if` declares `{ branch: { cond: "cond", yes: "then", no: "else" } }`:
+  a diamond that evaluates `cond`, the regions `then` and `else`, and
+  their merge.
+- `while` declares `{ loop: { cond: "cond", body: "body" } }`: a diamond
+  that evaluates `cond` at each check, the region `body`, and an edge
+  back to the diamond.
+- `each` declares `{ each: { var: "var", values: "values", body: "body" } }`:
+  a check that takes the next of the values of `values`, a take that
+  stores that value at the target of `var`, the region `body`, and an
+  edge back to the check.
+- `break` declares `{ jump: "exit" }`, `continue` declares
+  `{ jump: "next" }`, and `return` declares `{ jump: "end" }`. Each is a
+  box whose edge leads where control goes: out of the innermost loop
+  around it, into that loop's next pass, or to `End`.
 
-A counted loop's block definition declares the texts of its generated
-chart nodes as notation, with `{slot}` placeholders, the same in every
-locale (`chart.md`, Shapes):
+`if`, `while`, `each`, `break`, and `continue` declare no `run`, and
+the runner, not the block, chooses the next chart node from the edges. `return`'s `run`
+evaluates its value and gives it as its routine's value. A `run` that
+controls its own passes beside a declaration of the chart was rejected,
+because the two would describe one block's control flow twice, and the
+chart could draw a chart node that the run never visits.
 
-| key       | init                    | check                     | update               |
-| --------- | ----------------------- | ------------------------- | -------------------- |
-| `for`     | `{var} ← {start}`       | `{var} < {stop}`          | `{var} ← {var} + 1`  |
+A block definition whose `flow` is `loop` or `each` is a loop: its
+`body` is a loop body (`requires`; `E_BREAK_OUTSIDE`).
 
-The chart draws a check as it draws every diamond's condition
-(`chart.md`, Shapes, Diamonds). For example: `i < n + 1`.
+The check and the take of `each` write these texts, as notation with
+`{slot}` placeholders, the same in every locale (`chart.md`, Shapes,
+Loops):
 
-A counted loop's own notation names it in the block menu. `for`'s
-notation is its init.
+| check               | take             |
+| ------------------- | ---------------- |
+| `next in {values}`  | `{var} ← next`   |
+
+`next` names the value that the check takes, as Python's `next()` takes
+the next value of what a `for` loops over.
+
+The chart draws the check as it draws every diamond's condition
+(`chart.md`, Shapes, Diamonds). For example: `next in range(1, n + 1)`.
 
 ## Editor lines
 
@@ -496,9 +548,7 @@ own label, or `line.<line>`, a label of the line's own.
 | --------- | ---------------- | ------------- | -------------------- |
 | `assign`  | `label`          | Assign        | `{target} ← {value}` |
 | `if`      | `line.condition` | Condition     | `{cond}`             |
-| `for`     | `line.start`     | Start         | `{var} ← {start}`    |
-| `for`     | `line.condition` | Condition     | `{var} < {stop}`     |
-| `foreach` | `label`          | For each loop | `{var} in {list}`    |
+| `each`    | `label`          | For loop      | `{var} in {values}`  |
 | `while`   | `line.condition` | Condition     | `{cond}`             |
 | `print`   | `label`          | Print         | `{args}`             |
 | `return`  | `label`          | Return        | `{value}`            |
@@ -513,11 +563,12 @@ A line's notation writes no keyword of its block, such as `print(` or
 `return`. Writing the keyword was rejected, because the
 line's label already says what the line is.
 
-A `for`'s lines are its init and its check (Chart form).
+`each`'s line writes its variable as the text that the application
+gave it, and its values in a value line (`editor.md`, Block editor).
 
 Reading the lines from the block's notation was rejected, because the
-notation writes the keywords that a line leaves out, such as `print(`,
-and a counted loop's notation is its init alone.
+notation writes the keywords that a line leaves out, such as `print(` and
+`for`.
 
 ## Value list entries
 
@@ -542,6 +593,7 @@ its own entries, because one block definition serves several groups:
 | `binop`           | `and`      | And                     | conditions | truefalse            | `and`  | `and` |
 | `binop`           | `or`       | Or                      | conditions | truefalse            | `or`   | `or`  |
 | `call:randint`    |            | Random whole number     | calculate  |                      |        | `randint` |
+| `call:range`      |            | Whole numbers in a range | calculate |                      |        | `range` |
 | `binop`           | `add`      | Add                     | calculate  | number, text         | `+`    | `+`   |
 | `binop`           | `sub`      | Subtract                | calculate  | number               | `-`    | `-`   |
 | `binop`           | `mul`      | Multiply                | calculate  | number               | `*`    | `*`   |
@@ -602,7 +654,7 @@ The expression block definitions give these kinds (`language.md`, Kinds):
 | `call:str` | a text |
 | `call:min`, `call:max` | the kind of their first argument |
 | `call:len`, `call:sum` | a number |
-| `list`, `method:copy` | a list |
+| `list`, `method:copy`, `call:range` | a list |
 | `dict` | a dict |
 | `new` | an object |
 
@@ -611,8 +663,11 @@ kind would hide the entries that apply, while no kind lists every entry.
 
 `index`, `key`, `attribute`, and `method:pop` have no kind, because the
 kind of an item would need a list kind that names the kind of its items,
-and a kind doesn't hold that (`language.md`, Kinds). A `foreach`
-variable has no kind for the same reason.
+and a kind doesn't hold that (`language.md`, Kinds). A loop's variable
+over a list has no kind for the same reason.
+
+`call:range` declares `items: "number"`, because every value of a range
+is a whole number.
 
 ## Verification
 
