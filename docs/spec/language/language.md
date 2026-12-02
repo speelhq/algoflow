@@ -709,7 +709,18 @@ A program persists to the `localStorage` key
 `Program` JSON itself.
 
 The application saves a program 500 ms after the last edit, and at once
-when the browser hides the page.
+when the window loses focus or the browser hides the page. Focus decides,
+not visibility, because two windows side by side are both visible while
+the learner edits in one.
+
+When the window's `storage` event fires for the open program's key, the
+application loads the stored program and empties the history, because
+the history records edits to a program that storage no longer holds.
+Reading storage when a window gains focus was rejected, because the
+window can gain focus before the window it leaves has saved. When the key
+then holds no program that `migrate()` accepts, the open program and its
+history stay, because loading would replace the learner's program with an
+empty one.
 
 When the application loads a program, it passes the stored value through
 `migrate()` and treats a rejected value as absent, so opening a problem
