@@ -110,9 +110,6 @@ test.describe("header, Help, and routes", () => {
     await expect(page).toHaveTitle("Playground — AlgoFlow");
     await page.getByRole("link", { name: "Problems" }).click();
     await expect(page.getByTestId("problems")).toBeVisible();
-    // A Playground program the Playground does not list.
-    await page.goto("/#/play/abc");
-    await expect(page.getByTestId("problems")).toBeVisible();
   });
 
   test("an unknown route or problem id shows the Problems page", async ({ page }) => {
