@@ -70,6 +70,7 @@ type ShownRun = Pick<
   | "activeId"
   | "taken"
   | "marks"
+  | "comparisons"
   | "breakpoint"
 >;
 
@@ -96,6 +97,7 @@ function useRunPaint(
       activeId: s.activeId,
       taken: s.taken,
       marks: s.marks,
+      comparisons: s.comparisons,
       breakpoint: s.breakpoint,
     })),
   );
@@ -107,6 +109,7 @@ function useRunPaint(
       lastEvent: run.lastEvent,
       taken: run.taken,
       marks: run.marks,
+      comparisons: run.comparisons,
       breakpoint: run.breakpoint,
     });
     return { paint: painted, failed: narratePosition(run, program)?.error ?? false };

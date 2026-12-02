@@ -24,6 +24,7 @@ import {
   type ChartEdge,
   type ChartLayout,
   type ChartNode,
+  type PlacedSpan,
 } from "./layout";
 import { nodeFor, type Paint } from "./paint";
 import { spanStyle } from "./style";
@@ -141,17 +142,35 @@ type Look = {
   taken: boolean;
   current: "running" | "error" | null;
   mark: boolean | undefined;
+  /** The ✓ or ✗ of each comparison of a diamond's condition, by the comparison's node id. */
+  comparisons: Record<NodeId, boolean> | undefined;
   breakpoint: boolean;
 };
 
-/**
- * ✓ or ✗ in the marks' column right of a diamond's condition, on its last line (`chart.md`, Shapes,
- * Diamonds).
- */
+/** A diamond's ✓ or ✗, inside the diamond, without a circle (`run.md`, Path and marks). */
 function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
-  const { x: cx, y: cy } = toMarkCenter(node);
   return (
-    <g className={mark ? "text-taken" : "text-destructive"}>
+    <text
+      x={node.x + node.w / 2}
+      y={node.y + node.h / 2}
+      textAnchor="middle"
+      dominantBaseline="central"
+      className={cn("text-[13px] font-bold", mark ? "fill-taken" : "fill-destructive")}
+      data-testid="mark"
+    >
+      {t(mark ? "chart.mark.yes" : "chart.mark.no")}
+    </text>
+  );
+}
+
+/**
+ * A comparison's circled ✓ or ✗, in the marks' column right of the condition, on the
+ * comparison's line (`run.md`, Path and marks, A comparison's mark).
+ */
+function ComparisonMark({ node, dy, mark }: { node: ChartNode; dy: number; mark: boolean }) {
+  const { x: cx, y: cy } = toMarkCenter(node, dy);
+  return (
+    <g className={mark ? "text-taken" : "text-destructive"} data-testid="comparison-mark">
       <circle cx={cx} cy={cy} r={8} className="fill-background stroke-current" />
       <text
         x={cx}
@@ -163,6 +182,25 @@ function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
         {t(mark ? "chart.mark.yes" : "chart.mark.no")}
       </text>
     </g>
+  );
+}
+
+/** Each comparison on a line of a chart node's condition, with the `dy` of its line. */
+function toComparisonLines(node: ChartNode): Map<NodeId, number> {
+  const lines = new Map<NodeId, number>();
+  for (const span of node.spans) if (span.comparison) lines.set(span.comparison, span.dy);
+  return lines;
+}
+
+/**
+ * Whether a span is on the line of a comparison that the run never checked: its diamond has its
+ * mark and the comparison has none.
+ */
+function isUnchecked(span: PlacedSpan, look: Look): boolean {
+  return (
+    span.comparison !== undefined &&
+    look.mark !== undefined &&
+    look.comparisons?.[span.comparison] === undefined
   );
 }
 
@@ -192,6 +230,7 @@ function Breakpoint({ node }: { node: ChartNode }) {
 function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; draggable: boolean }) {
   const { outline, taken, current } = look;
   const { setRef, listeners } = useNodeDrag(node, draggable);
+  const comparisonLines = toComparisonLines(node);
   return (
     <g
       ref={setRef}
@@ -234,7 +273,10 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
               x={node.x + span.dx}
               y={node.y + node.h / 2 + span.dy}
               data-block-slot={span.slot}
-              className={cn("fill-current", spanStyle(span).colorClass)}
+              className={cn(
+                "fill-current",
+                isUnchecked(span, look) ? "text-muted-foreground" : spanStyle(span).colorClass,
+              )}
               style={chartSpanFont(span)}
             >
               {span.text}
@@ -254,6 +296,12 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
         </text>
       )}
       {look.mark !== undefined && <Mark node={node} mark={look.mark} />}
+      {[...comparisonLines].map(([comparison, dy]) => {
+        const mark = look.comparisons?.[comparison];
+        return (
+          mark !== undefined && <ComparisonMark key={comparison} node={node} dy={dy} mark={mark} />
+        );
+      })}
       {look.flagged && (
         <circle
           cx={node.x + node.w - 4}
@@ -540,6 +588,7 @@ export function Chart(props: Props) {
     taken: paint?.takenNodes.has(node.id) ?? false,
     current: node.id === current ? (failed ? "error" : "running") : null,
     mark: paint?.marks.get(node.id),
+    comparisons: paint?.comparisons.get(node.id),
     breakpoint: paint?.breakpoint === node.id,
   });
 

@@ -179,10 +179,13 @@ export function rightOfAxis(node: ChartNode): number {
   return box.x + box.w - (node.x + node.w / 2);
 }
 
-/** The middle of the marks' column on the row of a diamond's condition's last line. */
-export function toMarkCenter(node: ChartNode): Point {
+/**
+ * The middle of the marks' column on the row of a diamond's condition's line whose spans stand
+ * `dy` from the diamond's middle.
+ */
+export function toMarkCenter(node: ChartNode, dy: number): Point {
   const box = toRowBox(node);
-  return { x: box.x + box.w - MARKS.width / 2, y: node.y + node.h / 2 - CONDITION_RISE };
+  return { x: box.x + box.w - MARKS.width / 2, y: node.y + node.h / 2 + dy };
 }
 
 /**

@@ -27,6 +27,7 @@ function view(partial: Partial<RunView>): RunView {
     lastEvent: null,
     taken: {},
     marks: {},
+    comparisons: {},
     breakpoint: null,
     ...partial,
   };
@@ -63,6 +64,12 @@ describe("paint", () => {
     expect(taken).toEqual(["yes"]);
     expect(p.marks.get(branch.id)).toBe(true);
     expect(p.marks.get(findNodeId(loop.id, "check") ?? "")).toBe(true);
+  });
+
+  it("gives a diamond's chart node the marks of its condition's comparisons", () => {
+    const results = { comparison: true };
+    const p = paint(chart, view({ comparisons: { [branch.id]: results } }));
+    expect(p.comparisons).toEqual(new Map([[branch.id, results]]));
   });
 
   it("takes a loop's No edge to the next statement once the loop's mark is cleared", () => {

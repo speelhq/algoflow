@@ -1,5 +1,6 @@
 // What the chart draws while running, derived from the driver state
-// and the layout: the taken path, the ✓ / ✗ marks, the current chart node, and the breakpoint.
+// and the layout: the taken path, the ✓ / ✗ marks of the diamonds and of their comparisons, the
+// current chart node, and the breakpoint.
 // Chart nodes are matched to statements through `owner` and `role`, never through a type.
 import type { NodeId } from "@/lang/types";
 import type { StepEvent } from "@/store/steps";
@@ -12,6 +13,7 @@ export type RunView = {
   lastEvent: StepEvent | null;
   taken: Record<NodeId, true>;
   marks: Record<NodeId, boolean>;
+  comparisons: Record<NodeId, Record<NodeId, boolean>>;
   breakpoint: NodeId | null;
 };
 
@@ -22,6 +24,8 @@ export type Paint = {
   takenEdges: Set<string>;
   /** Diamond chart node id → ✓ (true) or ✗ (false). */
   marks: Map<string, boolean>;
+  /** Diamond chart node id → the ✓ or ✗ of each comparison of its condition, by its node id. */
+  comparisons: Map<string, Record<NodeId, boolean>>;
   /** The chart node the run is at, outlined as running or as where the run failed. */
   current: string | null;
   breakpoint: string | null;
@@ -84,11 +88,17 @@ export function paint(chart: ChartLayout, view: RunView): Paint {
     const node = nodeFor(chart.nodes, owner);
     if (node?.shape === "diamond") marks.set(node.id, mark);
   }
+  const comparisons = new Map<string, Record<NodeId, boolean>>();
+  for (const [owner, results] of Object.entries(view.comparisons)) {
+    const node = nodeFor(chart.nodes, owner);
+    if (node?.shape === "diamond") comparisons.set(node.id, results);
+  }
   const point = view.breakpoint === null ? undefined : nodeFor(chart.nodes, view.breakpoint);
   return {
     takenNodes,
     takenEdges,
     marks,
+    comparisons,
     current: currentNode(chart, view),
     breakpoint: point?.id ?? null,
   };

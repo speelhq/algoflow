@@ -123,7 +123,7 @@ A design with no screenshot draws a screen that isn't built yet.
 | Design                                                                     | Screenshot  | Spec (`docs/spec/`) |
 | -------------------------------------------------------------------------- | ----------- | ------------------- |
 | Branches 1 Build: FizzBuzz, an elif chain, each result right below its check | `build.png` | `chart.md`, Shapes; Editing on the chart, Connectors |
-| Branches 2 Run: FizzBuzz, the path down the checks                          |             | `run.md`, Path and marks |
+| Branches 2 Run: FizzBuzz, the path down the checks                          | `run.png`   | `run.md`, Path and marks |
 | Branches 3 Build: leap year, Yes straight down and No to the right          | `branch-and-or.png` | `chart.md`, Shapes, Diamonds; Shapes, Branches |
-| Branches 4 Run: leap year 1900, which comparison decided                    |             | `run.md`, Path and marks |
-| Branches 5 Run: leap year 2024, a comparison never checked                  |             | `run.md`, Path and marks |
+| Branches 4 Run: leap year 1900, which comparison decided                    | `branch-run-1900.png` | `run.md`, Path and marks |
+| Branches 5 Run: leap year 2024, a comparison never checked                  | `branch-run-2024.png` | `run.md`, Path and marks |

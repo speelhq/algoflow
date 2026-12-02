@@ -180,67 +180,105 @@ test("Playground program", async ({ page }) => {
   await page.screenshot({ path: shot("playground-program"), animations: "disabled" });
 });
 
-test("Branch on and and or", async ({ page }) => {
-  await seedProgress(page, {});
+test.describe("Branch on and and or", () => {
   const id = "play-leapyear0001";
-  const num = (key: string, value: number) => ({
-    id: `lpy-n${key}-0001`,
-    type: "num",
-    value,
-    float: false,
-    raw: String(value),
-  });
-  const divides = (key: string, by: number, op: string) => ({
-    id: `lpy-c${key}-00001`,
-    type: "binop",
-    op,
-    left: {
-      id: `lpy-m${key}-00001`,
+
+  /** The leap year program with `year` set to `year`, open in the Playground. */
+  async function openLeapYear(page: Page, year: number): Promise<void> {
+    await seedProgress(page, {});
+    const num = (key: string, value: number) => ({
+      id: `lpy-n${key}-0001`,
+      type: "num",
+      value,
+      float: false,
+      raw: String(value),
+    });
+    const divides = (key: string, by: number, op: string) => ({
+      id: `lpy-c${key}-00001`,
       type: "binop",
-      op: "%",
-      left: { id: `lpy-y${key}-00001`, type: "var", name: "year" },
-      right: num(`${key}b`, by),
-    },
-    right: num(`${key}z`, 0),
-  });
-  const setLeap = (key: string, value: boolean) => ({
-    id: `lpy-s${key}-00001`,
-    type: "assign",
-    target: { id: `lpy-t${key}-00001`, type: "var", name: "is_leap" },
-    value: { id: `lpy-v${key}-00001`, type: "bool", value },
-  });
-  const main = [
-    {
-      id: "lpy-year-001",
-      type: "assign",
-      target: { id: "lpy-ytgt-001", type: "var", name: "year" },
-      value: num("yr", 1900),
-    },
-    {
-      id: "lpy-ifst-001",
-      type: "if",
-      cond: {
-        id: "lpy-orop-001",
+      op,
+      left: {
+        id: `lpy-m${key}-00001`,
         type: "binop",
-        op: "or",
-        left: {
-          id: "lpy-andp-001",
-          type: "binop",
-          op: "and",
-          left: divides("a", 4, "=="),
-          right: divides("b", 100, "!="),
-        },
-        right: divides("c", 400, "=="),
+        op: "%",
+        left: { id: `lpy-y${key}-00001`, type: "var", name: "year" },
+        right: num(`${key}b`, by),
       },
-      then: [setLeap("y", true)],
-      else: [setLeap("n", false)],
-    },
-  ];
-  await seedProgram(page, id, { ...createStoredProgram(main), title: "Leap year" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
-  await page.goto(`/#/play/${id}`);
-  await expect(page.getByTestId("chart")).toBeVisible();
-  await page.screenshot({ path: shot("branch-and-or"), animations: "disabled" });
+      right: num(`${key}z`, 0),
+    });
+    const setLeap = (key: string, value: boolean) => ({
+      id: `lpy-s${key}-00001`,
+      type: "assign",
+      target: { id: `lpy-t${key}-00001`, type: "var", name: "is_leap" },
+      value: { id: `lpy-v${key}-00001`, type: "bool", value },
+    });
+    const main = [
+      {
+        id: "lpy-year-001",
+        type: "assign",
+        target: { id: "lpy-ytgt-001", type: "var", name: "year" },
+        value: num("yr", year),
+      },
+      {
+        id: "lpy-ifst-001",
+        type: "if",
+        cond: {
+          id: "lpy-orop-001",
+          type: "binop",
+          op: "or",
+          left: {
+            id: "lpy-andp-001",
+            type: "binop",
+            op: "and",
+            left: divides("a", 4, "=="),
+            right: divides("b", 100, "!="),
+          },
+          right: divides("c", 400, "=="),
+        },
+        then: [setLeap("y", true)],
+        else: [setLeap("n", false)],
+      },
+    ];
+    await seedProgram(page, id, { ...createStoredProgram(main), title: "Leap year" });
+    await seedPlayground(page, { [id]: { edited: 0 } });
+    await page.goto(`/#/play/${id}`);
+    await expect(page.getByTestId("chart")).toBeVisible();
+  }
+
+  test("Build", async ({ page }) => {
+    await openLeapYear(page, 1900);
+    await page.screenshot({ path: shot("branch-and-or"), animations: "disabled" });
+  });
+
+  /** Runs to the step of the diamond's answer, the step before `next` is entered, and pauses there. */
+  async function runToAnswer(page: Page, next: string): Promise<void> {
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.locator(`[data-chart-node="${next}"]`).click();
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    // Esc clears the breakpoint, which the designs don't draw.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("breakpoint")).toHaveCount(0);
+  }
+
+  test("Run: 1900, which comparison decided", async ({ page }) => {
+    await openLeapYear(page, 1900);
+    await runToAnswer(page, "lpy-sn-00001");
+    await expect(page.getByTestId("narration")).toContainText("? No");
+    await expect(page.getByTestId("mark")).toHaveText("✗");
+    await expect(page.getByTestId("comparison-mark")).toHaveText(["✓", "✗", "✗"]);
+    await page.screenshot({ path: shot("branch-run-1900"), animations: "disabled" });
+  });
+
+  test("Run: 2024, a comparison never checked", async ({ page }) => {
+    await openLeapYear(page, 2024);
+    await runToAnswer(page, "lpy-sy-00001");
+    await expect(page.getByTestId("narration")).toContainText("? Yes");
+    await expect(page.getByTestId("mark")).toHaveText("✓");
+    await expect(page.getByTestId("comparison-mark")).toHaveText(["✓", "✓"]);
+    await page.screenshot({ path: shot("branch-run-2024"), animations: "disabled" });
+  });
 });
 
 test.describe("Block editor", () => {
