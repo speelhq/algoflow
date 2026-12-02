@@ -246,7 +246,9 @@ The card's and a row's controls:
 - `New` opens an empty program titled `playground.untitled`.
 - `Import…` (`language.md`, Storage) adds a program from a file. When
   `migrate()` rejects the file, `Import…` adds nothing and shows
-  `playground.importFailed`.
+  `playground.importFailed`. Otherwise, `Import…` opens the program it
+  added rather than leaving the learner at the list, because a learner
+  imports a file to work on it.
 - `Delete` asks for confirmation in a dialog, then removes the program
   from storage.
 
