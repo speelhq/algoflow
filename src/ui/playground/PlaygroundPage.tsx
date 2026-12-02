@@ -53,10 +53,7 @@ export function PlaygroundPage() {
     if (!picked) return;
     const program = parseProgramFile(await picked.text());
     setFailed(program === undefined);
-    if (program) {
-      createPlaygroundProgram(program);
-      setList(rows());
-    }
+    if (program) navigate({ page: "program", id: createPlaygroundProgram(program) });
   };
 
   return (
