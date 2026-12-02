@@ -1,5 +1,6 @@
-// The chart opens at 100 %; `−` and `+` step by 1.25 between 25 % and 200 %, and Ctrl with the
-// wheel over the chart zooms it about the pointer (`chart.md`, Zoom and highlight).
+// The chart opens at 100 %; `−` and `+` step by 1.25 between 25 % and 200 % about the canvas's
+// center, and Ctrl with the wheel over the chart zooms it about the pointer (`chart.md`, Zoom and
+// highlight).
 import {
   useEffect,
   useEffectEvent,
@@ -40,27 +41,6 @@ export function wheelScale(scale: number, event: Pick<WheelEvent, "deltaY" | "de
   return clamp(scale * ZOOM.step ** ((-event.deltaY * unit) / WHEEL_STEP_PX), ZOOM.min, ZOOM.max);
 }
 
-/** The chart's scale, with what `+`, `−`, `100%`, and Ctrl with the wheel do. */
-export type Zoom = {
-  scale: number;
-  zoomIn: () => void;
-  zoomOut: () => void;
-  reset: () => void;
-  wheel: (event: WheelEvent) => void;
-};
-
-/** The chart's zoom, at 100 % until the learner zooms. */
-export function useZoom(): Zoom {
-  const [scale, setScale] = useState(1);
-  return {
-    scale,
-    zoomIn: () => setScale((current) => zoomStep(current, 1)),
-    zoomOut: () => setScale((current) => zoomStep(current, -1)),
-    reset: () => setScale(1),
-    wheel: (event) => setScale((current) => wheelScale(current, event)),
-  };
-}
-
 /** Where the scaled chart stands in the scroll area's content, in px. */
 export type Placement = {
   scale: number;
@@ -70,30 +50,44 @@ export type Placement = {
   top: number;
 };
 
+/** A point of the scroll area's view, in px from its top left. */
+type ViewPoint = { viewX: number; viewY: number };
+
 /** A point of the chart in unscaled px, and the point of the scroll area's view that shows it. */
-type Anchor = { chartX: number; chartY: number; viewX: number; viewY: number };
+type Anchor = ViewPoint & { chartX: number; chartY: number };
+
+/** Zooms the chart to the scale that `newScale` gives from the current one, about `point`. */
+type ZoomAbout = (point: ViewPoint, newScale: (scale: number) => number) => void;
+
+/** The chart's placement, with what `+`, `−`, and `100%` do. */
+export type Zoom = {
+  placement: Placement;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  reset: () => void;
+  zoomAbout: ZoomAbout;
+};
 
 /**
- * Ctrl with the wheel over the chart's `area`, the run bar over it included, zooms through `wheel`
- * instead of zooming the page, and the `scroller` keeps the point under the pointer in place as
- * the chart takes its new scale.
+ * The chart's zoom, at 100 % until the learner zooms, placed in the `scroller`'s content by
+ * `place`. Each zoom keeps the chart's point at the given point of the view, so `+`, `−`, and
+ * `100%` keep the view's center in place.
  */
-export function useWheelZoom(
-  area: RefObject<HTMLDivElement | null>,
+export function useZoom(
   scroller: RefObject<HTMLDivElement | null>,
-  wheel: Zoom["wheel"],
-  placement: Placement,
-) {
-  // What the scroll area shows now, and the point to keep under the pointer once it rerenders.
+  place: (scale: number) => Placement,
+): Zoom {
+  const [scale, setScale] = useState(1);
+  const placement = place(scale);
+  // What the scroll area shows now, and the point to keep in the view once it rerenders.
   const shown = useRef(placement);
   const anchor = useRef<Anchor | null>(null);
-  const zoomBy = useEffectEvent(wheel);
 
   useLayoutEffect(() => {
     const element = scroller.current;
     const kept = anchor.current;
     if (element && kept) {
-      const { scale, left, top } = placement;
+      const { left, top } = placement;
       element.scrollTo({
         left: left + kept.chartX * scale - kept.viewX,
         top: top + kept.chartY * scale - kept.viewY,
@@ -104,6 +98,46 @@ export function useWheelZoom(
     shown.current = placement;
   });
 
+  const zoomAbout: ZoomAbout = (point, newScale) => {
+    const element = scroller.current;
+    if (!element) return;
+    const { scale: from, left, top } = shown.current;
+    // A zoom that keeps the scale renders nothing, so it leaves no point for a later render.
+    if (newScale(from) === from) return;
+    anchor.current = {
+      chartX: (element.scrollLeft + point.viewX - left) / from,
+      chartY: (element.scrollTop + point.viewY - top) / from,
+      ...point,
+    };
+    setScale(newScale);
+  };
+
+  const zoomAboutCenter = (newScale: (scale: number) => number) => {
+    const element = scroller.current;
+    if (!element) return;
+    zoomAbout({ viewX: element.clientWidth / 2, viewY: element.clientHeight / 2 }, newScale);
+  };
+
+  return {
+    placement,
+    zoomIn: () => zoomAboutCenter((current) => zoomStep(current, 1)),
+    zoomOut: () => zoomAboutCenter((current) => zoomStep(current, -1)),
+    reset: () => zoomAboutCenter(() => 1),
+    zoomAbout,
+  };
+}
+
+/**
+ * Ctrl with the wheel over the chart's `area`, the run bar over it included, zooms the chart
+ * about the pointer instead of zooming the page.
+ */
+export function useWheelZoom(
+  area: RefObject<HTMLDivElement | null>,
+  scroller: RefObject<HTMLDivElement | null>,
+  zoomAbout: ZoomAbout,
+) {
+  const zoomAboutPointer = useEffectEvent(zoomAbout);
+
   useEffect(() => {
     const target = area.current;
     if (!target) return;
@@ -111,19 +145,11 @@ export function useWheelZoom(
       const element = scroller.current;
       if (!event.ctrlKey || !element) return;
       event.preventDefault();
-      const { scale, left, top } = shown.current;
-      // A wheel at 25 % or 200 % renders nothing, so it leaves no point for a later render.
-      if (wheelScale(scale, event) === scale) return;
       const box = element.getBoundingClientRect();
-      const viewX = event.clientX - box.left;
-      const viewY = event.clientY - box.top;
-      anchor.current = {
-        chartX: (element.scrollLeft + viewX - left) / scale,
-        chartY: (element.scrollTop + viewY - top) / scale,
-        viewX,
-        viewY,
-      };
-      zoomBy(event);
+      zoomAboutPointer(
+        { viewX: event.clientX - box.left, viewY: event.clientY - box.top },
+        (current) => wheelScale(current, event),
+      );
     };
     target.addEventListener("wheel", onWheel, { passive: false });
     return () => target.removeEventListener("wheel", onWheel);
