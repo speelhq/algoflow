@@ -437,13 +437,18 @@ from the run bar that takes the chart's top right (`run.md`, Run bar):
 - `100%` shows the current scale, and clicking it resets the scale to
   100 %
 
+`−`, `+`, and `100%` zoom the chart about the center of the canvas.
+Keeping the scroll offsets was rejected, because the learner keeps
+looking at the part of the chart they zoomed, and the offsets would move
+it out of view.
+
 Ctrl with the wheel over the chart zooms the chart about the pointer,
 within 25 % and 200 %, and doesn't zoom the page.
 
-The pointer's point keeps its place only along an axis that scrolls at
-the new scale. A chart narrower than the canvas stays centered, and a
-chart shorter than the canvas keeps the room above it for the run bar,
-because the canvas can't scroll along that axis.
+The pointer's point, or the canvas's center, keeps its place only along
+an axis that scrolls at the new scale. A chart narrower than the canvas
+stays centered, and a chart shorter than the canvas keeps the room above
+it for the run bar, because the canvas can't scroll along that axis.
 
 The chart highlights the chart node of the owner of the `nodeId` of the
 step's event (Shapes; `run.md`, Path and marks), because an expression
