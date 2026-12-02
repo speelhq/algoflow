@@ -166,3 +166,25 @@ test("edits made in two pages of one program are both kept", async ({ context, p
   const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
   expect(JSON.parse(stored ?? "null")).toMatchObject({ main: [] });
 });
+
+test("a program deleted in another page is left for the Playground and stays deleted", async ({
+  context,
+  page,
+}) => {
+  const id = "play-deleteother1";
+  await seedProgram(page, id, { ...createStoredProgram([]), title: "Doomed" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await expect(page.getByTestId("program-title")).toHaveValue("Doomed");
+  const other = await context.newPage();
+  await other.goto("/#/play");
+  await other.getByTestId("playground-row").getByRole("button", { name: "Delete" }).click();
+  await other.getByTestId("delete-dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(other.getByTestId("playground-row")).toHaveCount(0);
+  await expect(page.getByTestId("playground")).toBeVisible();
+  await expect(page.getByTestId("playground-row")).toHaveCount(0);
+  await other.reload();
+  await expect(other.getByTestId("playground-row")).toHaveCount(0);
+  const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
+  expect(stored).toBeNull();
+});
