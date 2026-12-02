@@ -1,6 +1,7 @@
 // A `+` connector on an edge and the block menu it opens: a search over the blocks'
 // labels and help, then the groups in menu order; choosing an entry inserts it there.
 import { useMemo, useState } from "react";
+import { PlusIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { Place } from "@/lang/types";
 import { cn } from "@/lib/utils";
@@ -89,14 +90,14 @@ export function Connector({ place, first }: { place: Place; first: boolean }) {
           render={
             <button
               type="button"
-              aria-label={t("chart.connector.label")}
+              aria-label={t("chart.connector")}
               data-testid="connector"
               data-place={`${place.parent}/${place.slot}/${place.index}`}
               className="flex size-6 cursor-pointer items-center justify-center rounded-full border border-chart-line bg-background text-base leading-none text-foreground/75 hover:bg-accent"
             />
           }
         >
-          {t("chart.connector.icon")}
+          <PlusIcon aria-hidden className="size-4" />
         </PopoverTrigger>
         {first && (
           <button

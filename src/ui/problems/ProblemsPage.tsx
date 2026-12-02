@@ -1,5 +1,6 @@
 // One section per study plan, in plan order; the status icons and plan counts come from
 // progress.
+import { CheckIcon, DotIcon, PlayIcon } from "lucide-react";
 import { getPlanChallenges, findChallenge, PLANS, type Challenge, type Plan } from "@/challenges";
 import { planAction, type FindStatus } from "@/challenges/next";
 import { localize, t } from "@/i18n/t";
@@ -48,9 +49,14 @@ function PlanSection({ plan, entries }: { plan: Plan; entries: Progress }) {
               variant: action.kind === "continue" ? "default" : "outline",
             })}
           >
-            {action.kind === "continue" && next
-              ? t("problems.continue", { title: localize(next.title) })
-              : t("problems.start")}
+            {action.kind === "continue" && next ? (
+              <>
+                {t("problems.continue", { title: localize(next.title) })}
+                <PlayIcon aria-hidden />
+              </>
+            ) : (
+              t("problems.start")
+            )}
           </a>
         )}
       </div>
@@ -80,14 +86,15 @@ function ProblemRow({
       >
         <span
           role="img"
-          aria-label={t(`problems.status.${status ?? "untouched"}.label`)}
+          aria-label={t(`problems.status.${status ?? "untouched"}`)}
           className={cn(
             "flex size-6 items-center justify-center rounded-full border text-sm",
             status === "solved" && "border-solved bg-solved text-solved-foreground",
             status === "attempted" && "border-attempted text-attempted",
           )}
         >
-          {status ? t(`problems.status.${status}.icon`) : ""}
+          {status === "solved" && <CheckIcon aria-hidden className="size-4" />}
+          {status === "attempted" && <DotIcon aria-hidden className="size-6" />}
         </span>
         <span>{localize(challenge.title)}</span>
         <span className="text-sm text-muted-foreground">

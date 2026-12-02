@@ -1,8 +1,9 @@
 // The submission in the `Result` tab. A wrong answer is its rows and
 // nothing else: the title, `k of n cases passed`, one chip per case, the selected
-// case's rows with the first differing row highlighted, and `▶ Watch this case`. An accepted one
+// case's rows with the first differing row highlighted, and `Watch this case`. An accepted one
 // says what comes next.
 import { useMemo } from "react";
+import { CheckIcon, PlayIcon, XIcon } from "lucide-react";
 import type { Challenge } from "@/challenges";
 import { nextProblem } from "@/challenges/next";
 import { firstDifferingRow, resultRows } from "@/challenges/rows";
@@ -30,16 +31,23 @@ function Chips({ challenge }: { challenge: Challenge }) {
     <div className="flex flex-wrap gap-1.5" role="group" data-testid="case-chips">
       {challenge.tests.map((test, index) => {
         const pass = results[index]?.status === "pass";
-        const label = t(pass ? "result.chipPass" : "result.chipFail", {
-          case: caseText(test.inputs),
-        });
+        const label = (
+          <>
+            {pass ? (
+              <CheckIcon role="img" aria-label={t("result.chipPass")} className="size-3.5" />
+            ) : (
+              <XIcon role="img" aria-label={t("result.chipFail")} className="size-3.5" />
+            )}
+            {caseText(test.inputs)}
+          </>
+        );
         // The chips of an accepted submission select nothing.
         if (accepted) {
           return (
             <span
               // oxlint-disable-next-line react/no-array-index-key -- a case is its index in the tests
               key={index}
-              className="rounded-lg border border-pass/60 px-2.5 py-1 font-mono text-[0.8rem] text-pass"
+              className="inline-flex items-center gap-1 rounded-lg border border-pass/60 px-2.5 py-1 font-mono text-[0.8rem] text-pass"
               data-chip
             >
               {label}
@@ -178,6 +186,7 @@ export function SubmissionView({ challenge }: { challenge: Challenge }) {
               startRun({ watch: true });
             }}
           >
+            <PlayIcon aria-hidden />
             {t("result.watch")}
           </Button>
         </>

@@ -80,7 +80,7 @@ test("FizzBuzz is built from an empty chart by typing and choosing, and accepted
 
   await page.getByTestId("tab-result").click();
 
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Accepted");
   await page.getByTestId("tab-python").click();
   await expect(page.getByTestId("python-code")).toContainText("for i in range(1, n + 1):");

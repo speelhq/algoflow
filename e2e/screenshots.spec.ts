@@ -73,7 +73,7 @@ test.describe("FizzBuzz", () => {
   test("Accepted", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
     await page.getByTestId("tab-result").click();
-    await page.getByRole("button", { name: "✓ Submit" }).click();
+    await page.getByRole("button", { name: "Submit" }).click();
     await expect(page.getByTestId("verdict")).toHaveText("Accepted");
     await page.screenshot({ path: shot("accepted"), animations: "disabled" });
   });
@@ -112,7 +112,7 @@ test("Wrong Answer", async ({ page }) => {
   await seedProgram(page, "fizzbuzz", program);
   await page.goto("/#/p/fizzbuzz");
   await page.getByTestId("tab-result").click();
-  await page.getByRole("button", { name: "✓ Submit" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Wrong Answer");
   await page.screenshot({ path: shot("wrong"), animations: "disabled" });
 });
@@ -262,12 +262,25 @@ test.describe("Branch on and and or", () => {
     await expect(page.getByTestId("breakpoint")).toHaveCount(0);
   }
 
+  /** The diamond's mark and each comparison's, `yes` for ✓ and `no` for ✗, in chart order. */
+  async function readMarks(page: Page): Promise<{ diamond: string[]; comparisons: string[] }> {
+    const read = (testId: string) =>
+      page
+        .locator(`[data-testid="${testId}"] [data-mark]`)
+        .evaluateAll((icons) => icons.map((icon) => icon.getAttribute("data-mark") ?? ""));
+    return { diamond: await read("mark"), comparisons: await read("comparison-mark") };
+  }
+
   test("Run: 1900, which comparison decided", async ({ page }) => {
     await openLeapYear(page, 1900);
     await runToAnswer(page, "lpy-sn-00001");
     await expect(page.getByTestId("narration")).toContainText("? No");
-    await expect(page.getByTestId("mark")).toHaveText("✗");
-    await expect(page.getByTestId("comparison-mark")).toHaveText(["✓", "✗", "✗"]);
+    await expect
+      .poll(() => readMarks(page))
+      .toEqual({
+        diamond: ["no"],
+        comparisons: ["yes", "no", "no"],
+      });
     await page.screenshot({ path: shot("branch-run-1900"), animations: "disabled" });
   });
 
@@ -275,8 +288,9 @@ test.describe("Branch on and and or", () => {
     await openLeapYear(page, 2024);
     await runToAnswer(page, "lpy-sy-00001");
     await expect(page.getByTestId("narration")).toContainText("? Yes");
-    await expect(page.getByTestId("mark")).toHaveText("✓");
-    await expect(page.getByTestId("comparison-mark")).toHaveText(["✓", "✓"]);
+    await expect
+      .poll(() => readMarks(page))
+      .toEqual({ diamond: ["yes"], comparisons: ["yes", "yes"] });
     await page.screenshot({ path: shot("branch-run-2024"), animations: "disabled" });
   });
 });

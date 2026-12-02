@@ -1,6 +1,8 @@
-// The 52 px top bar: the back link, the title, the page's own actions, undo, redo, and `⋯`;
+// The 52 px top bar: the back link, the title, the page's own actions, undo, redo, and `⋯`,
+// each symbol an icon;
 // nothing that runs the program.
 import { useState, type ReactNode } from "react";
+import { EllipsisIcon, Redo2Icon, Undo2Icon } from "lucide-react";
 import { t } from "@/i18n/t";
 import { canEdit, useMode } from "@/store/mode";
 import { useProgram } from "@/store/program";
@@ -37,20 +39,20 @@ function UndoRedo() {
       <Button
         variant="outline"
         size="icon"
-        aria-label={t("problem.undo.label")}
+        aria-label={t("problem.undo")}
         disabled={!canUndo || locked}
         onClick={undo}
       >
-        {t("problem.undo.icon")}
+        <Undo2Icon aria-hidden />
       </Button>
       <Button
         variant="outline"
         size="icon"
-        aria-label={t("problem.redo.label")}
+        aria-label={t("problem.redo")}
         disabled={!canRedo || locked}
         onClick={redo}
       >
-        {t("problem.redo.icon")}
+        <Redo2Icon aria-hidden />
       </Button>
     </>
   );
@@ -74,9 +76,9 @@ export function TopBar({ back, title, actions, menu }: Props) {
         <UndoRedo />
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="outline" size="icon" aria-label={t("problem.more.label")} />}
+            render={<Button variant="outline" size="icon" aria-label={t("problem.more")} />}
           >
-            {t("problem.more.icon")}
+            <EllipsisIcon aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-44">
             {menu}

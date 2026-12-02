@@ -39,14 +39,14 @@ test.describe("Problems page", () => {
     await expect(plan.getByRole("heading", { name: "Values and Decisions" })).toBeVisible();
     await expect(plan).toContainText(`1 of ${getChallengePlan("hello").problems.length} solved`);
     await expect(
-      plan.getByRole("link", { name: "Continue: Max of three ▶", exact: true }),
+      plan.getByRole("link", { name: "Continue: Max of three", exact: true }),
     ).toHaveAttribute("href", "#/p/max-of-three");
     const loops = page.getByTestId("plan-loops");
     await expect(loops).toContainText(
       `1 of ${getChallengePlan("sum-to-n").problems.length} solved`,
     );
     await expect(
-      loops.getByRole("link", { name: "Continue: Countdown ▶", exact: true }),
+      loops.getByRole("link", { name: "Continue: Countdown", exact: true }),
     ).toHaveAttribute("href", "#/p/countdown");
     await expect(page.getByTestId("problem-row-hello").getByRole("img")).toHaveAccessibleName(
       "Solved",

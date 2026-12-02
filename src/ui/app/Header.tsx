@@ -1,6 +1,7 @@
 // The 52 px header of the Problems and Playground pages: the app name, the page tabs, and
 // Help. It has no JA/EN switch while `en.json` is the only catalog.
 import { useState } from "react";
+import { CircleHelpIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/primitives/button";
@@ -40,7 +41,7 @@ export function Header({ current }: { current: Tab }) {
         aria-label={t("app.help.label")}
         onClick={() => setHelp(true)}
       >
-        {t("app.help.icon")}
+        <CircleHelpIcon aria-hidden />
       </Button>
       <HelpDialog open={help} onOpenChange={setHelp} />
     </header>
