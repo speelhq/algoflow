@@ -884,6 +884,18 @@ It rejects any other `version`. It reads `version` 1 so that the programs
 that learners stored or exported before the loop over values keep
 opening, with the same loops and the same results.
 
+On the Problem page, `Export` writes the problem's program as a
+Playground program's `Export` does, with the problem's title as the
+program's title, so the file imported on the Playground page makes a
+program of that title.
+
+The file holds no progress (`challenges.md`, Progress), because a learner
+whose progress is lost submits again to get it back.
+
+On the Problem page, `Import…` replaces the problem's program with the
+file's as one undoable edit (Edits), with the challenge's `challengeId`
+and `inputs`, so a learner can carry their answer to another computer.
+
 ### Playground programs
 
 A Playground id is `play-` followed by a `NodeId`, so it can't read as a
