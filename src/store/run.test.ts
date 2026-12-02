@@ -2,7 +2,10 @@
 // verdict; Seek replays identically.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findChallenge, type Challenge } from "@/challenges";
+import type { Expr } from "@/lang/types";
 import { canRun } from "@/lang/validate";
+import { allExprs } from "@/lang/walk";
+import { isParseError, parse } from "@/python/parse";
 import { ast, runAll, createTestId } from "@/blocks/testing";
 import { SPEEDS, useLayout } from "./layout";
 import { BATCH } from "./batches";
@@ -40,6 +43,12 @@ const LONG_TOTAL = 3 * BATCH + 1;
 
 const run = () => useRun.getState();
 
+function parseExpr(python: string): Expr {
+  const parsed = parse(python);
+  if (isParseError(parsed)) throw new Error(python);
+  return parsed;
+}
+
 /** Run, then Pause at step 0: where most cases start. */
 async function runAndPause(): Promise<void> {
   await settle(run().run());
@@ -55,6 +64,7 @@ function position(s: RunState) {
     activeId: s.activeId,
     stdout: s.stdout,
     marks: s.marks,
+    comparisons: s.comparisons,
     taken: s.taken,
     frame: s.frame,
     vars: s.state?.frames.map((frame) => [...frame.vars]),
@@ -97,6 +107,7 @@ describe("run store", () => {
       frame: 0,
       stdout: [],
       marks: {},
+      comparisons: {},
       taken: {},
       breakpoint: null,
       caseIndex: 0,
@@ -549,6 +560,73 @@ describe("run store", () => {
     expect(run().marks).toEqual({ [negated.id]: false });
     await run().seek(9);
     expect(run().marks).toEqual({ [negated.id]: false, [found.id]: true });
+  });
+
+  it("a comparison inside a condition keeps its own result beside its diamond", async () => {
+    /** The leap year check of `year`, with the ids of its three comparisons. */
+    const check = (year: number) => {
+      const cond = parseExpr("year % 4 == 0 and year % 100 != 0 or year % 400 == 0");
+      const branch = if_(cond, [assign("is_leap", ast.bool(true))]);
+      useProgram.setState({ program: program([assign("year", num(year)), branch]) });
+      const [mod4 = "", mod100 = "", mod400 = ""] = [...allExprs(cond)]
+        .filter((expr) => expr.type === "binop" && (expr.op === "==" || expr.op === "!="))
+        .map((expr) => expr.id);
+      return { branch, mod4, mod100, mod400 };
+    };
+    const leap1900 = check(1900);
+    await runAndPause();
+    // enter, write, enter if, compare ×3, compare(whole: false)
+    await run().seek(5);
+    expect(run()).toMatchObject({
+      marks: {},
+      comparisons: { [leap1900.branch.id]: { [leap1900.mod4]: true, [leap1900.mod100]: false } },
+    });
+    await run().seek(7);
+    expect(run().marks).toEqual({ [leap1900.branch.id]: false });
+    expect(run().comparisons).toEqual({
+      [leap1900.branch.id]: {
+        [leap1900.mod4]: true,
+        [leap1900.mod100]: false,
+        [leap1900.mod400]: false,
+      },
+    });
+    const leap2024 = check(2024);
+    await runAndPause();
+    // enter, write, enter if, compare ×2, compare(whole: true): `year % 400 == 0` is never checked
+    await run().seek(6);
+    expect(run().marks).toEqual({ [leap2024.branch.id]: true });
+    expect(run().comparisons).toEqual({
+      [leap2024.branch.id]: { [leap2024.mod4]: true, [leap2024.mod100]: true },
+    });
+  });
+
+  it("a comparison's mark is cleared with its diamond's: a new pass, and a while's next check", async () => {
+    const inner = if_(parseExpr("i == 0 or i == 5"), []);
+    const loop = for_("i", num(0), num(2), [inner]);
+    useProgram.setState({ program: program([loop]) });
+    await runAndPause();
+    // enter for, loop, enter if, compare(i == 0: true), compare(whole: true), loop
+    await run().seek(5);
+    expect(Object.keys(run().comparisons[inner.id] ?? {})).toHaveLength(1);
+    await run().seek(6);
+    expect(run().comparisons).toEqual({});
+
+    const cond = parseExpr("n > 0 and n < 9");
+    const again = while_(cond, [assign("n", bin("-", v("n"), num(1)))]);
+    useProgram.setState({ program: program([assign("n", num(1)), again]) });
+    await runAndPause();
+    // enter, write, enter while, compare ×2, compare(whole: true), loop, enter, write,
+    // compare(n > 0: false), compare(whole: false)
+    await run().seek(9);
+    expect(Object.keys(run().comparisons[again.id] ?? {})).toHaveLength(2);
+    await run().seek(10);
+    expect(run()).toMatchObject({
+      marks: {},
+      comparisons: { [again.id]: { [cond.type === "binop" ? cond.left.id : ""]: false } },
+    });
+    expect(Object.keys(run().comparisons[again.id] ?? {})).toHaveLength(1);
+    await run().seek(11);
+    expect(run().marks).toEqual({ [again.id]: false });
   });
 
   it("entering a diamond again clears its mark; a while shows its last check when it exits", async () => {

@@ -201,6 +201,26 @@ export function diamondConditions(program: Program): Map<NodeId, NodeId> {
   return found;
 }
 
+const conditionExprsCache = new WeakMap<Program, Map<NodeId, NodeId>>();
+
+/**
+ * Every expression of each diamond's condition by id, the condition included, with the statement
+ * whose diamond asks it: a `compare` among them belongs to that diamond's check. One pass per
+ * Program.
+ */
+export function conditionExprs(program: Program): Map<NodeId, NodeId> {
+  let found = conditionExprsCache.get(program);
+  if (!found) {
+    found = new Map();
+    for (const stmt of programStmts(program)) {
+      const condition = findCondition(stmt);
+      if (condition) for (const expr of allExprs(condition.expr)) found.set(expr.id, stmt.id);
+    }
+    conditionExprsCache.set(program, found);
+  }
+  return found;
+}
+
 /**
  * For each statement with body regions, the ids of every statement inside them,
  * at any depth. A loop's `loop` event clears the marks of these statements.
