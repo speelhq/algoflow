@@ -36,29 +36,42 @@ function parenthesize(child: Expr, text: string, parent: number, side: Side): st
   return needsParens(own, parent, side) ? `(${text})` : text;
 }
 
-const ctx: EmitContext = {
-  expr(expr: Expr) {
-    return getBlockDef(registryKey(expr)).python(expr, ctx) as string;
-  },
-  operand(expr: Expr, parent: number, side) {
-    return parenthesize(expr, ctx.expr(expr), parent, side);
-  },
-  slot(block, name) {
-    const expr = (block as unknown as Record<string, Expr>)[name];
-    if (!expr) throw new Error(`no expression in slot ${name}`);
-    const found = findSlot(block, name);
-    return found?.role === "expr" && found.atom
-      ? ctx.operand(expr, PRECEDENCE.atom, "left")
-      : ctx.expr(expr);
-  },
-  region(stmts: Stmt[]): PyLine {
-    return { region: stmts };
-  },
-};
+/**
+ * The context `python()` receives. In a file, `iterated` is true only while `python()` writes the
+ * whole value of a slot that declares `iterated`; for `unparse` it is true everywhere, because a
+ * value line writes what the learner types (`emitter.md`, Block definitions; Expressions).
+ */
+function createContext(everywhere: boolean): EmitContext {
+  const ctx: EmitContext = {
+    iterated: everywhere,
+    expr(expr: Expr) {
+      return getBlockDef(registryKey(expr)).python(expr, ctx) as string;
+    },
+    operand(expr: Expr, parent: number, side) {
+      return parenthesize(expr, ctx.expr(expr), parent, side);
+    },
+    slot(block, name) {
+      const expr = (block as unknown as Record<string, Expr>)[name];
+      if (!expr) throw new Error(`no expression in slot ${name}`);
+      const found = findSlot(block, name);
+      if (found?.role !== "expr") return ctx.expr(expr);
+      if (found.atom) return ctx.operand(expr, PRECEDENCE.atom, "left");
+      if (!found.iterated) return ctx.expr(expr);
+      return getBlockDef(registryKey(expr)).python(expr, { ...ctx, iterated: true }) as string;
+    },
+    region(stmts: Stmt[]): PyLine {
+      return { region: stmts };
+    },
+  };
+  return ctx;
+}
 
-/** The emitter's expression function. */
+const ctx = createContext(false);
+const typed = createContext(true);
+
+/** The emitter's expression function, which writes a `range` call as `range()` in every slot. */
 export function unparse(expr: Expr): string {
-  return ctx.expr(expr);
+  return typed.expr(expr);
 }
 
 // ---------------------------------------------------------------- statements and sections

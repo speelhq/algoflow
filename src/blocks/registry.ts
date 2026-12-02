@@ -13,6 +13,7 @@ import { len } from "./call-len";
 import { max } from "./call-max";
 import { min } from "./call-min";
 import { randomInt } from "./call-randint";
+import { range } from "./call-range";
 import { strCall } from "./call-str";
 import { sum } from "./call-sum";
 import type { Category } from "./categories";
@@ -56,6 +57,7 @@ const ALL: BlockDef[] = [
   list,
   unop,
   randomInt,
+  range,
   // the items of a list before `Join with another list`, which `binop` declares
   index,
   len,

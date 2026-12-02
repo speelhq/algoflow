@@ -161,6 +161,7 @@ describe("registry", () => {
       "list | empty | values |  |  | []",
       "unop | not | conditions |  | not | not",
       "call:randint |  | calculate |  |  | randint",
+      "call:range |  | calculate |  |  | range",
       "index |  | items | list |  | [",
       "call:len |  | items | list,text,dict |  | len",
       "call:sum |  | items | list |  | sum",
