@@ -21,12 +21,12 @@ async function dragToEnd(page: Page): Promise<void> {
   await page.mouse.up();
 }
 
-/** FizzBuzz's solution with the loop starting at 0: the first line printed is `FizzBuzz`. */
+/** FizzBuzz's solution with the range starting at 0: the first line printed is `FizzBuzz`. */
 function fromZero(): Record<string, unknown> {
   const program = readSolution("fizzbuzz");
-  const main = program.main as Array<Record<string, unknown>>;
-  const loop = main[0] ?? {};
-  loop.start = { id: "fzb-one0-001", type: "num", value: 0, float: false, raw: "0" };
+  const [loop] = program.main as Array<{ values: { args: unknown[] } }>;
+  if (!loop) throw new Error("FizzBuzz has no loop");
+  loop.values.args[0] = { id: "fzb-one0-001", type: "num", value: 0, float: false, raw: "0" };
   return program;
 }
 

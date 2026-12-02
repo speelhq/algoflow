@@ -11,7 +11,14 @@ import { isParseError, createDataExpr } from "@/python/parse";
 import { valueAt } from "@/runtime/refs";
 import type { Done, Frame, Ref, State } from "@/runtime/types";
 import type { StepEvent } from "@/store/steps";
-import { exprText, notationText, SEPARATOR, valueText } from "@/ui/chart/text";
+import {
+  exprText,
+  joinSpans,
+  loopPartSpans,
+  notationText,
+  SEPARATOR,
+  valueText,
+} from "@/ui/chart/text";
 import { toSentenceParts, type SentencePart } from "@/ui/text/sentence";
 
 export type Narration = { key: MessageKey; params: Params };
@@ -83,12 +90,17 @@ export function narrate(event: StepEvent, ctx: NarrateContext): Narration {
     case "enter": {
       if (!block) return { key: "run.narrate.enter", params: { notation: "" } };
       const condition = findCondition(block);
-      return condition
-        ? { key: "run.narrate.check", params: { condition: exprText(condition.expr, ctx.program) } }
-        : {
-            key: "run.narrate.enter",
-            params: { notation: notationText(block, ctx.program) },
-          };
+      if (condition) {
+        return {
+          key: "run.narrate.check",
+          params: { condition: exprText(condition.expr, ctx.program) },
+        };
+      }
+      // A loop over values is entered at its check, which the chart shows as current.
+      const check = loopPartSpans(block, "check", ctx.program);
+      return check.length === 0
+        ? { key: "run.narrate.enter", params: { notation: notationText(block, ctx.program) } }
+        : { key: "run.narrate.check", params: { condition: joinSpans(check) } };
     }
     case "read": {
       const [first] = event.refs;

@@ -41,7 +41,7 @@
   ],
   "takeaway": { "en": "Two **if** blocks replaced `largest` whenever a larger value appeared." },
   "solution": {
-    "version": 1,
+    "version": 2,
     "title": "Max of three",
     "challengeId": "max-of-three",
     "inputs": [

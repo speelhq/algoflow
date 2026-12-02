@@ -80,20 +80,20 @@ export const ast = {
     then,
     else: else_,
   }),
-  for_: (variable: string, start: Expr, stop: Expr, body: Stmt[]): Stmt => ({
+  /** `range(<args>)`, the values of a count loop. */
+  range: (...args: Expr[]): Expr => ({ id: createTestId(), type: "call", fn: "range", args }),
+  each: (variable: string, values: Expr, body: Stmt[]): Stmt => ({
     id: createTestId(),
-    type: "for",
+    type: "each",
     var: { id: createTestId(), type: "var", name: variable },
-    start,
-    stop,
+    values,
     body,
   }),
-  forTo: (target: Expr, start: Expr, stop: Expr, body: Stmt[]): Extract<Stmt, { type: "for" }> => ({
+  eachTo: (target: Expr, values: Expr, body: Stmt[]): Extract<Stmt, { type: "each" }> => ({
     id: createTestId(),
-    type: "for",
+    type: "each",
     var: target,
-    start,
-    stop,
+    values,
     body,
   }),
   while_: (cond: Expr, body: Stmt[]): Stmt => ({ id: createTestId(), type: "while", cond, body }),
@@ -106,7 +106,7 @@ export const ast = {
     main: Stmt[],
     opts: { inputs?: InputDecl[]; functions?: FunctionDef[]; title?: string } = {},
   ): Program => ({
-    version: 1,
+    version: 2,
     title: opts.title ?? "test",
     inputs: opts.inputs ?? [],
     classes: [],

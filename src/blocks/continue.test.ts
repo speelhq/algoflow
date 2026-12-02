@@ -3,11 +3,11 @@ import { emit } from "@/python/emit";
 import { ast, runAll, varData, hints } from "./testing";
 import { blockNotation } from "./registry";
 
-const { cont, for_, assign, num, v, bin, while_, program } = ast;
+const { cont, each, range, assign, num, v, bin, while_, program } = ast;
 
 describe("continue (blocks.md)", () => {
   it("emits `continue`", () => {
-    expect(emit(program([for_("i", num(0), num(3), [cont()])]), {}).code).toBe(
+    expect(emit(program([each("i", range(num(3)), [cont()])]), {}).code).toBe(
       "for i in range(3):\n    continue\n",
     );
   });
@@ -16,7 +16,7 @@ describe("continue (blocks.md)", () => {
     const result = runAll(
       program([
         assign("n", num(0)),
-        for_("i", num(0), num(3), [cont(), assign("n", bin("+", v("n"), num(1)))]),
+        each("i", range(num(3)), [cont(), assign("n", bin("+", v("n"), num(1)))]),
       ]),
     );
     expect(varData(result, "n")).toBe(0);

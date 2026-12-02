@@ -7,7 +7,7 @@ export type Name = string;
 // ---------------------------------------------------------------- Program
 
 export type Program = {
-  version: 1;
+  version: 2;
   title: string;
   challengeId?: string;
   inputs: InputDecl[]; // empty in a Playground program
@@ -59,8 +59,7 @@ export type Stmt =
   | (S & { type: "assign"; target: Expr; value: Expr })
   | (S & { type: "delete"; target: Expr })
   | (S & { type: "if"; cond: Expr; then: Stmt[]; else: Stmt[] })
-  | (S & { type: "for"; var: Expr; start: Expr; stop: Expr; body: Stmt[] })
-  | (S & { type: "foreach"; var: Expr; list: Expr; body: Stmt[] })
+  | (S & { type: "each"; var: Expr; values: Expr; body: Stmt[] })
   | (S & { type: "while"; cond: Expr; body: Stmt[] })
   | (S & { type: "break" })
   | (S & { type: "continue" })

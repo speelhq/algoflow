@@ -74,9 +74,9 @@ describe("program store", () => {
   it("ignores a stored value that migrate() rejects", () => {
     localStorage.setItem(programKey("bare"), "{not json");
     expect(restore("bare").main).toEqual([]);
-    localStorage.setItem(programKey("bare"), JSON.stringify({ version: 1 }));
+    localStorage.setItem(programKey("bare"), JSON.stringify({ version: 2 }));
     expect(restore("bare").main).toEqual([]);
-    localStorage.setItem(programKey("bare"), JSON.stringify({ version: 1, main: [{}] }));
+    localStorage.setItem(programKey("bare"), JSON.stringify({ version: 2, main: [{}] }));
     expect(restore("bare").main).toEqual([]);
   });
 

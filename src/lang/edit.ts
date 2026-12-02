@@ -1,6 +1,7 @@
 // Pure edit functions. Each returns a new Program and keeps
 // every NodeId unique. Statements are addressed by id or by Place. A statement placed by
-// `insertStmt` or `moveStmt` has its loops named (`naming.ts`).
+// `insertStmt` or `moveStmt` has its loops named (`naming.ts`), and `setExpr` names a loop's
+// variable again when the edit changes the names its block definition gives it.
 import {
   createAssignment,
   createVariable,
@@ -206,7 +207,11 @@ export function setExpr(program: Program, id: NodeId, slot: string, value: Expr 
       `block ${id} has no ${Array.isArray(value) ? "exprs" : "expression"} slot ${slot}`,
     );
   }
-  return next;
+  // A loop's variable is named again when its names change: values from a list to `range(n)`.
+  const { names } = getBlockDef(registryKey(block));
+  if (!names) return next;
+  const before = names(getBlock(program, id) as Stmt).join();
+  return names(block as Stmt).join() === before ? next : nameLoops(next, [block as Stmt]);
 }
 
 /**

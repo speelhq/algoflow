@@ -107,8 +107,10 @@ test.describe("FizzBuzz", () => {
 test("Wrong Answer", async ({ page }) => {
   await seedProgress(page, { fizzbuzz: { status: "attempted", hints: 0, solution: false } });
   const program = readSolution("fizzbuzz");
-  const [loop] = program.main as Array<Record<string, unknown>>;
-  if (loop) loop.start = { id: "fzb-one0-001", type: "num", value: 0, float: false, raw: "0" };
+  const [loop] = program.main as Array<{ values: { args: unknown[] } }>;
+  if (loop) {
+    loop.values.args[0] = { id: "fzb-one0-001", type: "num", value: 0, float: false, raw: "0" };
+  }
   await seedProgram(page, "fizzbuzz", program);
   await page.goto("/#/p/fizzbuzz");
   await page.getByTestId("tab-result").click();
@@ -410,8 +412,8 @@ test.describe("Block editor", () => {
   });
 
   test("a loop inside a loop", async ({ page }) => {
-    await insert(page, "for");
-    // The variable, `j`, is drawn as text, and the stop has the keyboard.
+    await insert(page, "each.count");
+    // The variable, `j`, is drawn as text, and the values have the keyboard inside `range()`.
     await expect(editor(page).getByTestId("editor-lines")).toContainText("j");
     await expect(list(page)).toBeVisible();
     await page.screenshot({ path: shot("editor-loop"), animations: "disabled" });

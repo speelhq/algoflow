@@ -6,7 +6,8 @@ import { emit } from "@/python/emit";
 import { MigrateError, migrate } from "./migrate";
 import type { Expr, Stmt } from "./types";
 
-const { assign, print, num, float, str, bool, not, bin, v, for_, forTo, ret, program } = ast;
+const { assign, print, num, float, str, bool, not, bin, v, each, range, eachTo, ret, program } =
+  ast;
 
 function json(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
@@ -23,15 +24,60 @@ function assignmentJson(value: unknown): unknown {
 }
 
 describe("migrate", () => {
-  it("accepts a version 1 program unchanged", () => {
+  it("accepts a version 2 program unchanged", () => {
     const p = program(
-      [assign("x", num(1)), for_("i", num(0), num(3), [print(bin("+", v("x"), v("i")))])],
+      [assign("x", num(1)), each("i", range(num(3)), [print(bin("+", v("x"), v("i")))])],
       {
         inputs: [{ name: "n", kind: "list" }],
         functions: [{ id: "f0000000000f", name: "f", params: ["a"], body: [print(v("a"))] }],
       },
     );
     expect(migrate(json(p))).toEqual(p);
+  });
+
+  it("turns a version 1 program's for into an each over range(start, stop), and runs it the same", () => {
+    const loop = { id: "loop00000001", type: "for", var: v("i"), start: num(0), stop: v("n") };
+    const inner = { ...loop, id: "loop00000002", var: v("j"), start: num(1), stop: num(3) };
+    const stored: Record<string, unknown> = { ...asStored(program([])), version: 1 };
+    stored.main = [json({ ...loop, body: [print(v("i"))] })];
+    stored.functions = [
+      { id: "f0000000000f", name: "f", params: ["n"], body: [json({ ...inner, body: [] })] },
+    ];
+    const read = migrate(json(stored));
+    expect(read.version).toBe(2);
+    expect(emit(read, {}).code).toBe(
+      "def f(n):\n    for j in range(1, 3):\n        pass\n\n\nfor i in range(0, n):\n    print(i)\n",
+    );
+  });
+
+  it("reads a version 1 for whose bound holds a draft as an each whose values are a draft", () => {
+    const stored: Record<string, unknown> = { ...asStored(program([])), version: 1 };
+    stored.main = [
+      json({
+        id: "loop00000001",
+        type: "for",
+        var: v("i"),
+        start: num(0),
+        stop: ast.empty(),
+        body: [],
+      }),
+    ];
+    expect(migrate(json(stored)).main[0]).toMatchObject({
+      type: "each",
+      values: { type: "draft", text: "range(0, )" },
+    });
+    stored.main = [
+      json({
+        id: "loop00000001",
+        type: "for",
+        var: v("i"),
+        start: num(1),
+        stop: ast.draft("n + 1"),
+        body: [],
+      }),
+    ];
+    // A draft whose text is now a value of its slot is read as that value.
+    expect(emit(migrate(json(stored)), {}).code).toBe("for i in range(1, n + 1):\n    pass\n");
   });
 
   it("rejects an input that is not a name with a known kind", () => {
@@ -145,9 +191,9 @@ describe("migrate", () => {
   });
 
   it("rejects an unsupported version with the path", () => {
-    expect(() => migrate({ ...program([]), version: 2 })).toThrow(MigrateError);
-    expect(() => migrate({ ...program([]), version: 2 })).toThrow(
-      /^version: unsupported version 2/,
+    expect(() => migrate({ ...program([]), version: 3 })).toThrow(MigrateError);
+    expect(() => migrate({ ...program([]), version: 3 })).toThrow(
+      /^version: unsupported version 3/,
     );
     expect(() => migrate("nope")).toThrow(/expected a program object/);
   });
@@ -185,7 +231,7 @@ describe("migrate", () => {
     const badName = json(program([assign("x", v("n"))])) as Stored;
     (badName.main[0]!.value as Record<string, unknown>).name = 3;
     expect(() => migrate(badName)).toThrow(/^main\[0\]\.value\.name: expected a name/);
-    const badRegion = json(program([for_("i", num(0), num(3), [])])) as Stored;
+    const badRegion = json(program([each("i", range(num(3)), [])])) as Stored;
     badRegion.main[0]!.body = "nothing";
     expect(() => migrate(badRegion)).toThrow(/^main\[0\]\.body: expected an array/);
     // An optional value may be absent.
@@ -195,7 +241,7 @@ describe("migrate", () => {
   });
 
   it("rejects a statement of a type no block reads, at any depth", () => {
-    const p = program([for_("i", num(0), num(3), [print(v("i"))])]);
+    const p = program([each("i", range(num(3)), [print(v("i"))])]);
     const stored = json(p) as { main: Array<Record<string, unknown>> };
     (stored.main[0]!.body as unknown[]).unshift({ id: "c0000000000c", type: "comment" });
     expect(() => migrate(stored)).toThrow(/^main\[0\]\.body\[0\]\.type: unknown type "comment"/);
@@ -256,7 +302,7 @@ describe("migrate", () => {
 
   it("reads a loop's variable as a target, an empty slot until it is filled", () => {
     const loop = (target: unknown) =>
-      json(program([ast.forTo(target as never, num(0), num(3), [])]));
+      json(program([ast.eachTo(target as never, range(num(3)), [])]));
     expect(() => migrate(loop(ast.empty()))).not.toThrow();
     expect(() => migrate(loop(ast.item(v("nums"), num(0))))).not.toThrow();
     expect(() => migrate(loop("i"))).toThrow(/^main\[0\]\.var: expected an expression/);
@@ -304,12 +350,12 @@ describe("migrate", () => {
   });
 
   it("names a loop's variable that holds a draft, outermost first, and keeps a stored name", () => {
-    const draftLoop = (variable: Expr, body: Stmt[]) => forTo(variable, num(0), num(3), body);
+    const draftLoop = (variable: Expr, body: Stmt[]) => eachTo(variable, range(num(3)), body);
     const p = program([
       assign("j", num(0)),
       draftLoop(ast.empty(), [draftLoop(ast.draft("x y"), [])]),
-      draftLoop(ast.empty(), [for_("i", num(0), num(2), [print(v("i"))])]),
-      for_("idx", num(0), num(2), [print(v("idx"))]),
+      draftLoop(ast.empty(), [each("i", range(num(2)), [print(v("i"))])]),
+      each("idx", range(num(2)), [print(v("idx"))]),
     ]);
     const lines = emit(migrate(json(p)), {})
       .code.trimEnd()

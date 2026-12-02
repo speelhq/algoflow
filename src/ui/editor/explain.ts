@@ -86,7 +86,6 @@ export function explainVariable(program: Program, at: NodeId, name: Name): Expla
   // A loop's variable is visible only inside its loop, which first gives it a value.
   const setter = findVisibleLoop(program, at, name) ?? firstSetters(program, routine).get(name);
   if (!setter) return sentenceSpans("editor.explain.newVariable", { name });
-  // A counted loop's notation is its init, where its variable first gets a value.
   const statement = notationText(setter, program);
   return kind
     ? sentenceSpans("editor.explain.variable", { kind: kindName(kind), statement })

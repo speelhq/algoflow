@@ -17,7 +17,7 @@ import {
   statementScopes,
 } from "./scope";
 
-const { assign, num, v, bin, print, for_, if_, while_, ret, program } = ast;
+const { assign, num, v, bin, print, each, range, if_, while_, ret, program } = ast;
 
 /** The scopes of `stmt`, one for each place the program holds it. */
 const scopesOf = (p: Program, stmt: Stmt) =>
@@ -32,11 +32,11 @@ describe("scope", () => {
     const value = bin("+", v("a"), num(1));
     const set = ast.assignTo(v("a"), value);
     expect(declaredBy(set)).toEqual([{ name: "a", target: set.target, stores: value }]);
-    const loop = ast.forTo(v("i"), num(1), num(3), []);
+    const loop = ast.eachTo(v("i"), range(num(1), num(3)), []);
     expect(declaredBy(loop)).toEqual([{ name: "i", target: loop.var, stores: undefined }]);
     // An item or an empty slot declares no variable, and a slot that doesn't bind none either.
     expect(declaredBy(ast.assignTo(ast.item(v("xs"), num(0)), num(9)))).toEqual([]);
-    expect(declaredBy(ast.forTo(ast.empty(), num(0), num(3), []))).toEqual([]);
+    expect(declaredBy(ast.eachTo(ast.empty(), range(num(3)), []))).toEqual([]);
     expect(declaredBy(ast.swap(v("a"), v("b")))).toEqual([]);
     expect(declaredBy(print(v("a")))).toEqual([]);
   });
@@ -55,7 +55,7 @@ describe("scope", () => {
 
   it("a loop variable is visible only in the loop's body, not in its bounds or after it", () => {
     const inner = print(v("i"));
-    const loop = for_("i", num(0), v("n"), [inner]);
+    const loop = each("i", range(v("n")), [inner]);
     const after = print(v("i"));
     const p = program([loop, after], { inputs: [{ name: "n", kind: "number" }] });
     expect(findVisibleNames(p, loop.id)).toEqual(["n"]);
@@ -106,7 +106,7 @@ describe("scope", () => {
   it("names what declares each visible variable: a statement, a function, or main", () => {
     const set = assign("a", num(1));
     const inner = print(v("i"));
-    const loop = for_("i", num(0), v("n"), [inner]);
+    const loop = each("i", range(v("n")), [inner]);
     const body = ret(v("x"));
     const fn = { id: "fn0000000001", name: "f", params: ["x"], body: [body] };
     const p = program([set, loop], { inputs: [{ name: "n", kind: "number" }], functions: [fn] });
@@ -156,7 +156,7 @@ describe("scope", () => {
   it("gives the loops that hold each statement, outermost first, and its routine", () => {
     const inner = print(v("i"));
     const branch = if_(v("i"), [inner]);
-    const loop = for_("i", num(0), num(3), [branch]);
+    const loop = each("i", range(num(3)), [branch]);
     const body = ret(num(1));
     const fn = { id: "fn0000000001", name: "f", params: [], body: [body] };
     const p = program([loop], { functions: [fn] });
@@ -174,7 +174,7 @@ describe("scope", () => {
     const set = assign("a", one);
     const pass = v("i");
     const inner = assign("b", pass);
-    const loop = for_("i", num(0), num(3), [inner]);
+    const loop = each("i", range(num(3)), [inner]);
     const p = program([set, loop, print(v("a"))]);
     expect(declarationsUnder(p.main).map(({ name, stmt, stores }) => [name, stmt, stores])).toEqual(
       [

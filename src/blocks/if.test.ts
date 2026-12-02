@@ -4,7 +4,7 @@ import { ifStmt } from "./if";
 import { ast, eventTypes, runAll, varData, hints } from "./testing";
 import { blockNotation } from "./registry";
 
-const { if_, assign, print, num, str, bin, v, for_, brk, program } = ast;
+const { if_, assign, print, num, str, bin, v, each, range, brk, program } = ast;
 const lines = (main: Parameters<typeof program>[0]) =>
   emit(program(main), {}).code.trimEnd().split("\n");
 
@@ -74,7 +74,7 @@ describe("if (blocks.md)", () => {
   });
 
   it("break inside an if leaves the enclosing loop", () => {
-    const loop = for_("i", num(0), num(10), [
+    const loop = each("i", range(num(10)), [
       if_(bin("==", v("i"), num(2)), [brk()]),
       assign("last", v("i")),
     ]);

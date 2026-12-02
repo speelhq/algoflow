@@ -22,7 +22,7 @@ import {
 import { CHART_TEXT, joinSpans } from "./text";
 import { getLayout } from "./testing";
 
-const { assign, num, str, bin, v, print, for_, while_, if_, ret, brk, cont, program } = ast;
+const { assign, num, str, bin, v, print, each, range, while_, if_, ret, brk, cont, program } = ast;
 
 const wideMeasure: Measure = (span) => span.text.length * 14.4;
 
@@ -47,8 +47,8 @@ const SYNTHETIC: Array<[string, Program]> = [
   [
     "a for in a for with an if/else and a statement after the inner loop",
     program([
-      for_("i", num(0), num(3), [
-        for_("j", num(0), v("i"), [if_(createLessThan("j", 1), [print(v("j"))], [print(v("i"))])]),
+      each("i", range(num(3)), [
+        each("j", range(v("i")), [if_(createLessThan("j", 1), [print(v("j"))], [print(v("i"))])]),
         print(str("row")),
       ]),
     ]),
@@ -60,7 +60,7 @@ const SYNTHETIC: Array<[string, Program]> = [
       if_(
         createLessThan("x", 3),
         [while_(createLessThan("x", 3), [assign("x", bin("+", v("x"), num(1)))]), print(v("x"))],
-        [for_("k", num(0), num(2), [print(v("k"))])],
+        [each("k", range(num(2)), [print(v("k"))])],
       ),
       print(str("after")),
     ]),
@@ -71,7 +71,7 @@ const SYNTHETIC: Array<[string, Program]> = [
       assign("x", num(0)),
       if_(createLessThan("x", 1), []),
       while_(createLessThan("x", 0), []),
-      for_("i", num(0), num(2), []),
+      each("i", range(num(2)), []),
     ]),
   ],
   ["an else-if chain five deep", program([assign("x", num(2)), createIfChain(5)])],
@@ -88,7 +88,7 @@ const SYNTHETIC: Array<[string, Program]> = [
   [
     "a long sentence three levels deep",
     program([
-      for_("i", num(0), num(2), [
+      each("i", range(num(2)), [
         if_(createLessThan("i", 1), [while_(createLessThan("i", 0), [print(str("x".repeat(80)))])]),
       ]),
     ]),
@@ -96,7 +96,7 @@ const SYNTHETIC: Array<[string, Program]> = [
   [
     "break and continue in a for, with a print after them",
     program([
-      for_("i", num(0), num(9), [
+      each("i", range(num(9)), [
         if_(createLessThan("i", 2), [cont()]),
         if_(createLessThan("i", 5), [], [brk()]),
         print(str("go on")),
@@ -119,9 +119,9 @@ const SYNTHETIC: Array<[string, Program]> = [
   [
     "a continue and a break in nested loops",
     program([
-      for_("i", num(0), num(3), [
+      each("i", range(num(3)), [
         while_(createLessThan("i", 2), [cont()]),
-        for_("j", num(0), num(2), [if_(createLessThan("j", 1), [brk()])]),
+        each("j", range(num(2)), [if_(createLessThan("j", 1), [brk()])]),
       ]),
     ]),
   ],
@@ -130,7 +130,7 @@ const SYNTHETIC: Array<[string, Program]> = [
 const returning = createFunction("find", [
   if_(
     createLessThan("x", 0),
-    [for_("i", num(0), v("x"), [if_(createLessThan("i", 2), [ret(v("i"))])])],
+    [each("i", range(v("x")), [if_(createLessThan("i", 2), [ret(v("i"))])])],
     [ret(num(0))],
   ),
   while_(createLessThan("x", 9), [ret(v("x"))]),
@@ -272,9 +272,7 @@ describe.each([
       for (const stmt of allStmts(caseBody(c))) {
         const form = getBlockDef(registryKey(stmt)).chart;
         const ids =
-          form && "counted" in form
-            ? ["init", "check", "update"].map((r) => `${stmt.id}:${r}`)
-            : [stmt.id];
+          form && "each" in form ? ["check", "take"].map((r) => `${stmt.id}:${r}`) : [stmt.id];
         for (const id of ids) expect(nodes.get(id)?.owner, id).toBe(stmt.id);
       }
       for (const box of chart.nodes.flatMap(boxes)) {
@@ -435,8 +433,8 @@ describe.each([
           }
           continue;
         }
-        const counted = "counted" in form;
-        const d = nodes.get(counted ? `${stmt.id}:check` : stmt.id);
+        const overValues = "each" in form;
+        const d = nodes.get(overValues ? `${stmt.id}:check` : stmt.id);
         const top = nodes.get(`${stmt.id}:top`);
         if (!d) throw new Error(`loop ${stmt.id}`);
         expect(d.shape).toBe("diamond");
@@ -447,32 +445,27 @@ describe.each([
         expect(no.points[0]).toEqual({ x: d.x + d.w, y: d.y + d.h / 2 }); // No leaves to the right
         const bottom = Math.max(d.y + d.h, ...under.map((node) => node.y + node.h));
         expect(Math.max(...no.points.map((point) => point.y))).toBeGreaterThan(bottom);
-        // The top is where the back edge joins: 14 px above the diamond on the edge that enters
-        // a checked loop, or 10 px below a counted loop's init. A checked loop without a back
-        // edge has no top.
+        // The top is where the back edge joins, 14 px above the diamond on the edge that enters
+        // the loop. A loop without a back edge has no top.
         const backs = top ? backEdges(chart, top) : [];
         expect(backs.length).toBe(top ? 1 : 0);
         if (top) {
           expect(center(top)).toBe(center(d));
-          const init = nodes.get(`${stmt.id}:init`);
-          expect(top.y).toBe(init ? init.y + init.h + 10 : d.y - 14);
+          expect(top.y).toBe(d.y - 14);
         }
         for (const back of backs) {
           const lane = Math.min(...back.points.map((point) => point.x));
           for (const node of [d, ...under]) expect(lane).toBeLessThan(node.x);
           expect(back.points.at(-1)).toEqual({ x: center(d), y: top?.y });
         }
-        if (counted) {
-          const init = nodes.get(`${stmt.id}:init`);
-          const update = nodes.get(`${stmt.id}:update`);
-          if (!init || !update) throw new Error(`counted ${stmt.id}`);
-          // The edge from the init to the diamond, with the top on it, is 24 px and its rise.
-          expect(d.y - (init.y + init.h)).toBe(24 + rise(d));
-          expect([init.generated, d.generated, update.generated]).toEqual([true, true, true]);
-          expect([center(init), center(update)]).toEqual([center(d), center(d)]);
-          expect(init.y + init.h).toBeLessThan(top?.y ?? 0);
-          for (const node of under) expect(node.y + node.h).toBeLessThan(update.y);
-          expect(backs.map((edge) => edge.from)).toEqual([update.id]);
+        if (overValues) {
+          const take = nodes.get(`${stmt.id}:take`);
+          if (!take) throw new Error(`each ${stmt.id}`);
+          // The take stands 24 px below the check, on the edge that Yes labels.
+          expect(take.y - (d.y + d.h)).toBe(24);
+          expect(center(take)).toBe(center(d));
+          expect(yes.to).toBe(take.id);
+          for (const node of under) expect(node.y).toBeGreaterThan(take.y + take.h);
         }
         const next = nodes.get(`${stmt.id}:next`);
         if (next) expect(backs.map((edge) => edge.from)).toEqual([next.id]);
@@ -483,7 +476,7 @@ describe.each([
   it.each(CASES.map((c) => [c.name, c] as const))(
     "%s: every diamond is 48 × 34 px, its text on its right above its No edge",
     (_n, c) => {
-      for (const node of lay(c, measure).nodes.filter((each) => each.shape === "diamond")) {
+      for (const node of lay(c, measure).nodes.filter((n) => n.shape === "diamond")) {
         expect([node.w, node.h]).toEqual([48, 34]);
         const text = findTextBox(node);
         if (!text) continue;
@@ -510,7 +503,7 @@ describe.each([
         // The edge into a diamond grows with its text's lines, and a branch's Yes edge with the
         // first line of its No region too.
         const length = to.y - (from.y + from.h);
-        const expected = (edge.place || edge.label ? 48 : 24) + rise(to);
+        const expected = (edge.place ? 48 : 24) + rise(to);
         if (edge.label) expect(length, edge.id).toBeGreaterThanOrEqual(expected);
         else expect(length, edge.id).toBe(expected);
       }
@@ -586,10 +579,10 @@ describe("layout of jumps", () => {
   const edgesFrom = (chart: ChartLayout, id: string) =>
     chart.edges.filter((edge) => edge.from === id);
 
-  it("in a for, break leads past the loop and continue to its update", () => {
+  it("in a for loop, break leads past the loop and continue to the back edge", () => {
     const stop = brk();
     const skip = cont();
-    const loop = for_("i", num(0), num(9), [if_(createLessThan("i", 2), [skip], [stop])]);
+    const loop = each("i", range(num(9)), [if_(createLessThan("i", 2), [skip], [stop])]);
     const after = print(str("after"));
     const chart = getLayout(program([loop, after]), {
       routine: "main",
@@ -597,7 +590,8 @@ describe("layout of jumps", () => {
       measure: estimatedWidth,
     });
     expect(edgesFrom(chart, stop.id).map((edge) => edge.to)).toEqual([`${loop.id}:exit`]);
-    expect(edgesFrom(chart, skip.id).map((edge) => edge.to)).toEqual([`${loop.id}:update`]);
+    expect(edgesFrom(chart, skip.id).map((edge) => edge.to)).toEqual([`${loop.id}:next`]);
+    expect(edgesFrom(chart, `${loop.id}:next`).map((edge) => edge.to)).toEqual([`${loop.id}:top`]);
     const no = chart.edges.find((edge) => edge.from === `${loop.id}:check` && edge.label === "no");
     expect(no?.to).toBe(`${loop.id}:exit`);
     expect(edgesFrom(chart, `${loop.id}:exit`)).toMatchObject([
@@ -692,16 +686,13 @@ describe("layout texts", () => {
       }).nodes[1]?.text,
     ).toBe("Input n ← 10");
     expect(chart.nodes.at(-1)?.text).toBe("End");
-    const texts = chart.nodes.filter((node) => node.generated).map((node) => node.text);
-    expect(texts).toEqual(["i ← 1", "i < n + 1", "i ← i + 1"]);
     // Every statement in the notation, the first value of `total` as every later one.
     const drawn = chart.nodes.slice(2, -1).filter((node) => node.shape !== "junction");
     expect(drawn.map((node) => node.text)).toEqual([
       "total ← 0",
-      "i ← 1",
-      "i < n + 1",
+      "next in range(1, n + 1)",
+      "i ← next",
       "total ← total + i",
-      "i ← i + 1",
     ]);
   });
 
@@ -754,7 +745,7 @@ describe("layout texts", () => {
   it("a block with a caption shows it alone, with what it would draw otherwise as the title", () => {
     const captioned = { ...print(v("x")), caption: "Show x" };
     const unfinished = { ...print(ast.empty()), caption: "Show y" };
-    const loop = { ...for_("i", num(0), num(3), []), caption: "Three times" };
+    const loop = { ...each("i", range(num(3)), []), caption: "Three times" };
     const check = { ...if_(bin("<", v("x"), num(2)), []), caption: "Small?" };
     const chart = getLayout(program([assign("x", num(1)), captioned, unfinished, loop, check]), {
       routine: "main",
@@ -765,15 +756,20 @@ describe("layout texts", () => {
     expect(node(captioned.id)).toMatchObject({ text: "Show x", title: "print(x)" });
     expect(node(unfinished.id)).toMatchObject({ text: "print(values)" });
     expect(node(unfinished.id)?.title).toBeUndefined();
-    expect(node(`${loop.id}:check`)).toMatchObject({ text: "Three times", title: "i < 3" });
-    expect(node(`${loop.id}:init`)?.text).toBe("i ← 0");
-    const startless = { ...for_("k", ast.empty(), num(3), []), caption: "Counting" };
-    const unfinishedLoop = getLayout(program([startless]), {
+    expect(node(`${loop.id}:check`)).toMatchObject({
+      text: "Three times",
+      title: "next in range(3)",
+    });
+    expect(node(`${loop.id}:take`)?.text).toBe("i ← next");
+    const drafted = { ...each("k", ast.empty(), []), caption: "Counting" };
+    const unfinishedLoop = getLayout(program([drafted]), {
       routine: "main",
       inputs: {},
       measure: estimatedWidth,
     });
-    expect(unfinishedLoop.nodes.find((n) => n.id === `${startless.id}:check`)?.text).toBe("k < 3");
+    expect(unfinishedLoop.nodes.find((n) => n.id === `${drafted.id}:check`)?.text).toBe(
+      "next in values",
+    );
     expect(node(check.id)).toMatchObject({ text: "Small?", title: "x < 2" });
   });
 

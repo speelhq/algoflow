@@ -206,17 +206,20 @@
       },
       "help": "Runs the then region when the condition is true, otherwise the else region."
     },
-    "for": {
+    "each": {
       "label": "For loop",
       "slot": {
-        "start": "start",
-        "stop": "stop"
+        "values": "values"
       },
-      "line": {
-        "start": "Start",
-        "condition": "Condition"
+      "help": "Takes each value in turn and runs the body once for each.",
+      "count": {
+        "label": "Count loop",
+        "help": "Counts through the whole numbers of a range, running the body once for each."
       },
-      "help": "Counts the variable from start up to, but not including, stop."
+      "list": {
+        "label": "For each loop",
+        "help": "Takes each item of a list in turn, running the body once for each."
+      }
     },
     "while": {
       "label": "While loop",

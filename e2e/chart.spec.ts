@@ -18,14 +18,14 @@ test("an empty main draws Start, the Input chart node, and End under a path bar 
   await expect(page.getByTestId("path-segment")).toHaveText("main");
 });
 
-test("FizzBuzz draws its loop's generated chart nodes, diamonds with their conditions, and Yes/No edges", async ({
+test("FizzBuzz draws its loop's check and take, diamonds with their conditions, and Yes/No edges", async ({
   page,
 }) => {
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
   const chart = page.getByTestId("chart");
   // Each text whole, so a diamond's condition stands without `?`.
-  for (const text of [/^i ← 1$/, /^i < n \+ 1$/, /^i ← i \+ 1$/, /^i % 15 == 0$/]) {
+  for (const text of [/^next in range\(1, n \+ 1\)$/, /^i ← next$/, /^i % 15 == 0$/]) {
     await expect(chart.locator("text", { hasText: text }).first()).toBeVisible();
   }
   await expect(chart.locator("text", { hasText: /^Yes$/ })).toHaveCount(4);

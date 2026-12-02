@@ -10,7 +10,7 @@ import { handlePageKey, ownsKeys } from "./keys";
 import { useEditor } from "@/store/editor";
 import { settle } from "@/store/testing";
 
-const { for_, num, print, v, program } = ast;
+const { each, range, num, print, v, program } = ast;
 
 function press(target: Element, key: string, mod = false) {
   return { target, key, ctrlKey: mod, metaKey: false, getModifierState: () => false };
@@ -85,7 +85,7 @@ describe("Delete and Backspace on the page (chart.md, Editing on the chart, Sele
 describe("togglePlay", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    useProgram.setState({ program: program([for_("i", num(0), num(3), [print(v("i"))])]) });
+    useProgram.setState({ program: program([each("i", range(num(3)), [print(v("i"))])]) });
   });
   afterEach(() => {
     useRun.getState().stop();

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState, useRef, type RefObject } from "react"
 import type { NodeId } from "@/lang/types";
 
 /**
- * A click on a chart node that has an owner, a generated chart node included: its owner, with the
- * slot clicked.
+ * A click on a chart node that has an owner, a loop's check and take included: its owner, with
+ * the slot clicked.
  */
 export type OnSelect = (owner: NodeId, slot?: string) => void;
 

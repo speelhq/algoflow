@@ -13,7 +13,8 @@ import { useProgram } from "./program";
 import { useRun, type RunState } from "./run";
 import { settle } from "./testing";
 
-const { assign, num, bin, v, print, for_, if_, while_, str, exprStmt, call, ret, program } = ast;
+const { assign, num, bin, v, print, each, range, if_, while_, str, exprStmt, call, ret, program } =
+  ast;
 
 /** A problem whose one case gives a list: only a case puts a list into a run's state. */
 const lists = vi.hoisted((): Challenge => ({
@@ -25,7 +26,7 @@ const lists = vi.hoisted((): Challenge => ({
   inputs: [{ name: "nums", kind: "list" }],
   tests: [{ inputs: { nums: [4, 5] }, expect: { variables: {} } }],
   hints: [],
-  solution: { version: 1, title: "", inputs: [], classes: [], functions: [], main: [] },
+  solution: { version: 2, title: "", inputs: [], classes: [], functions: [], main: [] },
 }));
 
 vi.mock("@/challenges", async (importOriginal) => {
@@ -36,9 +37,9 @@ vi.mock("@/challenges", async (importOriginal) => {
   };
 });
 
-const createCountingProgram = () => program([for_("i", num(0), num(3), [print(v("i"))])]);
+const createCountingProgram = () => program([each("i", range(num(3)), [print(v("i"))])]);
 /** A loop of `BATCH` passes: `3 × BATCH + 1` visible steps, more than one batch. */
-const createLongProgram = () => program([for_("i", num(0), num(BATCH), [print(v("i"))])]);
+const createLongProgram = () => program([each("i", range(num(BATCH)), [print(v("i"))])]);
 const LONG_TOTAL = 3 * BATCH + 1;
 
 const run = () => useRun.getState();
@@ -307,7 +308,7 @@ describe("run store", () => {
 
   it("Seek rebuilds the position from every event it passes, forward or from a fresh runner", async () => {
     const hit = if_(bin("==", v("i"), num(1)), [print(v("i"))]);
-    useProgram.setState({ program: program([for_("i", num(0), num(3), [hit])]) });
+    useProgram.setState({ program: program([each("i", range(num(3)), [hit])]) });
     const reference = runAll(useProgram.getState().program).events;
     await runAndPause();
     await run().seek(7);
@@ -444,7 +445,7 @@ describe("run store", () => {
   it("Play and Skip pause at each enter of the breakpoint; Play from it moves on", async () => {
     await runAndPause();
     const loop = useProgram.getState().program.main[0];
-    const printer = loop?.type === "for" ? loop.body[0] : undefined;
+    const printer = loop?.type === "each" ? loop.body[0] : undefined;
     const arg = printer?.type === "print" ? printer.args[0] : undefined;
     expect(() => run().setBreakpoint(arg?.id ?? null)).toThrow(); // a statement's id only
     run().setBreakpoint(printer?.id ?? null);
@@ -525,7 +526,7 @@ describe("run store", () => {
   it("a compare marks its statement; a new pass clears every mark in the loop's body", async () => {
     const inner = if_(bin("==", v("i"), num(0)), [print(v("i"))]);
     const outer = if_(bin("<", v("i"), num(1)), [inner]);
-    const loop = for_("i", num(0), num(2), [outer]);
+    const loop = each("i", range(num(2)), [outer]);
     useProgram.setState({ program: program([loop]) });
     await runAndPause();
     // enter for, loop, enter outer, compare, enter inner, compare, enter print, print, loop, enter outer, compare
@@ -543,6 +544,20 @@ describe("run store", () => {
     await run().seek(11);
     expect(run().marks).toEqual({ [loop.id]: true, [outer.id]: false });
     expect(run().taken).toEqual({ [loop.id]: true, [outer.id]: true });
+  });
+
+  it("a loop has passed once its first pass starts, until it is entered again", async () => {
+    const loop = each("i", range(num(2)), []);
+    const never = each("j", range(num(0)), []);
+    useProgram.setState({ program: program([loop, never]) });
+    await runAndPause();
+    // enter loop, loop, loop, enter never
+    await run().seek(1);
+    expect(run().passed).toEqual({});
+    await run().seek(2);
+    expect(run().passed).toEqual({ [loop.id]: true });
+    await run().seek(4);
+    expect(run().passed).toEqual({ [loop.id]: true });
   });
 
   it("a diamond is marked by its whole condition, not by a comparison inside it", async () => {
@@ -602,7 +617,7 @@ describe("run store", () => {
 
   it("a comparison's mark is cleared with its diamond's: a new pass, and a while's next check", async () => {
     const inner = if_(parseExpr("i == 0 or i == 5"), []);
-    const loop = for_("i", num(0), num(2), [inner]);
+    const loop = each("i", range(num(2)), [inner]);
     useProgram.setState({ program: program([loop]) });
     await runAndPause();
     // enter for, loop, enter if, compare(i == 0: true), compare(whole: true), loop
@@ -643,7 +658,7 @@ describe("run store", () => {
   });
 
   it("a for that ends loses its mark at the first statement after it", async () => {
-    const loop = for_("i", num(0), num(2), [print(v("i"))]);
+    const loop = each("i", range(num(2)), [print(v("i"))]);
     const after = print(str("x"));
     useProgram.setState({ program: program([loop, after]) });
     await runAndPause();
@@ -656,7 +671,7 @@ describe("run store", () => {
 
   it("a for left by break loses its mark too; a statement inside keeps it", async () => {
     const exit = if_(bin("==", v("i"), num(1)), [ast.brk()]);
-    const loop = for_("i", num(0), num(5), [exit]);
+    const loop = each("i", range(num(5)), [exit]);
     const after = print(str("x"));
     useProgram.setState({ program: program([loop, after]) });
     await runAndPause();
@@ -723,7 +738,7 @@ describe("run store", () => {
   // ------------------------------------------------------------ Watch this case
 
   it("Watch this case opens paused at the print of the first differing line", async () => {
-    const wrong = for_("i", num(0), bin("+", v("n"), num(1)), [print(v("i"))]); // from 0, not 1
+    const wrong = each("i", range(bin("+", v("n"), num(1))), [print(v("i"))]); // from 0, not 1
     useProgram.setState({ program: { ...fizzbuzz().solution, main: [wrong] } });
     run().selectCase(1);
     await settle(run().run({ watch: true }));
@@ -743,7 +758,7 @@ describe("run store", () => {
   });
 
   it("when no print produced the difference, it opens at the last step of the run", async () => {
-    const quiet = for_("i", num(1), v("n"), [print(v("i"))]); // one pass short: a line is missing
+    const quiet = each("i", range(num(1), v("n")), [print(v("i"))]); // one pass short: a line is missing
     useProgram.setState({ program: { ...fizzbuzz().solution, main: [quiet] } });
     run().selectCase(2);
     await settle(run().run({ watch: true }));

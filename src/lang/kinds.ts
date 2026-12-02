@@ -1,6 +1,7 @@
 // What the value list and the name list know of a value before the program runs: an
 // expression's kind from its block's `yields`, and a variable's from its input's declared kind,
-// else the value its first assignment stores, else the kind its loop block declares.
+// else the value its first assignment stores, else, for a loop's variable, the kind of each value
+// its values give.
 // Registry-driven.
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import { isFloatData } from "./data";
@@ -25,6 +26,21 @@ export function exprKind(expr: Expr, variables: Kinds): Kind | undefined {
   const name = findVariableName(expr);
   if (name !== undefined) return variables.get(name);
   return getBlockDef(registryKey(expr)).yields?.(expr, (inner) => exprKind(inner, variables));
+}
+
+/**
+ * The kind of each value that a loop takes from the values its `iterated` slot holds: the `items`
+ * of a builtin's block definition (a number for `range(...)`), or a text for a text; undefined for
+ * a list, whose items have no kind (`language.md`, Kinds).
+ */
+function itemsKind(loop: Stmt, variables: Kinds): Kind | undefined {
+  const slot = getBlockDef(registryKey(loop)).slots.find(
+    (each) => each.role === "expr" && each.iterated,
+  );
+  const values = slot && (loop as unknown as Record<string, Expr>)[slot.name];
+  if (!values) return undefined;
+  if (exprKind(values, variables) === "text") return "text";
+  return getBlockDef(registryKey(values)).items;
 }
 
 /**
@@ -56,8 +72,8 @@ function routineKinds(program: Program, routine: Routine): RoutineKinds {
   for (const { name, stores, stmt } of declarations) {
     if (stores === undefined) {
       // A loop's kind holds until an assignment says otherwise.
-      const { declares } = getBlockDef(registryKey(stmt));
-      if (!assigned.has(name) && !kinds.has(name) && declares) kinds.set(name, declares);
+      const items = itemsKind(stmt, kinds);
+      if (!assigned.has(name) && !kinds.has(name) && items) kinds.set(name, items);
       continue;
     }
     if (assigned.has(name)) continue;

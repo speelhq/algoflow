@@ -1,5 +1,5 @@
 // The flowchart as SVG from `layout()`. Shapes come from `ChartNode.shape`
-// and never from a block type; a generated chart node's text is gray. An HTML layer over the SVG,
+// and never from a block type. An HTML layer over the SVG,
 // under the same scale, holds the parts a learner interacts with (the Input chart nodes' menus,
 // the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
 // one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
@@ -263,10 +263,7 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
         <text
           y={node.y + node.h / 2}
           dominantBaseline="central"
-          className={cn(
-            "fill-current font-mono",
-            node.generated ? "text-muted-foreground" : "text-foreground",
-          )}
+          className="fill-current font-mono text-foreground"
           style={{ whiteSpace: "pre" }}
         >
           {node.spans.map((span, i) => (

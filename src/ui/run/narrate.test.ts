@@ -19,7 +19,23 @@ import {
   type Position,
 } from "./narrate";
 
-const { assign, num, float, str, bool, none, bin, not, v, print, for_, while_, if_, program } = ast;
+const {
+  assign,
+  num,
+  float,
+  str,
+  bool,
+  none,
+  bin,
+  not,
+  v,
+  print,
+  each,
+  range,
+  while_,
+  if_,
+  program,
+} = ast;
 const { exprStmt, call, ret } = ast;
 
 const say = (n: Narration) => t(n.key, n.params);
@@ -45,7 +61,10 @@ describe("narrate", () => {
     expect(narrateNth(p, "enter", 1)).toBe("Running i ← 6");
     expect(narrateNth(p, "enter", 2)).toBe("Checking i % 3 == 0");
     expect(narrateNth(p, "enter", 3)).toBe("Checking i > 9");
-    expect(narrateNth(program([for_("i", num(1), num(3), [])]), "enter")).toBe("Running i ← 1");
+    // A loop over values is entered at its check.
+    expect(narrateNth(program([each("i", range(num(1), num(3)), [])]), "enter")).toBe(
+      "Checking next in range(1, 3)",
+    );
   });
 
   it("enter: a block with a caption is narrated by its statement, not its caption", () => {
@@ -119,7 +138,7 @@ describe("narrate", () => {
     };
     const p = program(
       [
-        for_("i", num(3), num(5), [assign("half", float(1.5)), print(str("Fizz"))]),
+        each("i", range(num(3), num(5)), [assign("half", float(1.5)), print(str("Fizz"))]),
         while_(bin("<", v("i"), num(5)), [assign("i", num(9))]),
         exprStmt(call("f", num(2))),
       ],
@@ -135,7 +154,7 @@ describe("narrate", () => {
 
   it("loop: a loop's target is written as a location, an item by the variable that holds it", () => {
     const { program: p, inputs } = createProgramWithInputs({ nums: [4, 9] }, [
-      ast.forTo(ast.item(v("nums"), num(1)), num(7), num(9), []),
+      ast.eachTo(ast.item(v("nums"), num(1)), range(num(7), num(9)), []),
     ]);
     expect(narrateNth(p, "loop", 2, inputs)).toBe("Pass 2: nums[1] is 8");
   });

@@ -46,15 +46,12 @@ test("FizzBuzz is built from an empty chart by typing and choosing, and accepted
   await page.goto("/#/p/fizzbuzz");
   await expect(page.getByRole("button", { name: "Add your first block" })).toBeVisible();
 
-  const loop = await insert(page, "main/main/0", "for");
-  // The loop's variable is `i`, and its stop, the first empty slot, has the keyboard.
-  await keys(page, "n+1");
-  // Shift+Tab reaches the start, its value selected: a digit replaces it.
-  await page.keyboard.press("Shift+Tab");
-  await keys(page, "1");
+  const loop = await insert(page, "main/main/0", "each.count");
+  // The loop's variable is `i`, and its values have the keyboard inside `range()`.
+  await keys(page, "1, n+1");
   await page.keyboard.press("Enter");
   await expect(editor(page)).toHaveCount(0);
-  await expect(chart(page)).toContainText("i < n + 1");
+  await expect(chart(page)).toContainText("next in range(1, n + 1)");
 
   const fifteen = await insert(page, `${loop}/body/0`, "if");
   await keys(page, "i%15==0");
@@ -90,19 +87,19 @@ test("FizzBuzz is built from an empty chart by typing and choosing, and accepted
 test("a loop inside a loop is named j, its variable drawn as text", async ({ page }) => {
   await seedProgress(page, {});
   await page.goto("/#/p/fizzbuzz");
-  const outer = await insert(page, "main/main/0", "for");
+  const outer = await insert(page, "main/main/0", "each.count");
   await keys(page, "3");
   await page.keyboard.press("Enter");
   await expect(editor(page)).toHaveCount(0);
-  await insert(page, `${outer}/body/0`, "for");
-  // The variable is no field: the start and the stop are, and the stop has the keyboard.
+  await insert(page, `${outer}/body/0`, "each.count");
+  // The variable is no field: the values are, and they have the keyboard.
   const fields = editor(page).locator("[data-value-line]");
-  await expect(fields).toHaveCount(2);
-  await expect(fields.last()).toBeFocused();
+  await expect(fields).toHaveCount(1);
+  await expect(fields.first()).toBeFocused();
   await expect(editor(page).getByTestId("editor-lines")).toContainText("j");
   await keys(page, "2");
   await page.keyboard.press("Enter");
-  await expect(chart(page)).toContainText("j < 2");
+  await expect(chart(page)).toContainText("next in range(2)");
   await page.getByTestId("tab-python").click();
   await expect(page.getByTestId("python-code")).toContainText("for i in range(3):");
   await expect(page.getByTestId("python-code")).toContainText("    for j in range(2):");
@@ -618,23 +615,29 @@ test("Tab and Shift+Tab go round the editor's controls through the editor itself
 
 test("← at a field's start and → at its end move to the field beside", async ({ page }) => {
   await seedProgress(page, {});
-  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  const assign = {
+    id: "arw-asgn-001",
+    type: "assign",
+    target: { id: "arw-tgt0-001", type: "var", name: "x" },
+    value: { id: "arw-one0-001", type: "num", value: 1, float: false, raw: "1" },
+  };
+  await seedProgram(page, "fizzbuzz", createStoredProgram([assign]));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-owner="fzb-loop-001"] [data-block-slot="start"]').first().click();
+  await page.locator('[data-owner="arw-asgn-001"] [data-block-slot="target"]').first().click();
   const fields = editor(page).locator("[data-value-line]");
   const caret = (index: number) =>
     fields
       .nth(index)
       .evaluate((field: HTMLInputElement) => [field.selectionStart, field.selectionEnd]);
-  // The start opens selected; → first clears the selection, as in a text field.
+  // The target opens selected; → first clears the selection, as in a text field.
   await expect(fields.nth(0)).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(fields.nth(0)).toBeFocused();
-  // At the end, → goes to the start of the stop.
+  // At the end, → goes to the start of the value.
   await page.keyboard.press("ArrowRight");
   await expect(fields.nth(1)).toBeFocused();
   expect(await caret(1)).toEqual([0, 0]);
-  // At the start, ← goes back to the end of the start.
+  // At the start, ← goes back to the end of the target.
   await page.keyboard.press("ArrowLeft");
   await expect(fields.nth(0)).toBeFocused();
   expect(await caret(0)).toEqual([1, 1]);

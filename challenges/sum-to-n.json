@@ -17,15 +17,15 @@
     { "inputs": { "n": 1 }, "expect": { "variables": { "total": 1 } } }
   ],
   "hints": [
-    { "en": "Use a **for** block, which counts a variable through a range of whole numbers." },
+    { "en": "Use a **Count loop**, which takes a variable through a range of whole numbers." },
     {
-      "en": "Start `i` at 1 and stop at `n + 1`: the check `i < n + 1` leaves the stop out, so `i` takes 1, 2, … up to `n`."
+      "en": "Count over `range(1, n + 1)`: a range leaves its stop out, so `i` takes 1, 2, … up to `n`."
     },
     { "en": "Before the loop add `total ← 0`, and inside it `total ← total + i`." }
   ],
-  "takeaway": { "en": "A **for** loop added each number to a running total." },
+  "takeaway": { "en": "A **Count loop** added each number to a running total." },
   "solution": {
-    "version": 1,
+    "version": 2,
     "title": "Sum to n",
     "challengeId": "sum-to-n",
     "inputs": [{ "name": "n", "kind": "number" }],
@@ -40,15 +40,28 @@
       },
       {
         "id": "sum-loop-001",
-        "type": "for",
+        "type": "each",
         "var": { "id": "sum-lvar-001", "type": "var", "name": "i" },
-        "start": { "id": "sum-one0-001", "type": "num", "value": 1, "float": false, "raw": "1" },
-        "stop": {
-          "id": "sum-stop-001",
-          "type": "binop",
-          "op": "+",
-          "left": { "id": "sum-nvar-001", "type": "var", "name": "n" },
-          "right": { "id": "sum-one0-002", "type": "num", "value": 1, "float": false, "raw": "1" }
+        "values": {
+          "id": "sum-rang-001",
+          "type": "call",
+          "fn": "range",
+          "args": [
+            { "id": "sum-one0-001", "type": "num", "value": 1, "float": false, "raw": "1" },
+            {
+              "id": "sum-stop-001",
+              "type": "binop",
+              "op": "+",
+              "left": { "id": "sum-nvar-001", "type": "var", "name": "n" },
+              "right": {
+                "id": "sum-one0-002",
+                "type": "num",
+                "value": 1,
+                "float": false,
+                "raw": "1"
+              }
+            }
+          ]
         },
         "body": [
           {

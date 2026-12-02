@@ -3,7 +3,7 @@ import { emit } from "@/python/emit";
 import { ast, runAll, varData, hints } from "./testing";
 import { blockNotation } from "./registry";
 
-const { brk, for_, assign, num, v, while_, bool, program } = ast;
+const { brk, each, range, assign, num, v, while_, bool, program } = ast;
 
 describe("break (blocks.md)", () => {
   it("emits `break`", () => {
@@ -14,8 +14,8 @@ describe("break (blocks.md)", () => {
     const result = runAll(
       program([
         assign("outer", num(0)),
-        for_("i", num(0), num(3), [
-          for_("j", num(0), num(3), [brk(), assign("outer", num(99))]),
+        each("i", range(num(3)), [
+          each("j", range(num(3)), [brk(), assign("outer", num(99))]),
           assign("outer", v("i")),
         ]),
       ]),

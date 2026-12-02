@@ -1,17 +1,28 @@
 // The interpreter. Blocks own their semantics; this file
 // owns frames, dispatch, counting, limits, and the Runner contract.
 import { inputValue, toValue } from "@/lang/data";
-import type { Data, Expr, Heap, Name, NodeId, Program, Stmt, Value } from "@/lang/types";
+import type { Data, Expr, Heap, HeapId, Name, NodeId, Program, Stmt, Value } from "@/lang/types";
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import type { ExprRunner, RunContext, Signal, StmtRunner } from "@/blocks/types";
 import { RuntimeFailure } from "./errors";
 import { createRandom } from "./random";
 import { setValueAt, valueAt } from "./refs";
-import { typeName } from "./values";
+import { getHeapEntry, typeName } from "./values";
 import type { Done, Event, Frame, Runner, RuntimeCode } from "./types";
 
 export const EVENT_LIMIT = 1_000_000;
+
 const CALL_DEPTH_LIMIT = 200;
+
+/** The items of the list at `ref`, its length read at each one, so a change in a loop changes the passes. */
+function* listItems(heap: Heap, ref: HeapId): Generator<Value, void, void> {
+  for (let i = 0; ; i += 1) {
+    const entry = getHeapEntry(heap, ref);
+    const item = entry.type === "list" ? entry.items[i] : undefined;
+    if (item === undefined) return;
+    yield item;
+  }
+}
 
 export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed: number): Runner {
   const heap: Heap = new Map();
@@ -41,6 +52,15 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
         if (signal) return signal;
       }
       return undefined;
+    },
+    *iterate(values, loop) {
+      const def = getBlockDef(registryKey(values));
+      if (def.iterate) return yield* def.iterate(values, ctx);
+      const value = yield* ctx.eval(values);
+      // oxlint-disable-next-line no-misused-spread -- Python takes code points, as the spread does
+      if (value.t === "str") return [...value.v].map((v): Value => ({ t: "str", v })).values();
+      if (value.t !== "list") return ctx.valueError(loop, value);
+      return listItems(heap, value.ref);
     },
     *locate(target, at) {
       const def = getBlockDef(registryKey(target));
@@ -92,7 +112,7 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
     fail(nodeId: NodeId, code: RuntimeCode, params = {}) {
       throw new RuntimeFailure(nodeId, code, params);
     },
-    // The operation is named by the expression's registry key; a message writes its label.
+    // The operation is named by the block's registry key; a message writes its label.
     valueError(block, value) {
       return ctx.fail(block.id, "E_VALUE", { op: registryKey(block), type: typeName(value) });
     },

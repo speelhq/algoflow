@@ -65,7 +65,9 @@ function Entries({ place, done }: { place: Place; done: () => void }) {
                   {entry.notation !== undefined && (
                     <>
                       {" "}
-                      <span className="ml-1 font-mono text-muted-foreground">{entry.notation}</span>
+                      <span className="ml-1 font-mono">
+                        <Spans spans={entry.notation} />
+                      </span>
                     </>
                   )}
                 </span>

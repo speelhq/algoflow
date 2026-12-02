@@ -10,7 +10,7 @@ import {
   assignmentText,
   exprSpans,
   exprText,
-  generatedSpans,
+  loopPartSpans,
   inputSpans,
   joinSpans,
   placeholderValue,
@@ -34,7 +34,8 @@ const {
   not,
   v,
   print,
-  for_,
+  each,
+  range,
   if_,
   while_,
   call,
@@ -96,9 +97,9 @@ describe("notationTokens and placeholderValue", () => {
     expect(placeholderValue(call("max", left), "b")).toBeUndefined();
     expect(placeholderValue(print(left), "args")).toEqual({ role: "exprs", items: [left] });
     // A loop's variable is a target, held as the expression it is.
-    const loop = for_("i", num(0), num(3), []);
+    const loop = each("i", range(num(3)), []);
     expect(placeholderValue(loop, "var")).toMatchObject({ role: "expr", expr: { name: "i" } });
-    expect(placeholderValue(for_("i", num(0), num(3), []), "body")).toBeUndefined();
+    expect(placeholderValue(each("i", range(num(3)), []), "body")).toBeUndefined();
   });
 });
 
@@ -195,9 +196,8 @@ describe("notation", () => {
       ["value", "value"],
     ]);
     expect(holdsDraft(assign("total", empty()))).toBe(true);
-    // A counted loop's stop, which its notation (its init) does not write, counts too.
-    expect(holdsDraft(for_("i", num(0), empty(), []))).toBe(true);
-    expect(holdsDraft(for_("i", num(0), num(3), []))).toBe(false);
+    expect(holdsDraft(each("x", empty(), []))).toBe(true);
+    expect(holdsDraft(each("i", range(num(3)), []))).toBe(false);
   });
 
   it("writes a draft as its text, a brace included, and a statement that holds one shows it", () => {
@@ -209,11 +209,12 @@ describe("notation", () => {
   });
 
   it("writes a statement's empty slot as the slot's hint, a loop's empty variable as any other", () => {
-    const loop = ast.forTo(empty(), num(0), num(3), []);
+    const loop = ast.eachTo(empty(), range(num(3)), []);
     expect(notationSpans(loop, P)).toEqual([
+      { text: "for " },
       { text: "variable", hint: true, slot: "var" },
-      { text: " ← " },
-      { text: "0", slot: "start" },
+      { text: " in " },
+      { text: "range(3)", slot: "values" },
     ]);
     expect(holdsDraft(loop)).toBe(true);
     // A print with no value draws nothing for its values (`editor.md`, Value line, Empty slots).
@@ -253,7 +254,7 @@ describe("notation", () => {
   });
 });
 
-describe("diamonds and generated chart nodes", () => {
+describe("diamonds and a loop's check and take", () => {
   it("a diamond's text is its condition without ?, or its hint while it is empty", () => {
     const lines = (cond: Expr) => conditionLines(if_(cond, []), P).map(joinSpans);
     expect(lines(parseExpr("i % 15 == 0"))).toEqual(["i % 15 == 0"]);
@@ -324,15 +325,23 @@ describe("diamonds and generated chart nodes", () => {
     expect(comparisons("(a < b or c) and d < e")).toEqual([undefined, "d < e"]);
   });
 
-  it("a counted loop's generated chart nodes carry the loop's own slots", () => {
-    const loop = for_("i", num(1), bin("+", v("n"), num(1)), []);
-    const generatedText = (which: "init" | "check" | "update") =>
-      joinSpans(generatedSpans(loop, which, P));
-    expect(generatedText("init")).toBe("i ← 1");
-    // The check is drawn as every diamond's condition is, without `?`.
-    expect(generatedText("check")).toBe("i < n + 1");
-    expect(generatedText("update")).toBe("i ← i + 1");
-    expect(notationText(loop, P)).toBe("i ← 1");
+  it("a loop over values' check and take carry the loop's own slots (blocks.md, Flow)", () => {
+    const loop = each("i", range(num(1), bin("+", v("n"), num(1))), []);
+    const check = loopPartSpans(loop, "check", P);
+    // The check is drawn as every diamond's condition is, without `?`, its values on one line.
+    expect(joinSpans(check)).toBe("next in range(1, n + 1)");
+    // Clicking any part of the values opens the loop's editor on them (`chart.md`, Selection and keys).
+    expect(check.filter((span) => span.slot === "values").map((span) => span.text)).toEqual([
+      "range(1, ",
+      "n",
+      " + 1)",
+    ]);
+    expect(loopPartSpans(loop, "take", P)).toEqual([
+      { text: "i", slot: "var", variable: true },
+      { text: " ← next" },
+    ]);
+    expect(notationText(loop, P)).toBe("for i in range(1, n + 1)");
+    expect(loopPartSpans(if_(v("ok"), []), "check", P)).toEqual([]);
   });
 
   it("an Input chart node's name is a variable", () => {
