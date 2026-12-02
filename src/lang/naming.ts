@@ -2,7 +2,8 @@
 // loop takes, by how deep it sits, the first of its names that no loop around it and no other
 // variable of its routine has, and the uses of its variable inside it follow. A loop's variable is
 // visible only inside its body (`language.md`, Scope, Visibility), so no read outside a loop needs
-// a look. Registry-driven: a target slot's `names` and a block's `loop`, never a type.
+// a look. Registry-driven: a target slot's `names`, its block definition's `names()`, and whether
+// it is a loop, never a type.
 import {
   createVariable,
   getBlockDef,
@@ -34,9 +35,16 @@ import {
 
 type Bag = Record<string, unknown>;
 
-/** The slot of `stmt` whose variable the application names (`for`'s `var`), or undefined. */
+/** The slot of `stmt` whose variable the application names (`each`'s `var`), or undefined. */
 function findNamedSlot(stmt: Stmt): NamedSlot | undefined {
   return getBlockDef(registryKey(stmt)).slots.find(isNamedSlot);
+}
+
+/** The names that the block definition of `loop` gives its variable at `loop`'s values. */
+function getLoopNames(loop: Stmt): readonly Name[] {
+  const names = getBlockDef(registryKey(loop)).names?.(loop);
+  if (!names) throw new Error(`${registryKey(loop)} gives its variable no names`);
+  return names;
 }
 
 /**
@@ -126,7 +134,9 @@ export function nameLoops(program: Program, stmts: Iterable<Stmt>): Program {
       ...otherNames(program, scope.routine),
       ...outsideReads(scope.stmt, owners),
     ]);
-    const free = slot.names.find((each) => !taken.has(each) && !isDefinitionName(program, each));
+    const free = getLoopNames(scope.stmt).find(
+      (each) => !taken.has(each) && !isDefinitionName(program, each),
+    );
     if (free !== undefined && free !== name) given.set(scope.stmt.id, free);
   }
   if (given.size === 0) return program;

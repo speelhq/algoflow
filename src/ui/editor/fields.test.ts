@@ -20,7 +20,7 @@ import {
   findFieldValue,
 } from "./fields";
 
-const { assign, assignTo, print, for_, num, v, exprStmt, ret, bin, draft } = ast;
+const { assign, assignTo, print, each, range, num, v, exprStmt, ret, bin, draft } = ast;
 
 describe("fieldLabel", () => {
   it("names a field by the block's label and the slot's name", () => {
@@ -28,7 +28,7 @@ describe("fieldLabel", () => {
     const field = (slot: string) => ({ slot, role: "expr" as const });
     expect(fieldLabel(set, field("value"))).toBe("Assign, value");
     expect(fieldLabel(print(v("total")), field("args"))).toBe("Print, values");
-    expect(fieldLabel(for_("i", num(0), num(3), []), field("stop"))).toBe("For loop, stop");
+    expect(fieldLabel(each("i", range(num(3)), []), field("values"))).toBe("For loop, values");
     expect(fieldLabel(exprStmt(ast.call("max", v("a"), num(1))), field("expr"))).toBe("Call, call");
   });
 });
@@ -43,16 +43,10 @@ describe("the lines the editor shows (blocks.md, Editor lines)", () => {
       ),
     ]);
 
-  it("are a for's start and condition, its variable drawn as text and its bounds fields", () => {
-    const loop = for_("i", num(1), v("n"), []);
-    expect(readLines(loop)).toEqual([
-      ["line.start", "={var}", " ← ", "{start}"],
-      ["line.condition", "={var}", " < ", "{stop}"],
-    ]);
-    expect(stmtFields(loop)).toEqual([
-      { slot: "start", role: "expr" },
-      { slot: "stop", role: "expr" },
-    ]);
+  it("are a loop's one line, its variable drawn as text and its values one field", () => {
+    const loop = each("i", range(num(1), v("n")), []);
+    expect(readLines(loop)).toEqual([["label", "={var}", " in ", "{values}"]]);
+    expect(stmtFields(loop)).toEqual([{ slot: "values", role: "expr" }]);
   });
 
   it("gives the field beside one in reading order, and none past either end", () => {
@@ -110,10 +104,10 @@ describe("a target", () => {
   });
 
   it("opens a block the block menu has just inserted on its first draft, else its first field", () => {
-    // A new loop opens on its stop, not on its start, which holds `0`.
-    const fresh = getBlockDef("for").create() as Stmt;
+    // A new count loop opens on its values, which hold `range()`.
+    const fresh = getBlockDef("each").create() as Stmt;
     expect(startField(fresh, stmtFields(fresh), null, true)).toEqual({
-      slot: "stop",
+      slot: "values",
       role: "expr",
     });
     const call = exprStmt(ast.call("abs", v("n")));

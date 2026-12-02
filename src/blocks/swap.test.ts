@@ -4,7 +4,7 @@ import type { Data, Stmt } from "@/lang/types";
 import { ast, eventTypes, runAll, varData, createProgramWithInputs, hints } from "./testing";
 import { blockNotation } from "./registry";
 
-const { assign, bin, for_, item, num, swap, v, program } = ast;
+const { assign, bin, each, range, item, num, swap, v, program } = ast;
 const runWith = (values: Record<string, Data>, main: Stmt[]) => {
   const made = createProgramWithInputs(values, main);
   return runAll(made.program, made.inputs);
@@ -112,7 +112,7 @@ describe("swap, errors", () => {
 
   it("a variable never assigned → E_UNDEFINED at the statement", () => {
     const stmt = swap(v("i"), v("x"));
-    const result = runAll(program([for_("i", num(0), num(0), []), assign("x", num(1)), stmt]));
+    const result = runAll(program([each("i", range(num(0)), []), assign("x", num(1)), stmt]));
     expect(result.done).toMatchObject({
       type: "error",
       error: { nodeId: stmt.id, code: "E_UNDEFINED", params: { name: "i" } },

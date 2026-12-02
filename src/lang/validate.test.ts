@@ -13,7 +13,8 @@ const {
   bin,
   v,
   if_,
-  for_,
+  each,
+  range,
   while_,
   brk,
   cont,
@@ -55,7 +56,7 @@ describe("validate (language.md, Validation)", () => {
       },
     ]);
     expect(codes(createProgramWithInput([assign("x", num(0)), branch, use]))).toEqual([]);
-    const loop = for_("i", num(0), num(3), [assign("y", v("i"))]);
+    const loop = each("i", range(num(3)), [assign("y", v("i"))]);
     expect(codes(program([loop, print(v("y"))]))).toEqual(["E_DECLARE_FIRST"]);
   });
 
@@ -70,7 +71,7 @@ describe("validate (language.md, Validation)", () => {
         fix: "hoistAssign",
       },
     ]);
-    const nested = for_("i", num(0), num(2), [if_(v("c"), [assign("z", num(1))]), print(v("z"))]);
+    const nested = each("i", range(num(2)), [if_(v("c"), [assign("z", num(1))]), print(v("z"))]);
     expect(codes(createProgramWithInput([nested]))).toEqual(["E_DECLARE_FIRST"]);
   });
 
@@ -82,29 +83,29 @@ describe("validate (language.md, Validation)", () => {
     ]);
     const shadow = { id: "f0000000000g", name: "randint", params: [], body: [] };
     expect(codes(program([], { functions: [shadow] }))).toEqual(["E_DUPLICATE_NAME"]);
-    expect(codes(program([for_("randint", num(0), num(1), [])]))).toEqual(["E_DUPLICATE_NAME"]);
+    expect(codes(program([each("randint", range(num(1)), [])]))).toEqual(["E_DUPLICATE_NAME"]);
   });
 
   it("E_LOOP_VARIABLE_OUTSIDE: a loop's variable read outside its loop", () => {
     const after = print(v("i"));
-    expect(validate(program([for_("i", num(0), num(3), []), after]))).toEqual([
+    expect(validate(program([each("i", range(num(3)), []), after]))).toEqual([
       { nodeId: after.id, code: "E_LOOP_VARIABLE_OUTSIDE", params: { name: "i" } },
     ]);
-    expect(codes(program([for_("i", num(0), num(3), [print(v("i"))])]))).toEqual([]);
-    expect(codes(program([print(v("i")), for_("i", num(0), num(3), [])]))).toEqual([
+    expect(codes(program([each("i", range(num(3)), [print(v("i"))])]))).toEqual([]);
+    expect(codes(program([print(v("i")), each("i", range(num(3)), [])]))).toEqual([
       "E_LOOP_VARIABLE_OUTSIDE",
     ]);
     // A loop's variable is never first declared inside a compound statement (E_DECLARE_FIRST).
-    const held = createProgramWithInput([if_(v("c"), [for_("i", num(0), num(3), [])]), after]);
+    const held = createProgramWithInput([if_(v("c"), [each("i", range(num(3)), [])]), after]);
     expect(codes(held)).toEqual(["E_LOOP_VARIABLE_OUTSIDE"]);
     // An assignment of the loop's name inside an if reports E_DUPLICATE_NAME, and the read after
     // gets no E_DECLARE_FIRST, whose fix would insert one more variable of the loop's name.
     const taken = if_(v("c"), [assign("i", num(0))]);
-    const both = createProgramWithInput([taken, for_("i", num(0), num(3), []), after]);
+    const both = createProgramWithInput([taken, each("i", range(num(3)), []), after]);
     expect(codes(both)).toEqual(["E_DUPLICATE_NAME", "E_LOOP_VARIABLE_OUTSIDE"]);
     // A function doesn't see main's loops, so its read of their name has no variable.
     const fn = { id: "f0000000000f", name: "f", params: [], body: [ret(v("i"))] };
-    expect(codes(program([for_("i", num(0), num(3), [])], { functions: [fn] }))).toEqual([
+    expect(codes(program([each("i", range(num(3)), [])], { functions: [fn] }))).toEqual([
       "E_UNDEFINED",
     ]);
   });
@@ -114,28 +115,28 @@ describe("validate (language.md, Validation)", () => {
   });
 
   it("no other variable of a routine takes the name of one of its loop variables", () => {
-    const loop = () => for_("i", num(0), num(3), [assign("i", bin("+", v("i"), num(1)))]);
+    const loop = () => each("i", range(num(3)), [assign("i", bin("+", v("i"), num(1)))]);
     expect(codes(program([loop()]))).toEqual([]);
     expect(codes(program([assign("i", num(0)), loop()]))).toEqual(["E_DUPLICATE_NAME"]);
     expect(codes(program([loop(), assign("i", num(0))]))).toEqual(["E_DUPLICATE_NAME"]);
     const fn = { id: "f0000000000f", name: "f", params: ["i"], body: [loop()] };
     expect(codes(program([], { functions: [fn] }))).toEqual(["E_DUPLICATE_NAME"]);
-    expect(codes(program([for_("i", num(0), num(3), []), for_("i", num(0), num(3), [])]))).toEqual(
+    expect(codes(program([each("i", range(num(3)), []), each("i", range(num(3)), [])]))).toEqual(
       [],
     );
     // A loop's variable takes no input's name, nor the name of a loop around it.
-    const input = program([for_("n", num(0), num(3), [])], {
+    const input = program([each("n", range(num(3)), [])], {
       inputs: [{ name: "n", kind: "number" }],
     });
     expect(codes(input)).toEqual(["E_DUPLICATE_NAME"]);
-    expect(codes(program([for_("i", num(0), num(3), [for_("i", num(0), num(2), [])])]))).toEqual([
+    expect(codes(program([each("i", range(num(3)), [each("i", range(num(2)), [])])]))).toEqual([
       "E_DUPLICATE_NAME",
     ]);
   });
 
   it("E_DUPLICATE_NAME: a function that takes a loop variable's name reports it, and the loop doesn't", () => {
     const fn = { id: "f0000000000f", name: "i", params: [], body: [] };
-    const inMain = program([for_("i", num(0), num(3), [])], { functions: [fn] });
+    const inMain = program([each("i", range(num(3)), [])], { functions: [fn] });
     expect(validate(inMain)).toEqual([
       { nodeId: fn.id, code: "E_DUPLICATE_NAME", params: { name: "i" } },
     ]);
@@ -145,12 +146,12 @@ describe("validate (language.md, Validation)", () => {
       id: "f0000000000g",
       name: "g",
       params: [],
-      body: [for_("i", num(0), num(3), [])],
+      body: [each("i", range(num(3)), [])],
     };
     expect(validate(program([], { functions: [fn, other] }))).toEqual([
       { nodeId: fn.id, code: "E_DUPLICATE_NAME", params: { name: "i" } },
     ]);
-    expect(codes(program([for_("j", num(0), num(3), [])], { functions: [fn] }))).toEqual([]);
+    expect(codes(program([each("j", range(num(3)), [])], { functions: [fn] }))).toEqual([]);
   });
 
   it("functions see only their parameters and body", () => {
@@ -168,7 +169,7 @@ describe("validate (language.md, Validation)", () => {
   it("E_BAD_NAME: the name pattern, the reserved words", () => {
     for (const bad of ["Foo", "2x", "for", "len", "my-var"]) {
       expect(codes(program([assign(bad, num(1))])), bad).toContain("E_BAD_NAME");
-      expect(codes(program([for_(bad, num(0), num(1), [])])), bad).toContain("E_BAD_NAME");
+      expect(codes(program([each(bad, range(num(1)), [])])), bad).toContain("E_BAD_NAME");
     }
     expect(codes(program([assign("total_2", num(1))]))).toEqual([]);
     const fn = { id: "f0000000000f", name: "Twice", params: [], body: [] };
@@ -199,7 +200,7 @@ describe("validate (language.md, Validation)", () => {
     ]);
     expect(codes(createProgramWithInput([if_(v("c"), [cont()])]))).toEqual(["E_BREAK_OUTSIDE"]);
     expect(
-      codes(createProgramWithInput([for_("i", num(0), num(3), [if_(v("c"), [brk()]), cont()])])),
+      codes(createProgramWithInput([each("i", range(num(3)), [if_(v("c"), [brk()]), cont()])])),
     ).toEqual([]);
   });
 
@@ -249,7 +250,7 @@ describe("validate (language.md, Validation)", () => {
       { nodeId: hole.id, code: "E_EMPTY_SLOT", params: {} },
     ]);
     expect(codes(program([if_(empty(), [])]))).toEqual(["E_EMPTY_SLOT"]);
-    expect(codes(program([ast.forTo(empty(), num(0), num(1), [])]))).toContain("E_EMPTY_SLOT");
+    expect(codes(program([ast.eachTo(empty(), range(num(1)), [])]))).toContain("E_EMPTY_SLOT");
     const unset = empty();
     expect(validate(program([ast.assignTo(unset, num(1))]))).toEqual([
       { nodeId: unset.id, code: "E_EMPTY_SLOT", params: {} },

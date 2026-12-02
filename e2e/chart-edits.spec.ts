@@ -117,8 +117,8 @@ test("a dragged chart node's ghost draws its spans as the chart node does", asyn
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
   const ghost = page.getByTestId("drag-ghost");
-  // A generated chart node, `i ← 1`, gray with its variable bold in the variable color.
-  for (const id of ["fzb-loop-001:init", "fzb-prnt-001"]) {
+  // A loop's take, `i ← next`, its variable bold in the variable color.
+  for (const id of ["fzb-loop-001:take", "fzb-prnt-001"]) {
     const drawn = await drawnSpans(node(page, id).locator("tspan"));
     await lift(page, id);
     await expect(ghost).toBeVisible();
@@ -127,14 +127,11 @@ test("a dragged chart node's ghost draws its spans as the chart node does", asyn
     await page.mouse.up();
     await expect(ghost).toHaveCount(0);
   }
-  const init = await drawnSpans(node(page, "fzb-loop-001:init").locator("tspan"));
+  const take = await drawnSpans(node(page, "fzb-loop-001:take").locator("tspan"));
   const print = await drawnSpans(node(page, "fzb-prnt-001").locator("tspan"));
-  expect(init.find((span) => span.text === "i")?.weight).toBe("600");
-  expect(init.find((span) => span.text === "i")?.color).toBe(
+  expect(take.find((span) => span.text === "i")?.weight).toBe("600");
+  expect(take.find((span) => span.text === "i")?.color).toBe(
     print.find((span) => span.text === "i")?.color,
-  );
-  expect(init.find((span) => span.text !== "i")?.color).not.toBe(
-    print.find((span) => span.text !== "i")?.color,
   );
 });
 

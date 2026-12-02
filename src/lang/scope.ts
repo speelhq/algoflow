@@ -2,8 +2,8 @@
 // Declaring a name before a compound statement), read from a program's structure: the variables
 // each statement declares, the variables visible at each statement and what declares them, the
 // loops that hold a statement, and whether a loop or a function holds a place.
-// Registry-driven: slots, `loop`, and regions, never a type.
-import { builtinKey, getBlockDef, hasBlockDef, registryKey } from "@/blocks/registry";
+// Registry-driven: slots, whether a block definition is a loop, and regions, never a type.
+import { builtinKey, getBlockDef, hasBlockDef, isLoopDef, registryKey } from "@/blocks/registry";
 import type {
   Block,
   Expr,
@@ -110,7 +110,7 @@ export type StatementScope = {
 
 /** Whether `stmt` is a loop: its body regions are loop bodies. */
 export function isLoop(stmt: Stmt): boolean {
-  return getBlockDef(registryKey(stmt)).loop === true;
+  return isLoopDef(getBlockDef(registryKey(stmt)));
 }
 
 /** The loops whose bodies hold the regions of `holder`, which the bodies of `loops` hold. */

@@ -12,6 +12,8 @@ export type RunView = {
   activeId: NodeId | null;
   lastEvent: StepEvent | null;
   taken: Record<NodeId, true>;
+  /** The loops with a pass since they were last entered: their takes are on the taken path. */
+  passed: Record<NodeId, true>;
   marks: Record<NodeId, boolean>;
   comparisons: Record<NodeId, Record<NodeId, boolean>>;
   breakpoint: NodeId | null;
@@ -32,8 +34,8 @@ export type Paint = {
 };
 
 /**
- * The chart node that stands for an owner: a counted loop's check, else a statement's own chart
- * node, or a function's `Start`.
+ * The chart node that stands for an owner: a loop over values' check, else a statement's own
+ * chart node, or a function's `Start`.
  */
 export function nodeFor(nodes: readonly ChartNode[], owner: NodeId): ChartNode | undefined {
   const own = nodes.filter((node) => node.owner === owner);
@@ -43,19 +45,21 @@ export function nodeFor(nodes: readonly ChartNode[], owner: NodeId): ChartNode |
   );
 }
 
-/** The current chart node: a counted loop's init on its `enter`, its check on its other events. */
+/** The current chart node: a loop over values' take on its `loop`, its check on its other events. */
 export function currentNode(chart: ChartLayout, view: RunView): string | null {
   if (view.activeId === null) return null;
   const owner = view.activeId;
-  const init = chart.nodes.find((node) => node.owner === owner && node.role === "init");
-  const entering = view.lastEvent?.type === "enter" && view.lastEvent.nodeId === owner;
-  if (init && entering) return init.id;
+  const take = chart.nodes.find((node) => node.owner === owner && node.role === "take");
+  const passing = view.lastEvent?.type === "loop" && view.lastEvent.nodeId === owner;
+  if (take && passing) return take.id;
   return nodeFor(chart.nodes, owner)?.id ?? null;
 }
 
 function isTaken(node: ChartNode, view: RunView): boolean {
   if (node.role === "start" || node.role === "input") return true;
   if (node.role === "end") return view.finished;
+  // A loop's take is on the path once a pass has started, so a loop with no pass leaves it off.
+  if (node.role === "take") return node.owner !== null && node.owner in view.passed;
   return node.owner !== null && node.owner in view.taken;
 }
 

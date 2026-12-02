@@ -86,22 +86,22 @@ export type Slot =
        */
       stores?: string;
       /**
-       * The names the application gives the variable it holds, which the learner never names
-       * (`for`'s): one free at its place (`language.md`, Edits, Loop variables).
+       * The application names the variable it holds from the block definition's `names()`, and
+       * the learner never names it (`each`'s; `language.md`, Edits, Loop variables).
        */
-      names?: readonly [Name, ...Name[]];
+      names?: true;
     })
   | (Hinted & { name: string; role: "exprs" })
   | { name: string; role: "name" | "body" | "literal" | "operator" };
 
 export type SlotRole = Slot["role"];
 
-/** A target slot whose variable the application names, with its names (`blocks.md`, Slots). */
-export type NamedSlot = Extract<Slot, { role: "target" }> & { names: readonly [Name, ...Name[]] };
+/** A target slot whose variable the application names (`blocks.md`, Slots). */
+export type NamedSlot = Extract<Slot, { role: "target" }> & { names: true };
 
 /** Whether the application names the variable that `slot` holds, which is then no field. */
 export function isNamedSlot(slot: Slot): slot is NamedSlot {
-  return slot.role === "target" && slot.names !== undefined;
+  return slot.role === "target" && slot.names === true;
 }
 
 /** The groups of the value list, in its order. */
@@ -135,6 +135,12 @@ export type RunContext = {
   heap: Heap;
   eval(expr: Expr): Generator<Event, Value, void>;
   exec(body: Stmt[]): Generator<Event, Signal, void>;
+  /**
+   * The values that `loop` takes from `values`, one at a time: a builtin's `iterate`, a list's
+   * items read live, or a text's characters; `E_VALUE` for any other value (`language.md`,
+   * Semantics, Loops).
+   */
+  iterate(values: Expr, loop: Stmt): Generator<Event, Iterator<Value>, void>;
   /** The place of `target`, found by its block's `locate`; its errors carry `at`. */
   locate(target: Expr, at: NodeId): Generator<Event, Ref, void>;
   /**
@@ -148,7 +154,7 @@ export type RunContext = {
   call(fn: Name, args: Value[], nodeId: NodeId): Generator<Event, Value, void>;
   fail(nodeId: NodeId, code: RuntimeCode, params?: Record<string, string | number>): never;
   /** `E_VALUE`: the operation of `block` does not take a value of this type. */
-  valueError(block: Expr, value: Value): never;
+  valueError(block: Stmt | Expr, value: Value): never;
   /** `E_NUMBER_TEXT`: the operation of `block` cannot read this text as its number. */
   textError(block: Expr, text: string): never;
   random: { int(a: number, b: number): number };
@@ -185,21 +191,24 @@ export type EmitContext = {
 // ---------------------------------------------------------------- chart form
 
 /**
- * How the chart draws a block definition's blocks: the slot of the condition its diamond asks and its body regions
- * by slot name (a branch, a checked loop, a counted loop with the texts of its generated chart nodes),
- * or where its edge jumps to (out of the innermost loop, or into its next pass).
+ * How the chart draws a block definition's blocks, by slot name: a branch's condition and
+ * regions, a checked loop's condition and body, a loop over values' variable, values, and body,
+ * whose check and take the chart writes from them; or where its edge jumps to (out of the
+ * innermost loop, or into its next pass).
  */
 export type ChartForm =
   | { branch: { cond: string; yes: string; no: string } }
   | { checked: { cond: string; body: string } }
-  | { counted: Counted }
+  | { each: { var: string; values: string; body: string } }
   | { jump: "exit" | "next" };
 
-/** A counted loop's body slot, and the texts of its generated chart nodes with `{slot}` placeholders. */
-export type Counted = { body: string; init: string; check: string; update: string };
+/** Whether `def` is a loop: its body is a loop body, where `break` and `continue` go. */
+export function isLoopDef(def: BlockDef): boolean {
+  return def.chart !== undefined && ("checked" in def.chart || "each" in def.chart);
+}
 
-/** A counted loop's generated chart nodes. */
-export type Generated = "init" | "check" | "update";
+/** An entry of a statement's block menu entries (`blocks.md`, Statements). */
+export type MenuEntry = { name: string; create: () => Stmt };
 
 // ---------------------------------------------------------------- editor lines
 
@@ -230,11 +239,14 @@ export type BlockDef = {
   createZero?(block: Expr): Expr;
   /** For call-like expressions: what is called and with how many arguments. */
   callee?(block: Expr): Callee;
-  /** Its body regions are loop bodies (`break` / `continue` allowed inside). */
-  loop?: boolean;
   /** Where the statement may appear: inside a loop, or inside a function (validation). */
   requires?: "loop" | "function";
   create(): Stmt | Expr;
+  /**
+   * A statement's entries of the block menu, when it has more than one; label and help
+   * `block.<key>.<name>.label` / `.help`.
+   */
+  menu?: readonly MenuEntry[];
   run: StmtRunner | ExprRunner;
   python(block: Stmt | Expr, ctx: EmitContext): PyLine[] | string;
   /** The block's notation with `{slot}` placeholders, the same in every locale (Notation). */
@@ -252,8 +264,8 @@ export type BlockDef = {
   chart?: ChartForm;
   /** The kind of the expression, given the kinds of the expressions inside it. */
   yields?: (block: Expr, findKind: (expr: Expr) => Kind | undefined) => Kind | undefined;
-  /** A loop's: the kind of the variable its binding target names (`language.md`, Kinds). */
-  declares?: Kind;
+  /** A loop's: the names the application gives its variable (`blocks.md`, Slots). */
+  names?: (block: Stmt) => readonly [Name, ...Name[]];
   /** A builtin's: the kind of each value that a loop takes from it (`language.md`, Kinds). */
   items?: Kind;
   /** A builtin's: its values one at a time, where an `iterated` slot holds it. */
@@ -281,10 +293,12 @@ type Generic =
   | "locate"
   | "iterate";
 
-type StmtDef<K extends StmtType> = Omit<BlockDef, Generic | "lines"> & {
+type StmtDef<K extends StmtType> = Omit<BlockDef, Generic | "lines" | "names" | "menu"> & {
   /** Every statement declares its lines, none for one with no slot to fill. */
   lines: readonly EditorLine[];
   create(): TypedStmt<K>;
+  names?: (block: TypedStmt<K>) => readonly [Name, ...Name[]];
+  menu?: ReadonlyArray<{ name: string; create: () => TypedStmt<K> }>;
   run(block: TypedStmt<K>, ctx: RunContext): Generator<Event, Signal, void>;
   python(block: TypedStmt<K>, ctx: EmitContext): PyLine[];
   notation(block: TypedStmt<K>): string;

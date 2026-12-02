@@ -42,10 +42,14 @@ export async function seedPlayground(
 export function createDeclareFirstProgram(): Record<string, unknown> {
   const loop = {
     id: "dgn-loop-001",
-    type: "for",
+    type: "each",
     var: { id: "dgn-lvar-001", type: "var", name: "i" },
-    start: { id: "dgn-zero-001", type: "num", value: 0, float: false, raw: "0" },
-    stop: { id: "dgn-stop-001", type: "num", value: 3, float: false, raw: "3" },
+    values: {
+      id: "dgn-rang-001",
+      type: "call",
+      fn: "range",
+      args: [{ id: "dgn-stop-001", type: "num", value: 3, float: false, raw: "3" }],
+    },
     body: [
       {
         id: "dgn-sets-001",
@@ -65,5 +69,5 @@ export function createDeclareFirstProgram(): Record<string, unknown> {
 
 /** A stored program for problem id with main as given (opening the problem restores challengeId and inputs). */
 export function createStoredProgram(main: unknown[]): Record<string, unknown> {
-  return { version: 1, title: "", inputs: [], classes: [], functions: [], main };
+  return { version: 2, title: "", inputs: [], classes: [], functions: [], main };
 }

@@ -28,8 +28,8 @@ export type Moves = {
   accepts: (owner: NodeId, place: Place) => boolean;
 };
 
-/** The dragged chart node: its owner, and its text and grayness, which its ghost draws. */
-type Dragged = { owner: NodeId; spans: NotationSpan[]; generated: boolean };
+/** The dragged chart node: its owner, and its text, which its ghost draws. */
+type Dragged = { owner: NodeId; spans: NotationSpan[] };
 type Refusal = { edge: string; text: string };
 /** The owner being dragged, and the refused drop whose reason shows beside its connector. */
 export type DragState = { dragged: NodeId | null; refusal: Refusal | null };
@@ -38,7 +38,7 @@ export type DragState = { dragged: NodeId | null; refusal: Refusal | null };
 export function useNodeDrag(node: ChartNode, enabled: boolean) {
   const { setNodeRef, listeners } = useDraggable({
     id: node.id,
-    data: { owner: node.owner, spans: node.spans, generated: node.generated },
+    data: { owner: node.owner, spans: node.spans },
     // Only a statement's chart node moves: a function chart's `Start` has an owner, but stays.
     disabled: !enabled || node.owner === null || node.shape === "terminal",
   });
@@ -96,11 +96,7 @@ export function ChartDrag(props: {
   const start = (event: DragStartEvent) => {
     const data = event.active.data.current as Partial<Dragged> | undefined;
     if (data?.owner) {
-      setDragged({
-        owner: data.owner,
-        spans: data.spans ?? [],
-        generated: data.generated ?? false,
-      });
+      setDragged({ owner: data.owner, spans: data.spans ?? [] });
     }
   };
   const end = (event: DragEndEvent) => {
@@ -125,13 +121,9 @@ export function ChartDrag(props: {
       {children({ dragged: dragged?.owner ?? null, refusal })}
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          // A generated chart node's ghost has gray text, as the chart node has (`chart.md`, Shapes).
           <div
             data-testid="drag-ghost"
-            className={cn(
-              "rounded-lg border border-chart-line bg-background px-3 py-2 whitespace-pre font-mono shadow-md",
-              dragged.generated ? "text-muted-foreground" : "text-foreground",
-            )}
+            className="rounded-lg border border-chart-line bg-background px-3 py-2 whitespace-pre font-mono text-foreground shadow-md"
           >
             {dragged.spans.map((nodeSpan, i) => (
               <span

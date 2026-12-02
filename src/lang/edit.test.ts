@@ -23,9 +23,9 @@ import { emit } from "@/python/emit";
 import type { Data, Program, Stmt } from "./types";
 import { validate } from "./validate";
 
-const { assign, print, num, str, bin, v, if_, for_, call, exprStmt, program } = ast;
+const { assign, print, num, str, bin, v, if_, each, range, call, exprStmt, program } = ast;
 
-type For = Extract<Stmt, { type: "for" }>;
+type Each = Extract<Stmt, { type: "each" }>;
 
 function hasUniqueIds(p: Program): boolean {
   return !validate(p).some((d) => d.code === "E_DUPLICATE_ID");
@@ -38,7 +38,7 @@ function lines(p: Program, inputs: Record<string, Data> = {}): string[] {
 function createSample(): { p: Program; a: Stmt; loop: Stmt; inner: Stmt; b: Stmt } {
   const a = assign("x", num(1));
   const inner = assign("x", bin("+", v("x"), v("i")));
-  const loop = for_("i", num(0), num(3), [inner]);
+  const loop = each("i", range(num(3)), [inner]);
   const b = print(v("x"));
   return { p: program([a, loop, b]), a, loop, inner, b };
 }
@@ -248,7 +248,7 @@ describe("edit", () => {
   });
 
   it("hoistAssign declares a name that validate() refuses, which stays the learner's to fix", () => {
-    const loop = for_("i", num(0), num(3), [assign("myTotal", v("i"))]);
+    const loop = each("i", range(num(3)), [assign("myTotal", v("i"))]);
     const p = program([loop, print(v("myTotal"))]);
     expect(validate(p).map((d) => d.code)).toEqual(["E_BAD_NAME", "E_DECLARE_FIRST"]);
     const fixed = hoistAssign(p, loop.id, "myTotal");
@@ -258,7 +258,7 @@ describe("edit", () => {
 });
 
 describe("loop variables (language.md, Edits, Loop variables)", () => {
-  const createLoop = () => getBlockDef("for").create() as For;
+  const createLoop = () => getBlockDef("each").create() as Each;
   const at = (parent: string, index = 0) =>
     ({ parent, slot: parent === "main" ? "main" : "body", index }) as const;
 
@@ -266,15 +266,15 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
     let p = insertStmt(program([]), createLoop(), at("main"));
     const outer = p.main[0]!;
     p = insertStmt(p, createLoop(), at(outer.id));
-    const middle = (p.main[0] as For).body[0]!;
+    const middle = (p.main[0] as Each).body[0]!;
     p = insertStmt(p, createLoop(), at(middle.id));
     p = insertStmt(p, createLoop(), at("main", 1));
     expect(lines(p)).toEqual([
-      "for i in range(...):",
-      "    for j in range(...):",
-      "        for k in range(...):",
+      "for i in range():",
+      "    for j in range():",
+      "        for k in range():",
       "            pass",
-      "for i in range(...):",
+      "for i in range():",
       "    pass",
     ]);
   });
@@ -282,11 +282,11 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
   it("gives an inserted loop the first name that no input, parameter, or assignment has", () => {
     const made = createProgramWithInputs({ i: 3 }, [assign("j", num(0))]);
     const inMain = insertStmt(made.program, createLoop(), at("main", 1));
-    expect(unparse((inMain.main[1] as For).var)).toBe("k");
+    expect(unparse((inMain.main[1] as Each).var)).toBe("k");
     const withFn = addFunction(program([]), "f", ["i"]);
     const fn = withFn.functions[0]!;
     const inFn = insertStmt(withFn, createLoop(), at(fn.id));
-    expect(unparse((inFn.functions[0]!.body[0] as For).var)).toBe("j");
+    expect(unparse((inFn.functions[0]!.body[0] as Each).var)).toBe("j");
   });
 
   it("gives a loop no name that a function holds, which no variable can take", () => {
@@ -294,22 +294,21 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
     let p = insertStmt(withFn, createLoop(), at("main"));
     p = insertStmt(p, createLoop(), at(p.main[0]!.id));
     expect(lines(p).slice(-3)).toEqual([
-      "for i in range(...):",
-      "    for k in range(...):",
+      "for i in range():",
+      "    for k in range():",
       "        pass",
     ]);
   });
 
   it("keeps the name of a loop whose place leaves none of its names free", () => {
-    const slot = getBlockDef("for").slots[0];
-    const names = slot?.role === "target" ? (slot.names ?? []) : [];
+    const names = getBlockDef("each").names?.(createLoop()) ?? [];
     const p = program(names.map((name) => assign(name, num(0))));
     const next = insertStmt(p, createLoop(), at("main", names.length));
-    expect(unparse((next.main.at(-1) as For).var)).toBe("i");
+    expect(unparse((next.main.at(-1) as Each).var)).toBe("i");
   });
 
   it("keeps the name of an inserted loop whose own body reads its variable", () => {
-    const loop = for_("i", num(0), num(3), [print(v("i"))]);
+    const loop = each("i", range(num(3)), [print(v("i"))]);
     expect(lines(insertStmt(program([]), loop, at("main")))).toEqual([
       "for i in range(3):",
       "    print(i)",
@@ -317,9 +316,9 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
   });
 
   it("names a moved loop by how deep it sits, then each loop inside it, with each use inside", () => {
-    const outer = for_("i", num(0), num(3), [print(v("i"))]);
-    const inner = for_("j", num(0), num(2), [print(v("i"), v("j"))]);
-    const moved = for_("i", num(0), num(2), [inner, print(v("i"))]);
+    const outer = each("i", range(num(3)), [print(v("i"))]);
+    const inner = each("j", range(num(2)), [print(v("i"), v("j"))]);
+    const moved = each("i", range(num(2)), [inner, print(v("i"))]);
     const p = program([outer, moved]);
     expect(lines(moveStmt(p, moved.id, at(outer.id, 1)))).toEqual([
       "for i in range(3):",
@@ -329,10 +328,8 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
       "            print(j, k)",
       "        print(j)",
     ]);
-    const nested = program([
-      for_("i", num(0), num(3), [for_("j", num(0), num(2), [print(v("j"))])]),
-    ]);
-    const out = (nested.main[0] as For).body[0]!;
+    const nested = program([each("i", range(num(3)), [each("j", range(num(2)), [print(v("j"))])])]);
+    const out = (nested.main[0] as Each).body[0]!;
     expect(lines(moveStmt(nested, out.id, at("main", 1))).slice(2)).toEqual([
       "for i in range(2):",
       "    print(i)",
@@ -340,8 +337,8 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
   });
 
   it("gives a loop no name that its body reads from outside it", () => {
-    const inner = for_("j", num(0), num(2), [print(v("i"), v("j"))]);
-    const p = program([for_("i", num(0), num(3), [inner])]);
+    const inner = each("j", range(num(2)), [print(v("i"), v("j"))]);
+    const p = program([each("i", range(num(3)), [inner])]);
     const next = moveStmt(p, inner.id, at("main", 1));
     // The read of the outer i is left with no variable, so the moved loop keeps j rather than i.
     expect(lines(next).slice(2)).toEqual(["for j in range(2):", "    print(i, j)"]);
@@ -349,9 +346,9 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
   });
 
   it("counts a read of a loop that the same edit renames by the loop's new name", () => {
-    const inner = for_("k", num(0), num(2), [print(v("j"), v("k"))]);
-    const moved = for_("j", num(0), num(2), [inner]);
-    const p = program([for_("i", num(0), num(2), [moved])]);
+    const inner = each("k", range(num(2)), [print(v("j"), v("k"))]);
+    const moved = each("j", range(num(2)), [inner]);
+    const p = program([each("i", range(num(2)), [moved])]);
     expect(lines(moveStmt(p, moved.id, at("main", 1))).slice(2)).toEqual([
       "for i in range(2):",
       "    for j in range(2):",
@@ -360,8 +357,8 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
   });
 
   it("changes an assignment of a renamed variable inside the loop with it", () => {
-    const outer = for_("i", num(0), num(3), []);
-    const moved = for_("i", num(0), num(2), [assign("i", bin("+", v("i"), num(1))), print(v("i"))]);
+    const outer = each("i", range(num(3)), []);
+    const moved = each("i", range(num(2)), [assign("i", bin("+", v("i"), num(1))), print(v("i"))]);
     const next = moveStmt(program([outer, moved]), moved.id, at(outer.id));
     expect(lines(next)).toEqual([
       "for i in range(3):",
@@ -372,8 +369,8 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
   });
 
   it("gives a loop no name that a variable its body declares has", () => {
-    const outer = for_("i", num(0), num(3), []);
-    const moved = for_("i", num(0), num(2), [assign("j", bin("*", v("i"), num(2))), print(v("j"))]);
+    const outer = each("i", range(num(3)), []);
+    const moved = each("i", range(num(2)), [assign("j", bin("*", v("i"), num(2))), print(v("j"))]);
     const next = moveStmt(program([outer, moved]), moved.id, at(outer.id));
     expect(lines(next)).toEqual([
       "for i in range(3):",
@@ -383,8 +380,26 @@ describe("loop variables (language.md, Edits, Loop variables)", () => {
     ]);
   });
 
+  it("names a loop over a list x, then y inside it", () => {
+    const createListLoop = () => getBlockDef("each").menu?.[1]?.create() as Each;
+    let p = insertStmt(program([]), createListLoop(), at("main"));
+    p = insertStmt(p, createListLoop(), at(p.main[0]!.id));
+    expect(lines(p).slice(0, 2)).toEqual(["for x in ...:", "    for y in ...:"]);
+  });
+
+  it("setExpr names a loop's variable again when its values change between a list and a range, and only then", () => {
+    const loop = each("x", v("nums"), [print(v("x"))]);
+    const made = createProgramWithInputs({ nums: [1] }, [loop]);
+    const counted = setExpr(made.program, loop.id, "values", range(num(3)));
+    expect(lines(counted, { nums: [1] }).slice(1)).toEqual(["for i in range(3):", "    print(i)"]);
+    const again = setExpr(counted, loop.id, "values", range(num(5)));
+    expect(unparse((again.main[0] as Each).var)).toBe("i");
+    const listed = setExpr(counted, loop.id, "values", v("nums"));
+    expect(lines(listed, { nums: [1] }).slice(1)).toEqual(["for x in nums:", "    print(x)"]);
+  });
+
   it("renames a loop moved into another routine for a parameter that has its name", () => {
-    const loop = for_("i", num(0), num(2), [print(v("i"))]);
+    const loop = each("i", range(num(2)), [print(v("i"))]);
     const fn = { id: "fn0000000001", name: "f", params: ["i"], body: [] };
     const next = moveStmt(program([loop], { functions: [fn] }), loop.id, at(fn.id));
     expect(lines(next)).toEqual(["def f(i):", "    for j in range(2):", "        print(j)"]);

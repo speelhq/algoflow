@@ -3,7 +3,7 @@ import { unparse } from "@/python/emit";
 import { ast, evalExpr, runAll, createProgramWithInputs } from "./testing";
 import { blockNotation, createVariable } from "./registry";
 
-const { v, num, for_, print } = ast;
+const { v, each, range, print } = ast;
 
 describe("var (blocks.md)", () => {
   it("emits the name", () => {
@@ -24,7 +24,7 @@ describe("var (blocks.md)", () => {
 
   it("a variable never assigned → E_UNDEFINED at run time, which validation refuses first", () => {
     const read = v("i");
-    const made = createProgramWithInputs({ n: 0 }, [for_("i", num(0), v("n"), []), print(read)]);
+    const made = createProgramWithInputs({ n: 0 }, [each("i", range(v("n")), []), print(read)]);
     expect(runAll(made.program, made.inputs).done).toMatchObject({
       type: "error",
       error: { nodeId: read.id, code: "E_UNDEFINED", params: { name: "i" } },

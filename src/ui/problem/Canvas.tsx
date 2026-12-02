@@ -67,6 +67,7 @@ type ShownRun = Pick<
   | "difference"
   | "activeId"
   | "taken"
+  | "passed"
   | "marks"
   | "comparisons"
   | "breakpoint"
@@ -94,6 +95,7 @@ function useRunPaint(
       difference: s.difference,
       activeId: s.activeId,
       taken: s.taken,
+      passed: s.passed,
       marks: s.marks,
       comparisons: s.comparisons,
       breakpoint: s.breakpoint,
@@ -106,6 +108,7 @@ function useRunPaint(
       activeId: run.activeId,
       lastEvent: run.lastEvent,
       taken: run.taken,
+      passed: run.passed,
       marks: run.marks,
       comparisons: run.comparisons,
       breakpoint: run.breakpoint,

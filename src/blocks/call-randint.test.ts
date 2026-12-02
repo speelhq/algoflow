@@ -3,7 +3,7 @@ import { emit, unparse } from "@/python/emit";
 import { ast, evalExpr, runAll, varData } from "./testing";
 import { blockNotation } from "./registry";
 
-const { call, num, float, str, assign, for_, program } = ast;
+const { call, num, float, str, assign, each, range, program } = ast;
 
 describe("builtin randint (blocks.md)", () => {
   it("emits `random.randint(<a>, <b>)` and adds `import random`", () => {
@@ -15,7 +15,7 @@ describe("builtin randint (blocks.md)", () => {
 
   it("inclusive int draws, recorded in draws(), identical for the same seed", () => {
     const prog = program([
-      for_("i", num(0), num(50), [assign("d", call("randint", num(1), num(3)))]),
+      each("i", range(num(50)), [assign("d", call("randint", num(1), num(3)))]),
     ]);
     const a = runAll(prog, {}, 7);
     const b = runAll(prog, {}, 7);

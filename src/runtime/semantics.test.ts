@@ -27,7 +27,8 @@ const {
   assignTo,
   print,
   while_,
-  for_,
+  each,
+  range,
   call,
   exprStmt,
   if_,
@@ -200,14 +201,14 @@ describe("event rules", () => {
 
   it("events counts all events and loops counts loop events", () => {
     const result = runAll(
-      program([for_("i", num(0), num(3), [exprStmt(bin("<", v("i"), num(1)))])]),
+      program([each("i", range(num(3)), [exprStmt(bin("<", v("i"), num(1)))])]),
     );
     expect(result.done).toEqual({ type: "done", events: 1 + 3 * 3, loops: 3 });
   });
 
   it("the same program, inputs, and seed produce the same event sequence", () => {
     const prog = program([
-      for_("i", num(0), num(5), [assign("x", call("randint", num(0), num(9)))]),
+      each("i", range(num(5)), [assign("x", call("randint", num(0), num(9)))]),
     ]);
     expect(runAll(prog, {}, 3).events).toEqual(runAll(prog, {}, 3).events);
   });

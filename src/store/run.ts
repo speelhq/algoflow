@@ -13,7 +13,7 @@ import { canRun } from "@/lang/validate";
 import { blocksById, isStatement, getOwner } from "@/lang/scope";
 import { bodyStmts, conditionExprs, diamondConditions } from "@/lang/walk";
 import { clamp } from "@/lib/utils";
-import { getBlockDef, registryKey } from "@/blocks/registry";
+import { getBlockDef, isLoopDef, registryKey } from "@/blocks/registry";
 import { collectOutcome } from "@/runtime/outcome";
 import { run as startRunner } from "@/runtime/run";
 import type { Done, Runner, State } from "@/runtime/types";
@@ -53,6 +53,8 @@ export type RunState = {
   comparisons: Record<NodeId, Record<NodeId, boolean>>;
   /** The statements entered in the current pass (the taken path). */
   taken: Record<NodeId, true>;
+  /** The loops with a pass since they were last entered, whose take is on the taken path. */
+  passed: Record<NodeId, true>;
   breakpoint: NodeId | null;
   /** The chosen case, an index into the challenge's tests. */
   caseIndex: number;
@@ -188,13 +190,13 @@ function updateProjection(event: StepEvent): void {
   }
 }
 
-/** The loops among the statements with bodies, found by the registry's `loop` flag. */
+/** The loops among the statements with bodies, found by their block definitions (`isLoopDef`). */
 function loopBodies(program: Program, all: Map<NodeId, NodeId[]>): Map<NodeId, Set<NodeId>> {
   const blocks = blocksById(program);
   const found = new Map<NodeId, Set<NodeId>>();
   for (const [id, inside] of all) {
     const block = blocks.get(id);
-    if (block && getBlockDef(registryKey(block)).loop) found.set(id, new Set(inside));
+    if (block && isLoopDef(getBlockDef(registryKey(block)))) found.set(id, new Set(inside));
   }
   return found;
 }
@@ -315,6 +317,7 @@ export const useRun = create<RunState>()((set, get) => {
       marks: { ...p.marks },
       comparisons: { ...p.comparisons },
       taken: { ...p.taken },
+      passed: Object.fromEntries([...p.passes.keys()].map((id) => [id, true])),
       breakpoint,
       verdict: ended ? (findings?.verdict ?? null) : null,
       difference: watching ? (findings?.difference ?? null) : null,
@@ -381,6 +384,7 @@ export const useRun = create<RunState>()((set, get) => {
     marks: {},
     comparisons: {},
     taken: {},
+    passed: {},
     breakpoint: null,
     caseIndex: 0,
     verdict: null,

@@ -5,7 +5,7 @@ import { isParseError, parse } from "@/python/parse";
 import { dataKind, exprKind, firstSetters, variableKinds } from "./kinds";
 import type { Expr, Kind } from "./types";
 
-const { assign, num, str, v, for_, print, program } = ast;
+const { assign, num, str, v, each, range, print, program } = ast;
 
 function parseExpr(python: string): Expr {
   const parsed = parse(python);
@@ -96,10 +96,10 @@ describe("kinds", () => {
       [
         assign("total", num(0)),
         assign("total", str("now text")),
-        for_("i", num(0), v("n"), [assign("twice", ast.bin("*", v("i"), num(2)))]),
+        each("i", range(v("n")), [assign("twice", ast.bin("*", v("i"), num(2)))]),
         assign("unknown", ast.call("f", num(1))),
         assign("copy", v("total")),
-        for_("k", num(0), num(2), []),
+        each("k", range(num(2)), []),
         assign("k", str("x")),
       ],
       {

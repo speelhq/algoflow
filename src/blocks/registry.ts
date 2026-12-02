@@ -20,7 +20,7 @@ import type { Category } from "./categories";
 import { continueStmt } from "./continue";
 import { draft } from "./draft";
 import { exprStmt } from "./expr";
-import { forStmt } from "./for";
+import { each } from "./each";
 import { ifStmt } from "./if";
 import { index } from "./index";
 import { list } from "./list";
@@ -39,7 +39,7 @@ const ALL: BlockDef[] = [
   // statements
   assign,
   ifStmt,
-  forStmt,
+  each,
   whileStmt,
   breakStmt,
   continueStmt,
@@ -117,7 +117,7 @@ export function menuBlockDefs(category: Category): BlockDef[] {
 export { createAssignment } from "./assign";
 export { createDraft, createEmptyDraft } from "./draft";
 export { createVariable } from "./var";
-export { builtinKey, findBuiltinName, isNamedSlot, methodKey } from "./types";
+export { builtinKey, findBuiltinName, isLoopDef, isNamedSlot, methodKey } from "./types";
 export type {
   EditorLine,
   EmitContext,

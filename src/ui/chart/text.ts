@@ -15,7 +15,7 @@ import {
   findVariableName,
 } from "@/lang/walk";
 import { getBlockDef, registryKey, findSlot, blockNotation } from "@/blocks/registry";
-import type { Generated, BlockDef, Side } from "@/blocks/types";
+import type { BlockDef, Side } from "@/blocks/types";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
 import { str, writeValue } from "@/runtime/values";
 
@@ -38,13 +38,6 @@ export function notationTokens(template: string): NotationToken[] {
   }
   if (at < template.length) tokens.push({ text: template.slice(at) });
   return tokens;
-}
-
-/** A statement's notation with every slot written as its hint, as the block menu lists it. */
-export function notationWithHints(stmt: Stmt): string {
-  return notationTokens(blockNotation(stmt))
-    .map((token) => ("text" in token ? token.text : slotHint(stmt, token.placeholder)))
-    .join("");
 }
 
 /**
@@ -331,7 +324,7 @@ export function slotSpans(block: Block, name: string, program: Program): Notatio
   return spans().map((span) => ({ ...span, slot: name }));
 }
 
-/** A statement's notation, or a generated chart node's text, as spans, one or more per slot. */
+/** A statement's notation, or a loop's check or take, as spans, one or more per slot. */
 function stmtSpans(notation: string, block: Block, program: Program): NotationSpan[] {
   return filledSpans(notation, (name) => slotSpans(block, name, program));
 }
@@ -342,6 +335,18 @@ export function notationSpans(block: Block, program: Program): NotationSpan[] {
   return def.shape === "expr"
     ? exprSpans(block as Expr, program)
     : stmtSpans(def.notation(block), block, program);
+}
+
+/**
+ * A statement's notation, as the block menu lists the block it inserts: each slot that holds
+ * nothing written as its hint, an `exprs` slot with no item and an optional slot with no value
+ * included (`editor.md`, Block menu).
+ */
+export function notationWithHints(stmt: Stmt, program: Program): NotationSpan[] {
+  return filledSpans(blockNotation(stmt), (name) => {
+    const spans = slotSpans(stmt, name, program);
+    return spans.length > 0 ? spans : [{ text: slotHint(stmt, name), hint: true, slot: name }];
+  });
 }
 
 /** A block's notation as text. */
@@ -365,21 +370,26 @@ export const CHART_TEXT = {
   end: "End",
   /** An Input chart node: `Input n ← 15`. */
   input: "Input {assignment}",
+  /** A loop over values' check: `next in range(1, n + 1)` (`blocks.md`, Flow). */
+  check: "next in {values}",
+  /** A loop over values' take: `i ← next`. */
+  take: "{var} ← next",
 };
 
-/**
- * The text a counted loop's generated chart node draws, with the loop's `{slot}` placeholders; none
- * for another block.
- */
-export function generatedNotation(block: Block, which: Generated): string | undefined {
-  const chart = getBlockDef(registryKey(block)).chart;
-  return chart && "counted" in chart ? chart.counted[which] : undefined;
-}
+/** The texts of a loop over values' chart nodes other than its body. */
+export type LoopPart = "check" | "take";
 
-/** A counted loop's generated chart node as spans, its slots being the loop's; none for another. */
-export function generatedSpans(block: Block, which: Generated, program: Program): NotationSpan[] {
-  const notation = generatedNotation(block, which);
-  return notation === undefined ? [] : stmtSpans(notation, block, program);
+/**
+ * A loop over values' check or take as spans, its `{values}` and `{var}` the slots that the
+ * block definition's `each` names; none for another block.
+ */
+export function loopPartSpans(block: Block, part: LoopPart, program: Program): NotationSpan[] {
+  const chart = getBlockDef(registryKey(block)).chart;
+  if (!chart || !("each" in chart)) return [];
+  const { values, var: target } = chart.each;
+  return filledSpans(CHART_TEXT[part], (name) =>
+    slotSpans(block, name === "values" ? values : target, program),
+  );
 }
 
 /**

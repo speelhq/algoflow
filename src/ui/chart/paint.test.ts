@@ -5,11 +5,11 @@ import { estimatedWidth } from "./layout";
 import { currentNode, paint, type RunView } from "./paint";
 import { getLayout } from "./testing";
 
-const { bin, for_, if_, num, print, str, v, program } = ast;
+const { bin, each, range, if_, num, print, str, v, program } = ast;
 
 const yes = print(str("zero"));
 const branch = if_(bin("==", v("i"), num(0)), [yes], [print(v("i"))]);
-const loop = for_("i", num(0), num(3), [branch]);
+const loop = each("i", range(num(3)), [branch]);
 const after = print(str("done"));
 const chart = getLayout(program([loop, after]), {
   routine: "main",
@@ -26,6 +26,7 @@ function view(partial: Partial<RunView>): RunView {
     activeId: null,
     lastEvent: null,
     taken: {},
+    passed: {},
     marks: {},
     comparisons: {},
     breakpoint: null,
@@ -34,11 +35,11 @@ function view(partial: Partial<RunView>): RunView {
 }
 
 describe("currentNode", () => {
-  it("is a counted loop's init on its enter and its check on a pass", () => {
+  it("is a loop over values' check on its enter and its take on a pass", () => {
     const enter = view({ activeId: loop.id, lastEvent: { type: "enter", nodeId: loop.id } });
-    expect(currentNode(chart, enter)).toBe(findNodeId(loop.id, "init"));
+    expect(currentNode(chart, enter)).toBe(findNodeId(loop.id, "check"));
     const pass = view({ activeId: loop.id, lastEvent: { type: "loop", nodeId: loop.id } });
-    expect(currentNode(chart, pass)).toBe(findNodeId(loop.id, "check"));
+    expect(currentNode(chart, pass)).toBe(findNodeId(loop.id, "take"));
   });
 
   it("is the statement's own chart node otherwise, and none before the first step", () => {
@@ -66,6 +67,14 @@ describe("paint", () => {
     expect(p.marks.get(findNodeId(loop.id, "check") ?? "")).toBe(true);
   });
 
+  it("puts a loop's take on the path only once a pass has started", () => {
+    const take = findNodeId(loop.id, "take") ?? "";
+    const entered = { [loop.id]: true } as const;
+    expect(paint(chart, view({ taken: entered })).takenNodes.has(take)).toBe(false);
+    const passing = view({ taken: entered, passed: entered, marks: { [loop.id]: true } });
+    expect(paint(chart, passing).takenNodes.has(take)).toBe(true);
+  });
+
   it("gives a diamond's chart node the marks of its condition's comparisons", () => {
     const results = { comparison: true };
     const p = paint(chart, view({ comparisons: { [branch.id]: results } }));
@@ -84,8 +93,8 @@ describe("paint", () => {
   });
 
   it("takes a loop's No edge into a following loop's first chart node once control is there", () => {
-    const first = for_("i", num(0), num(2), [print(v("i"))]);
-    const second = for_("j", num(0), num(2), [print(v("j"))]);
+    const first = each("i", range(num(2)), [print(v("i"))]);
+    const second = each("j", range(num(2)), [print(v("j"))]);
     const twice = getLayout(program([first, second]), {
       routine: "main",
       inputs: {},
@@ -102,7 +111,7 @@ describe("paint", () => {
 
   it("after a loop with a break, the No edge is taken unless the break reached the exit", () => {
     const stop = ast.brk();
-    const jumpy = for_("i", num(0), num(3), [if_(bin("==", v("i"), num(1)), [stop])]);
+    const jumpy = each("i", range(num(3)), [if_(bin("==", v("i"), num(1)), [stop])]);
     const next = print(str("done"));
     const drawn = getLayout(program([jumpy, next]), {
       routine: "main",

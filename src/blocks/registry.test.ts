@@ -4,14 +4,14 @@ import en from "@/i18n/en.json";
 import { flatten } from "@/i18n/flatten";
 import { CATEGORIES } from "./categories";
 import { BLOCK_DEFS } from "./registry";
-import { isNamedSlot, type BlockDef, type ChartForm } from "./types";
+import { isLoopDef, isNamedSlot, type BlockDef, type ChartForm } from "./types";
 
 const keys = new Set(Object.keys(flatten(en)));
 
 function regionsIn(chart: ChartForm): string[] {
   if ("branch" in chart) return [chart.branch.yes, chart.branch.no];
   if ("jump" in chart) return [];
-  return "checked" in chart ? [chart.checked.body] : [chart.counted.body];
+  return "checked" in chart ? [chart.checked.body] : [chart.each.body];
 }
 
 /** The slot a diamond's condition is in, for the forms that draw one. */
@@ -56,9 +56,9 @@ describe("registry", () => {
         slot.role === "target" && slot.binds ? [{ def, stores: slot.stores }] : [],
       ),
     );
-    expect(stored.map(({ def }) => def.key).toSorted()).toEqual(["assign", "for"]);
+    expect(stored.map(({ def }) => def.key).toSorted()).toEqual(["assign", "each"]);
     for (const { def, stores } of stored) {
-      if (def.loop) expect(stores, def.key).toBeUndefined();
+      if (isLoopDef(def)) expect(stores, def.key).toBeUndefined();
       else expect(def.slots.find((slot) => slot.name === stores)?.role, def.key).toBe("expr");
     }
     // Only a binding slot names what it stores.
@@ -105,8 +105,7 @@ describe("registry", () => {
     expect(rows).toEqual([
       "assign | label | {target} ← {value}",
       "if | line.condition | {cond}",
-      "for | line.start | {var} ← {start}",
-      "for | line.condition | {var} < {stop}",
+      "each | label | {var} in {values}",
       "while | line.condition | {cond}",
       "print | label | {args}",
       "expr | label | {expr}",
@@ -132,7 +131,7 @@ describe("registry", () => {
       for (const slot of def.slots) {
         const edited = slot.role === "expr" || slot.role === "target" || slot.role === "exprs";
         const times = placeholders.filter((name) => name === slot.name).length;
-        // A for's variable stands in both of its lines, drawn as text.
+        // A loop's variable that the application names is drawn as text, in no field.
         if (def.shape === "stmt" && edited && !isNamedSlot(slot))
           expect(times, `${def.key}.${slot.name}`).toBe(1);
       }
@@ -215,7 +214,7 @@ describe("registry", () => {
   it("a chart names the body slots of its block, and a diamond's condition an expr slot", () => {
     const drawn = [...BLOCK_DEFS.values()].filter((def) => def.chart);
     expect(new Set(drawn.map((def) => def.key))).toEqual(
-      new Set(["if", "while", "for", "break", "continue"]),
+      new Set(["if", "while", "each", "break", "continue"]),
     );
     for (const def of drawn) {
       const regions = def.chart ? regionsIn(def.chart) : [];
@@ -228,16 +227,25 @@ describe("registry", () => {
     }
   });
 
-  it("a counted loop's generated texts name only its own slots, and its notation is its init", () => {
+  it("a loop over values names its variable, values, and body slots, and its block definition gives the names", () => {
     for (const def of BLOCK_DEFS.values()) {
-      if (!def.chart || !("counted" in def.chart)) continue;
-      const { init, check, update } = def.chart.counted;
-      const named = [init, check, update].flatMap((text) =>
-        [...text.matchAll(/\{(\w+)\}/g)].map((found) => found[1]),
-      );
-      const slots = def.slots.map((slot) => slot.name);
-      for (const name of named) expect(slots, def.key).toContain(name);
-      expect(def.notation(def.create()), def.key).toBe(init);
+      if (!def.chart || !("each" in def.chart)) continue;
+      const { var: target, values } = def.chart.each;
+      const slot = (name: string) => def.slots.find((each) => each.name === name);
+      expect(slot(target), def.key).toMatchObject({ role: "target", binds: true, names: true });
+      expect(slot(values), def.key).toMatchObject({ role: "expr", iterated: true });
+      expect(def.names, def.key).toBeDefined();
+    }
+  });
+
+  it("a statement's menu entries have their labels and helps", () => {
+    for (const def of BLOCK_DEFS.values()) {
+      for (const entry of def.menu ?? []) {
+        for (const part of ["label", "help"]) {
+          const key = `block.${def.key}.${entry.name}.${part}`;
+          expect(keys.has(key), key).toBe(true);
+        }
+      }
     }
   });
 });

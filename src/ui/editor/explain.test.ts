@@ -9,7 +9,7 @@ import type { TextLine } from "./caret";
 import { explainEditor, explainLine, explainVariable, type ExplanationSpan } from "./explain";
 import type { LineContext } from "./choices";
 
-const { assign, num, bin, v, for_, print, empty, program } = ast;
+const { assign, num, bin, v, each, range, print, empty, program } = ast;
 
 const ctx: LineContext = {
   variables: ["i", "total", "n"],
@@ -34,7 +34,7 @@ const codeTexts = (spans: readonly ExplanationSpan[]) =>
 
 const target = print(empty());
 const p = program(
-  [assign("total", num(0)), for_("i", num(1), bin("+", v("n"), num(1)), [target])],
+  [assign("total", num(0)), each("i", range(num(1), bin("+", v("n"), num(1))), [target])],
   { inputs: [{ name: "n", kind: "number" }] },
 );
 
@@ -61,17 +61,19 @@ describe("explanation line", () => {
 
   it("a loop's variable first gets a value in the loop around the statement, not an earlier one", () => {
     const read = print(v("i"));
-    const p2 = program([for_("i", num(0), num(3), []), for_("i", num(5), num(8), [read])]);
+    const p2 = program([each("i", range(num(3)), []), each("i", range(num(5), num(8)), [read])]);
     expect(joinSpans(explainVariable(p2, read.id, "i"))).toBe(
-      "A number variable. It first gets a value in: i ← 5.",
+      "A number variable. It first gets a value in: for i in range(5, 8).",
     );
   });
 
   it("a variable: its kind and where it first gets a value; an input; a new name", () => {
     const variable = explainVariable(p, target.id, "i");
-    expect(joinSpans(variable)).toBe("A number variable. It first gets a value in: i ← 1.");
+    expect(joinSpans(variable)).toBe(
+      "A number variable. It first gets a value in: for i in range(1, n + 1).",
+    );
     // The statement is code, and the kind is a word.
-    expect(codeTexts(variable)).toEqual(["i ← 1"]);
+    expect(codeTexts(variable)).toEqual(["for i in range(1, n + 1)"]);
     expect(joinSpans(explainVariable(p, target.id, "total"))).toBe(
       "A number variable. It first gets a value in: total ← 0.",
     );

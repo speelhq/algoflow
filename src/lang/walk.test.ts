@@ -16,12 +16,12 @@ import {
   routineStmts,
 } from "./walk";
 
-const { assign, num, bin, v, if_, for_, while_, print, call, empty, draft, program } = ast;
+const { assign, num, bin, v, if_, each, range, while_, print, call, empty, draft, program } = ast;
 
 describe("draftSlots", () => {
   it("lists the drafts in a statement's slots, with their slots and their texts", () => {
     const variable = empty();
-    const loop = ast.forTo(variable, num(0), v("n"), []);
+    const loop = ast.eachTo(variable, range(v("n")), []);
     const item = empty();
     const typed = draft("abs(");
     const shown = print(num(1), item, typed);
@@ -60,7 +60,7 @@ describe("findCondition, diamondConditions, and conditionExprs", () => {
     const asked = v("ok");
     const branch = if_(asked, []);
     const loop = while_(bin("<", v("i"), num(3)), []);
-    const counted = for_("i", num(0), num(3), [branch]);
+    const counted = each("i", range(num(3)), [branch]);
     expect(findCondition(branch)).toEqual({ slot: "cond", expr: asked });
     expect(findCondition(counted)).toBeUndefined();
     expect(findCondition(print(v("i")))).toBeUndefined();
@@ -92,7 +92,7 @@ describe("bodyStmts", () => {
     const miss = print(num(0));
     const branch = if_(bin("==", v("i"), num(1)), [hit], [miss]);
     const tail = assign("x", v("i"));
-    const loop = for_("i", num(0), num(3), [branch, tail]);
+    const loop = each("i", range(num(3)), [branch, tail]);
     const bodies = bodyStmts(program([loop, print(v("x"))]));
 
     expect(bodies.get(loop.id)).toEqual([branch.id, hit.id, miss.id, tail.id]);

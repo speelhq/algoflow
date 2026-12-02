@@ -5,7 +5,7 @@ import { EXPRESSION_FIXTURE } from "./fixtures/expressions";
 import { isParseError, parse } from "./parse";
 import { pyString } from "./strings";
 
-const { assign, print, if_, for_, while_, num, str, bin, v, call, program } = ast;
+const { assign, print, if_, each, range, while_, num, str, bin, v, call, program } = ast;
 
 const CR = String.fromCharCode(13);
 const SOH = String.fromCharCode(1);
@@ -28,7 +28,7 @@ describe("emit (emitter.md)", () => {
     const last = print(v("c"));
     const inner = { ...if_(v("b"), [print(v("b"))], [last]), caption: "Then b" };
     const outer = { ...if_(v("a"), [print(v("a"))], [inner]), caption: "First a" };
-    const { code, map } = emit(program([for_("i", num(0), num(3), [outer])]), {});
+    const { code, map } = emit(program([each("i", range(num(3)), [outer])]), {});
     expect(code).toBe(
       [
         "for i in range(3):",
@@ -81,7 +81,7 @@ describe("emit (emitter.md)", () => {
 
   it("a statement with a caption is preceded by it as a comment, where its map entry starts", () => {
     const inner = { ...print(v("i")), caption: "Show it" };
-    const loop = { ...for_("i", num(0), num(3), [inner]), caption: "Count to three" };
+    const loop = { ...each("i", range(num(3)), [inner]), caption: "Count to three" };
     const { code, map } = emit(program([loop]), {});
     expect(code).toBe("# Count to three\nfor i in range(3):\n    # Show it\n    print(i)\n");
     expect(map[loop.id]).toEqual({ start: 1, end: 2 });
@@ -116,7 +116,7 @@ describe("emit (emitter.md)", () => {
 
   it("4-space indentation, no trailing whitespace, one trailing newline", () => {
     const { code } = emit(
-      program([for_("i", num(0), num(3), [while_(v("ok"), [print(v("i"))])])]),
+      program([each("i", range(num(3)), [while_(v("ok"), [print(v("i"))])])]),
       {},
     );
     expect(code).toBe("for i in range(3):\n    while ok:\n        print(i)\n");

@@ -2,10 +2,10 @@
 // functions a call can name.
 import { describe, expect, it } from "vitest";
 import { ast } from "@/blocks/testing";
-import { joinSpans, notationWithHints } from "@/ui/chart/text";
+import { joinSpans } from "@/ui/chart/text";
 import { menuGroups, searchMenu } from "./menu";
 
-const { v, while_, for_, num, program } = ast;
+const { v, while_, program } = ast;
 const MAIN = { parent: "main", slot: "main", index: 0 } as const;
 
 describe("block menu", () => {
@@ -14,7 +14,7 @@ describe("block menu", () => {
     expect(groups.map((group) => group.title)).toEqual(["Basic", "Control", "List", "Function"]);
     const ids = groups.map((group) => group.entries.map((entry) => entry.id));
     expect(ids[0]?.slice(0, 2)).toEqual(["assign", "print"]);
-    expect(ids[1]?.slice(0, 3)).toEqual(["if", "for", "while"]);
+    expect(ids[1]?.slice(0, 4)).toEqual(["if", "each.count", "each.list", "while"]);
   });
 
   it("only statement blocks that are not hidden are listed", () => {
@@ -69,28 +69,35 @@ describe("block menu", () => {
     expect(offered).toEqual(["call:double"]);
   });
 
-  it("an entry reads as the block's label followed by its notation with each slot as its hint", () => {
-    expect(notationWithHints(for_("i", num(0), num(3), []))).toBe("variable ← start");
+  it("an entry reads as its label followed by the notation of the block it inserts, each empty slot as its hint", () => {
     const entries = menuGroups(program([]), MAIN).flatMap((group) => group.entries);
     const read = (id: string) => {
       const entry = entries.find((e) => e.id === id);
-      return `${joinSpans(entry?.label ?? [])}  ${entry?.notation}`;
+      return `${joinSpans(entry?.label ?? [])}  ${joinSpans(entry?.notation ?? [])}`;
     };
-    expect(["assign", "print", "for", "while", "break", "return"].map(read)).toEqual([
+    const ids = ["assign", "print", "each.count", "each.list", "while", "break", "return"];
+    expect(ids.map(read)).toEqual([
       "Assign  variable ← value",
       "Print  print(values)",
-      "For loop  variable ← start",
+      "Count loop  for i in range()",
+      "For each loop  for x in values",
       "While loop  condition",
       "Break  break",
       "Return  return value",
     ]);
   });
 
+  it("opens a count loop's values with the caret inside range(), as a choice of range puts it", () => {
+    const entries = menuGroups(program([]), MAIN).flatMap((group) => group.entries);
+    expect(entries.find((e) => e.id === "each.count")?.caret).toBe("range(".length);
+    expect(entries.find((e) => e.id === "each.list")?.caret).toBe(0);
+  });
+
   it("the search keeps the entries whose label or help contains the text", () => {
     const groups = menuGroups(program([]), MAIN);
     const found = searchMenu(groups, "LOOP");
     expect(found.flatMap((group) => group.entries.map((e) => e.id))).toEqual(
-      expect.arrayContaining(["for", "while", "break"]),
+      expect.arrayContaining(["each.count", "each.list", "while", "break"]),
     );
     expect(found.flatMap((group) => group.entries.map((e) => e.id))).not.toContain("print");
     expect(searchMenu(groups, "  ")).toBe(groups);

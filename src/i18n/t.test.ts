@@ -10,7 +10,7 @@ describe("t", () => {
 
   it("returns the en text for a nested key", () => {
     expect(t("app.name")).toBe("AlgoFlow");
-    expect(t("block.for.label")).toBe("For loop");
+    expect(t("block.each.label")).toBe("For loop");
   });
 
   it("the endless notice holds the error's hint once, with no number", () => {

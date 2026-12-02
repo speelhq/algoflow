@@ -5,12 +5,12 @@ import { CHALLENGES } from "@/challenges";
 import { ast } from "@/blocks/testing";
 import { isNewName, routineNames } from "./names";
 
-const { assign, num, for_, program } = ast;
+const { assign, num, each, range, program } = ast;
 
 describe("name list", () => {
   it("the problem's names first, in order, then the program's other variables, with no limit", () => {
     const p = program(
-      [assign("count", num(0)), for_("k", num(0), num(3), []), assign("total", num(1))],
+      [assign("count", num(0)), each("k", range(num(3)), []), assign("total", num(1))],
       { inputs: [{ name: "n", kind: "number" }] },
     );
     // A loop's variable is no assigned name, which no other variable may take.
@@ -53,11 +53,7 @@ describe("name list", () => {
   });
 
   it("leaves out a loop's variable, even where an assignment declares its name too", () => {
-    const p = program([
-      assign("count", num(0)),
-      for_("i", num(0), num(3), []),
-      assign("i", num(1)),
-    ]);
+    const p = program([assign("count", num(0)), each("i", range(num(3)), []), assign("i", num(1))]);
     expect(routineNames(p, "main", [], "nothing").names).toEqual(["count"]);
   });
 

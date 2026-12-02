@@ -14,8 +14,8 @@ import { findRoutineDef, bodyRegions, routineStmts } from "@/lang/walk";
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import {
   CHART_TEXT,
-  generatedSpans,
   holdsDraft,
+  loopPartSpans,
   inputSpans,
   joinSpans,
   conditionLines,
@@ -29,7 +29,7 @@ export type Point = { x: number; y: number };
 export type Shape = "terminal" | "input" | "box" | "diamond" | "junction";
 export type ChartNode = {
   /**
-   * A statement's id, `<id>:init|check|update|top|merge|exit|next` for its other chart nodes,
+   * A statement's id, `<id>:check|take|top|merge|exit|next` for its other chart nodes,
    * `start`, `end`, or `input:<name>`.
    */
   id: string;
@@ -38,21 +38,8 @@ export type ChartNode = {
    * chart's `Start` has its function; `main`'s `Start`, `End`, and inputs have none.
    */
   owner: NodeId | null;
-  role:
-    | "start"
-    | "end"
-    | "input"
-    | "stmt"
-    | "init"
-    | "check"
-    | "update"
-    | "top"
-    | "merge"
-    | "exit"
-    | "next";
+  role: "start" | "end" | "input" | "stmt" | "check" | "take" | "top" | "merge" | "exit" | "next";
   shape: Shape;
-  /** Drawn gray, not selectable on its own. */
-  generated: boolean;
   text: string;
   /** What the chart node draws without its caption, shown on hover where it shows its caption instead. */
   title?: string;
@@ -114,9 +101,9 @@ const EDGE = 24;
 /** Between a branch's two regions. */
 const GAP_X = 40;
 const LANE = 24;
-/** A counted loop's init to its top junction, on the 24 px edge to its diamond. */
+/** A loop's top junction above its diamond, below the connector of the edge that enters it. */
 const TOP_DROP = 10;
-/** A back edge's turn below a loop's update, and the loop's `No` row below that turn. */
+/** A back edge's turn below a loop's body, and the loop's `No` row below that turn. */
 const TURN = 16;
 /** The length of an arrowhead, which the chart draws to match. */
 export const ARROW = 8;
@@ -338,7 +325,7 @@ function edge(
 }
 
 /** The `chart` form of a loop's block definition (`chart.md`, Shapes). */
-type LoopForm = "checked" | "counted";
+type LoopForm = "checked" | "each";
 /** A loop's body as placed below its check: its region, what falls out of it, and its `y`. */
 type LoopBody = { region: Frag; out: Stub | null; y: number };
 /**
@@ -362,19 +349,18 @@ function groupEscapes(body: LoopBody): BodyEscapes {
   };
 }
 
-/** The lanes around a loop's check, its placed body, its update, and the flows leaving its body. */
+/** The lanes around a loop's check, its take, its placed body, and the flows leaving its body. */
 function loopLanes(
   check: ChartNode,
+  take: ChartNode | null,
   body: LoopBody,
-  update: ChartNode | null,
   bodyEscapes: BodyEscapes,
 ): LoopLanes {
-  const bodyBottom = body.region.entry === null ? check.y + check.h : body.y + body.region.height;
-  const bottom = update ? update.y + update.h : bodyBottom;
-  // A checked loop's back edge carries the connector after the body when the body flows out.
-  const carries = update === null && body.out !== null;
-  const yTurn = bottom + (carries ? GAP_Y : TURN);
-  const half = Math.max(check.w / 2, update ? update.w / 2 : 0);
+  const above = take ?? check;
+  const bottom = body.region.entry === null ? above.y + above.h : body.y + body.region.height;
+  // The back edge carries the connector after the body when the body flows out.
+  const yTurn = bottom + (body.out === null ? TURN : GAP_Y);
+  const half = Math.max(check.w / 2, take ? take.w / 2 : 0);
   const xNext = Math.max(half, body.region.right) + LANE;
   // A `next` lane runs down inside the `No` lane when the body has a jump to the next pass.
   const xLane = bodyEscapes.nextJumps.length > 0 ? xNext + LANE : xNext;
@@ -400,29 +386,6 @@ function backEdge(from: Stub, top: ChartNode, lanes: LoopLanes): ChartEdge {
   // It ends in an arrowhead at the loop's top, the one junction an edge reaches with one, and
   // its connector stands on the segment that reaches its turn, which the arrowhead leaves alone.
   return { ...edge(from, top, up, { anchor: "turn" }), arrow: true };
-}
-
-/**
- * Routes every `next` jump of a counted loop down its lane to the update, where the next pass
- * starts. Returns the update's own flow, which goes up the back edge.
- */
-function routeNextToUpdate(
-  frag: Frag,
-  update: ChartNode,
-  bodyEscapes: BodyEscapes,
-  lanes: LoopLanes,
-): Stub {
-  const { xNext } = lanes;
-  const y = update.y + update.h / 2;
-  for (const escape of bodyEscapes.nextJumps) {
-    extendTo(escape, xNext);
-    const into = [
-      { x: xNext, y },
-      { x: update.w / 2, y },
-    ];
-    frag.edges.push(edge(escape, update, into, { anchor: "start" }));
-  }
-  return { from: update.id, points: [{ x: 0, y: update.y + update.h }], place: null };
 }
 
 /** Extends a leaving flow sideways to `x`. */
@@ -462,7 +425,6 @@ class Builder {
             ? 0
             : Math.max(96, width + 32);
     const w = 2 * Math.ceil(padded / 2);
-    const generated = role === "init" || role === "check" || role === "update";
     const spans = lines.flatMap((line, index) => {
       let dx = shape === "diamond" ? w + TEXT_GAP : (w - (lineWidths[index] ?? 0)) / 2;
       const dy =
@@ -476,7 +438,7 @@ class Builder {
       });
     });
     const text = joinSpans(lines.flat());
-    return { id, owner, role, shape, generated, text, spans, x: -w / 2, y, w, h: HEIGHT[shape] };
+    return { id, owner, role, shape, text, spans, x: -w / 2, y, w, h: HEIGHT[shape] };
   }
 
   /** The width of a line, without the space that ends it (`conditionLines()`). */
@@ -562,7 +524,7 @@ class Builder {
     if ("branch" in chart) return this.branch(stmt, chart.branch);
     return "checked" in chart
       ? this.loop(stmt, chart.checked.body, "checked")
-      : this.loop(stmt, chart.counted.body, "counted");
+      : this.loop(stmt, chart.each.body, "each");
   }
 
   /**
@@ -678,121 +640,111 @@ class Builder {
   }
 
   /**
-   * `checked` and `counted`: the loop's top, a junction above the diamond, Yes down into the
-   * body, a back edge up the left lane, No down the right lane and on past the loop. A counted
-   * loop adds its generated init before the top and its update after the body.
+   * `checked` and `each`: the loop's top, a junction above the diamond, Yes down into the body, a
+   * back edge up the left lane, No down the right lane and on past the loop. A loop over values
+   * asks its check in the diamond and adds its take between the check and the body.
    */
   private loop(stmt: Stmt, slot: string, form: LoopForm): Frag {
     const frag = emptyFrag();
-    const init = form === "counted" ? this.placeLoopInit(stmt, frag) : null;
-    const check = this.placeLoopCheck(stmt, form, frag, init);
-    frag.entry = (init ?? check).id;
-    const body = this.placeLoopBody(stmt, slot as RegionSlot, frag, check);
-    const update = form === "counted" ? this.placeLoopUpdate(stmt, frag, body) : null;
+    const check = this.placeLoopCheck(stmt, form, frag);
+    frag.entry = check.id;
+    const take = form === "each" ? this.placeLoopTake(stmt, frag, check) : null;
+    const body = this.placeLoopBody(stmt, slot as RegionSlot, frag, check, take);
     // Jumps reaching this loop are its own: an inner loop has routed those for itself.
     const bodyEscapes = groupEscapes(body);
-    const lanes = loopLanes(check, body, update, bodyEscapes);
+    const lanes = loopLanes(check, take, body, bodyEscapes);
 
-    const backStart = update
-      ? routeNextToUpdate(frag, update, bodyEscapes, lanes)
-      : this.routeNextToBackEdge(stmt, frag, body, bodyEscapes, lanes);
+    const backStart = this.routeNextToBackEdge(stmt, frag, body, bodyEscapes, lanes);
     if (backStart)
-      frag.edges.push(backEdge(backStart, this.placeLoopTop(stmt, frag, check, init), lanes));
+      frag.edges.push(backEdge(backStart, this.placeLoopTop(stmt, frag, check), lanes));
     frag.out = this.routeLoopExit(stmt, frag, check, bodyEscapes, lanes);
     frag.height = lanes.yBelow;
-    frag.above = init ? 0 : getRise(check);
-    const widest = init ? init.w / 2 : 0;
-    frag.left = Math.max(-lanes.xBack + 4, widest);
-    frag.right = Math.max(lanes.xNo + 4, widest);
+    frag.above = getRise(check);
+    frag.left = -lanes.xBack + 4;
+    frag.right = lanes.xNo + 4;
     for (const escape of bodyEscapes.returns) extendTo(escape, frag.right);
     frag.escapes.push(...bodyEscapes.returns);
     return frag;
   }
 
-  /** Places a counted loop's generated init, where the loop is entered. */
-  private placeLoopInit(stmt: Stmt, frag: Frag): ChartNode {
-    const spans = generatedSpans(stmt, "init", this.program);
-    const init = this.node(`${stmt.id}:init`, stmt.id, "init", "box", [spans], 0);
-    frag.nodes.push(init);
-    return init;
-  }
-
   /**
-   * Places the diamond: a counted loop's generated check 24 px below its init, lower by its
-   * condition's rise (`getRise()`), or a checked loop's own diamond where the loop is entered.
+   * Places the diamond where the loop is entered: a loop over values' check, which shows the
+   * loop's caption, or a checked loop's own diamond.
    */
-  private placeLoopCheck(
-    stmt: Stmt,
-    form: LoopForm,
-    frag: Frag,
-    init: ChartNode | null,
-  ): ChartNode {
+  private placeLoopCheck(stmt: Stmt, form: LoopForm, frag: Frag): ChartNode {
     const check =
-      form === "counted"
+      form === "each"
         ? this.captioned(
             stmt,
             `${stmt.id}:check`,
             "check",
             "diamond",
-            [generatedSpans(stmt, "check", this.program)],
+            [loopPartSpans(stmt, "check", this.program)],
             0,
           )
         : this.diamond(stmt, 0);
-    if (init) check.y = init.h + EDGE + getRise(check);
     frag.nodes.push(check);
     return check;
   }
 
   /**
-   * Places the loop's top, where its back edge joins: on a counted loop's edge from its init,
-   * 10 px below the init, joined to both, or on the edge that enters a checked loop, 14 px above
+   * Places a loop over values' take 24 px below its check, on an edge with no connector, because no
+   * statement can stand there, and `Yes` at the middle of that edge.
+   */
+  private placeLoopTake(stmt: Stmt, frag: Frag, check: ChartNode): ChartNode {
+    const below = check.y + check.h;
+    const spans = loopPartSpans(stmt, "take", this.program);
+    const take = this.node(`${stmt.id}:take`, stmt.id, "take", "box", [spans], below + EDGE);
+    frag.nodes.push(take);
+    const yes: Stub = {
+      from: check.id,
+      label: "yes",
+      points: [{ x: 0, y: below }],
+      place: null,
+      labelAt: { x: LABEL_OFFSET, y: below + EDGE / 2, align: "start" },
+    };
+    frag.edges.push(edge(yes, take, [{ x: 0, y: take.y }]));
+    return take;
+  }
+
+  /**
+   * Places the loop's top, where its back edge joins, on the edge that enters the loop, 14 px above
    * the diamond, below that edge's connector.
    */
-  private placeLoopTop(
-    stmt: Stmt,
-    frag: Frag,
-    check: ChartNode,
-    init: ChartNode | null,
-  ): ChartNode {
-    const y = init ? init.h + TOP_DROP : check.y - (EDGE - TOP_DROP);
-    const top = this.node(`${stmt.id}:top`, stmt.id, "top", "junction", [], y);
+  private placeLoopTop(stmt: Stmt, frag: Frag, check: ChartNode): ChartNode {
+    const top = this.node(
+      `${stmt.id}:top`,
+      stmt.id,
+      "top",
+      "junction",
+      [],
+      check.y - (EDGE - TOP_DROP),
+    );
     frag.nodes.push(top);
-    if (init) {
-      const from: Stub = { from: init.id, points: [{ x: 0, y: init.h }], place: null };
-      frag.edges.push(edge(from, top, [{ x: 0, y }]));
-      const down: Stub = { from: top.id, points: [{ x: 0, y }], place: null };
-      frag.edges.push(edge(down, check, [{ x: 0, y: check.y }]));
-    }
     return top;
   }
 
   /**
-   * Places the body below the check, joined to it by `Yes`, one loop deeper, so its jumps go to
-   * this loop.
+   * Places the body below the take, or below the check by `Yes` when the loop has no take, one loop
+   * deeper, so its jumps go to this loop.
    */
-  private placeLoopBody(stmt: Stmt, slot: RegionSlot, frag: Frag, check: ChartNode): LoopBody {
+  private placeLoopBody(
+    stmt: Stmt,
+    slot: RegionSlot,
+    frag: Frag,
+    check: ChartNode,
+    take: ChartNode | null,
+  ): LoopBody {
     this.depth += 1;
     const region = this.slotRegion(stmt, slot);
     this.depth -= 1;
-    const y = check.y + check.h + GAP_Y + region.above;
-    const yes: Stub = {
-      from: check.id,
-      label: "yes",
-      points: [{ x: 0, y: check.y + check.h }],
-      place: null,
-    };
-    const out = this.enter(yes, region, { x: 0, y }, frag, stmt.id, slot);
+    const above = take ?? check;
+    const y = above.y + above.h + GAP_Y + region.above;
+    const into: Stub = take
+      ? { from: take.id, points: [{ x: 0, y: take.y + take.h }], place: null }
+      : { from: check.id, label: "yes", points: [{ x: 0, y: check.y + check.h }], place: null };
+    const out = this.enter(into, region, { x: 0, y }, frag, stmt.id, slot);
     return { region, out, y };
-  }
-
-  /** Places a counted loop's generated update below the body, or in its place when it is empty. */
-  private placeLoopUpdate(stmt: Stmt, frag: Frag, body: LoopBody): ChartNode {
-    const y = body.region.entry === null ? body.y : body.y + body.region.height + GAP_Y;
-    const spans = generatedSpans(stmt, "update", this.program);
-    const update = this.node(`${stmt.id}:update`, stmt.id, "update", "box", [spans], y);
-    frag.nodes.push(update);
-    if (body.out) frag.edges.push(edge(body.out, update, [{ x: 0, y }]));
-    return update;
   }
 
   /**

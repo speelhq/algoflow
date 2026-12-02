@@ -35,16 +35,16 @@
   ],
   "hints": [
     {
-      "en": "Use a **for** block that counts `i` through the numbers, and inside it **if** blocks that ask whether `i` is a multiple of 15, of 3, and of 5."
+      "en": "Use a **Count loop** that takes `i` through the numbers, and inside it **if** blocks that ask whether `i` is a multiple of 15, of 3, and of 5."
     },
     {
-      "en": "Count with `i ← 1` and the check `i < n + 1`. Ask `i % 15 == 0` first, then 3, then 5, each **if** on the **No** side of the one before; testing 3 first would print `Fizz` for 15."
+      "en": "Count over `range(1, n + 1)`, which leaves `n + 1` out. Ask `i % 15 == 0` first, then 3, then 5, each **if** on the **No** side of the one before; testing 3 first would print `Fizz` for 15."
     },
     { "en": "Print the word on each **Yes** side, and `i` itself on the last **No** side." }
   ],
   "takeaway": { "en": "Nested **if** blocks tested the divisible-by-15 case before 3 and 5." },
   "solution": {
-    "version": 1,
+    "version": 2,
     "title": "FizzBuzz",
     "challengeId": "fizzbuzz",
     "inputs": [{ "name": "n", "kind": "number" }],
@@ -53,15 +53,28 @@
     "main": [
       {
         "id": "fzb-loop-001",
-        "type": "for",
+        "type": "each",
         "var": { "id": "fzb-lvar-001", "type": "var", "name": "i" },
-        "start": { "id": "fzb-one0-001", "type": "num", "value": 1, "float": false, "raw": "1" },
-        "stop": {
-          "id": "fzb-stop-001",
-          "type": "binop",
-          "op": "+",
-          "left": { "id": "fzb-nvar-001", "type": "var", "name": "n" },
-          "right": { "id": "fzb-one0-002", "type": "num", "value": 1, "float": false, "raw": "1" }
+        "values": {
+          "id": "fzb-rang-001",
+          "type": "call",
+          "fn": "range",
+          "args": [
+            { "id": "fzb-one0-001", "type": "num", "value": 1, "float": false, "raw": "1" },
+            {
+              "id": "fzb-stop-001",
+              "type": "binop",
+              "op": "+",
+              "left": { "id": "fzb-nvar-001", "type": "var", "name": "n" },
+              "right": {
+                "id": "fzb-one0-002",
+                "type": "num",
+                "value": 1,
+                "float": false,
+                "raw": "1"
+              }
+            }
+          ]
         },
         "body": [
           {

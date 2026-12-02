@@ -4,7 +4,7 @@ import { emit } from "@/python/emit";
 import { ast, runAll, varData, hints } from "./testing";
 import { blockNotation } from "./registry";
 
-const { call, num, bin, v, assign, ret, for_, if_, program } = ast;
+const { call, num, bin, v, assign, ret, each, range, if_, program } = ast;
 
 describe("return (blocks.md)", () => {
   it("emits `return <value>` or `return`", () => {
@@ -25,9 +25,7 @@ describe("return (blocks.md)", () => {
       name: "first_even",
       params: ["n"],
       body: [
-        for_("i", num(0), v("n"), [
-          if_(bin("==", bin("%", v("i"), num(2)), num(0)), [ret(v("i"))]),
-        ]),
+        each("i", range(v("n")), [if_(bin("==", bin("%", v("i"), num(2)), num(0)), [ret(v("i"))])]),
         ret(num(-1)),
       ],
     };
