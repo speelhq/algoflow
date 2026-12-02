@@ -424,6 +424,10 @@
     "call:randint": {
       "label": "Random whole number",
       "help": "A random whole number between the two bounds, both included."
+    },
+    "call:range": {
+      "label": "Whole numbers in a range",
+      "help": "The whole numbers from the first number up to, but not including, the second. With one number, they start at 0."
     }
   },
   "chart": {
@@ -594,9 +598,11 @@
     "E_VALUE": "{op} cannot be used on {type}",
     "E_NUMBER_TEXT": "{op} cannot read the text \"{text}\"",
     "E_EMPTY_RANGE": "There is no whole number from {a} to {b}",
+    "E_RANGE_STEP": "The step of range cannot be 0",
     "E_DIV_ZERO": "Cannot divide by zero",
     "E_POP_EMPTY": "The list is empty, nothing to pop",
     "E_RECURSION": "Function calls are nested too deeply; check the stopping condition",
-    "E_EVENT_LIMIT": "The loop does not seem to end; check its condition"
+    "E_EVENT_LIMIT": "The loop does not seem to end; check its condition",
+    "E_RANGE_SIZE": "range gives {count} whole numbers here; outside a loop's values it gives at most 1,000,000"
   }
 }

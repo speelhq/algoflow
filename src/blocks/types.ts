@@ -72,6 +72,8 @@ export type Slot =
       optional?: true;
       /** Its value binds as an atom: an operation there is parenthesized (the list of an item). */
       atom?: true;
+      /** A loop takes its values one at a time (`each`'s `values`; `emitter.md`, Block definitions). */
+      iterated?: true;
     })
   | (Hinted & {
       name: string;
@@ -155,6 +157,11 @@ export type RunContext = {
 
 export type StmtRunner = (block: Stmt, ctx: RunContext) => Generator<Event, Signal, void>;
 export type ExprRunner = (block: Expr, ctx: RunContext) => Generator<Event, Value, void>;
+/** Evaluates the arguments, then gives the values one at a time (`interpreter.md`, Block definitions). */
+export type ExprIterator = (
+  block: Expr,
+  ctx: RunContext,
+) => Generator<Event, Iterator<Value>, void>;
 
 // ---------------------------------------------------------------- emitter
 
@@ -168,6 +175,11 @@ export type EmitContext = {
   /** The value of slot `name` of `block`, parenthesized as an atom where the slot declares one. */
   slot(block: Stmt | Expr, name: string): string;
   region(stmts: Stmt[]): PyLine;
+  /**
+   * `python()` writes the whole value of a slot that declares `iterated`; false inside it, and true
+   * everywhere for `unparse` (`emitter.md`, Block definitions; Expressions).
+   */
+  iterated: boolean;
 };
 
 // ---------------------------------------------------------------- chart form
@@ -242,6 +254,10 @@ export type BlockDef = {
   yields?: (block: Expr, findKind: (expr: Expr) => Kind | undefined) => Kind | undefined;
   /** A loop's: the kind of the variable its binding target names (`language.md`, Kinds). */
   declares?: Kind;
+  /** A builtin's: the kind of each value that a loop takes from it (`language.md`, Kinds). */
+  items?: Kind;
+  /** A builtin's: its values one at a time, where an `iterated` slot holds it. */
+  iterate?: ExprIterator;
   /** The entries of the value list. */
   entries?: readonly ValueEntry[];
   /**
@@ -254,7 +270,16 @@ export type BlockDef = {
 type TypedStmt<K extends StmtType> = Extract<Stmt, { type: K }>;
 type TypedExpr<K extends ExprType> = Extract<Expr, { type: K }>;
 
-type Generic = "shape" | "create" | "run" | "python" | "notation" | "text" | "yields" | "locate";
+type Generic =
+  | "shape"
+  | "create"
+  | "run"
+  | "python"
+  | "notation"
+  | "text"
+  | "yields"
+  | "locate"
+  | "iterate";
 
 type StmtDef<K extends StmtType> = Omit<BlockDef, Generic | "lines"> & {
   /** Every statement declares its lines, none for one with no slot to fill. */
@@ -274,6 +299,7 @@ type ExprDef<K extends ExprType> = Omit<BlockDef, Generic> & {
   text?(block: TypedExpr<K>, slot: string): string;
   yields?(block: TypedExpr<K>, findKind: (expr: Expr) => Kind | undefined): Kind | undefined;
   locate?(block: TypedExpr<K>, ctx: RunContext, at: NodeId): Generator<Event, Ref, void>;
+  iterate?(block: TypedExpr<K>, ctx: RunContext): Generator<Event, Iterator<Value>, void>;
 };
 
 export function defineStmt<K extends StmtType>(def: StmtDef<K>): BlockDef {

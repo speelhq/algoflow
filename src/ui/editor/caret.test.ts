@@ -127,7 +127,10 @@ describe("the value list (editor.md, Value list)", () => {
       "calculate",
       "functions",
     ]);
-    expect(groups(textLine("total + "))[3]).toEqual(["calculate", ["Random whole number", "( )"]]);
+    expect(groups(textLine("total + "))[3]).toEqual([
+      "calculate",
+      ["Random whole number", "Whole numbers in a range", "( )"],
+    ]);
   });
 
   it("holds after a value the entries for its kind", () => {

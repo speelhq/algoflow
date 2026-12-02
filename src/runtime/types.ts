@@ -24,10 +24,12 @@ export const RUNTIME_CODES = [
   "E_VALUE",
   "E_NUMBER_TEXT",
   "E_EMPTY_RANGE",
+  "E_RANGE_STEP",
   "E_DIV_ZERO",
   "E_POP_EMPTY",
   "E_RECURSION",
   "E_EVENT_LIMIT",
+  "E_RANGE_SIZE",
 ] as const;
 export type RuntimeCode = (typeof RUNTIME_CODES)[number];
 
