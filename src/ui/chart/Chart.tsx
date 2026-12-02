@@ -501,7 +501,7 @@ export function Chart(props: Props) {
   const top = OVERLAY_INSET.top + Math.max(overlayRoom, overlayHeight);
   // The chart's size in chart units, with its margin.
   const paddedSize = { width: chart.width + 2 * PAD, height: chart.height + 2 * PAD };
-  const zoom = useZoom(canvasWidth, paddedSize.width);
+  const zoom = useZoom();
   const { scale } = zoom;
   const width = paddedSize.width * scale;
   const height = paddedSize.height * scale;

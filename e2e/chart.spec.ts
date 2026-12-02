@@ -94,6 +94,46 @@ test("zoom steps and returns to 100 %", async ({ page }) => {
   await expect(zoom).toContainText("100%");
 });
 
+test.describe("with the panel at half of a window 1280 px wide", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("FizzBuzz opens at 100 % and scrolls sideways", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "algoflow:layout",
+        JSON.stringify({ panel: 640, collapsed: false, speed: 4 }),
+      );
+    });
+    await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+    await page.goto("/#/p/fizzbuzz");
+    await expect(page.getByTestId("zoom")).toContainText("100%");
+    const scroll = page.getByTestId("chart-scroll");
+    const { scrollWidth, clientWidth } = await scroll.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(scrollWidth).toBeGreaterThan(clientWidth);
+  });
+
+  test("Shift with the wheel scrolls FizzBuzz sideways and leaves its scale", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "algoflow:layout",
+        JSON.stringify({ panel: 640, collapsed: false, speed: 4 }),
+      );
+    });
+    await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+    await page.goto("/#/p/fizzbuzz");
+    const scroll = page.getByTestId("chart-scroll");
+    await scroll.hover();
+    await page.keyboard.down("Shift");
+    await page.mouse.wheel(0, 100);
+    await page.keyboard.up("Shift");
+    await expect.poll(() => scroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await expect(page.getByTestId("zoom")).toContainText("100%");
+  });
+});
+
 test("Show solution draws the solution read-only; Back to my program returns", async ({ page }) => {
   await page.goto("/#/p/fizzbuzz");
   await expect(page.getByTestId("chart").locator("[data-chart-node]")).toHaveCount(3);
