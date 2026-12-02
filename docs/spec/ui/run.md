@@ -316,15 +316,15 @@ say a third time what the mark and the edge show, with a word found
 nowhere on the chart.
 
 The narration writes the condition as it writes a comparison
-(Narration). For example: `3 % 15 == 0? No`, `3 > 1? Yes`.
+(Narration). For example: `3 % 15 == 0 ? No`, `3 > 1 ? Yes`.
 
 A loop's check is narrated as its text, `next in` and its values, with
 its values written as a comparison writes its operands, and the label of
-the edge taken. For example: `next in range(1, 4)? Yes`.
+the edge taken. For example: `next in range(1, 4) ? Yes`.
 
 A condition that is one variable instead keeps its name, because its
-value in its place would drop the question. For example: `found? Yes`,
-not `True? Yes`.
+value in its place would drop the question. For example: `found ? Yes`,
+not `True ? Yes`.
 
 ### Locations
 
