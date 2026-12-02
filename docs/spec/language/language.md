@@ -877,8 +877,9 @@ turn it into one of `version` 2:
 
 - a `for` of `var`, `start`, and `stop` becomes an `each` of the same
   `var` whose `values` are `range(start, stop)`
-- a `foreach` of `var` and `list` becomes an `each` of the same `var`
-  whose `values` are `list`
+- when `start` or `stop` holds a draft, the `values` are a draft whose
+  text is `range(<start>, <stop>)`, each written as its field writes it,
+  because no expression holds a draft (Expressions, Drafts)
 
 It rejects any other `version`. It reads `version` 1 so that the programs
 that learners stored or exported before the loop over values keep
