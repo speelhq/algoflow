@@ -851,6 +851,9 @@ window can gain focus before the window it leaves has saved. When the key
 then holds no program that `migrate()` accepts, the open program and its
 history stay, because loading would replace the learner's program with an
 empty one.
+When another window deletes the open Playground program, the window
+shows the Playground page instead (`pages.md`, Pages and routes), because
+its next edit would save the program and list it again.
 
 When the application loads a program, it passes the stored value through
 `migrate()` and treats a rejected value as absent, so opening a problem
