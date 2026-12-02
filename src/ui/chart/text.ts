@@ -4,7 +4,7 @@
 // `params`, `callee`, `notation`, `text`, `chart`, and `precedence` only, never a type; a variable
 // shown with its value is written by the `assign` block's notation.
 import { toValue } from "@/lang/data";
-import type { Data, Expr, Heap, Block, Program, Stmt, Value } from "@/lang/types";
+import type { Data, Expr, Heap, Block, NodeId, Program, Stmt, Value } from "@/lang/types";
 import {
   findCondition,
   draftSlots,
@@ -60,6 +60,11 @@ export type NotationSpan = {
   variable?: boolean;
   /** The slot the editor's caret is in. */
   underline?: boolean;
+  /**
+   * The comparison whose line of a split condition the span is on, which the comparison's mark
+   * stands beside (`run.md`, Path and marks, A comparison's mark).
+   */
+  comparison?: NodeId;
 };
 
 /** The text the spans spell. */
@@ -380,7 +385,8 @@ export function generatedSpans(block: Block, which: Generated, program: Program)
 /**
  * A diamond's text in lines: its condition, each operand of its `and` and `or` ending a line, so
  * the next line starts with the operator (`chart.md`, Shapes, Diamonds). Each span names the
- * condition's slot. An empty condition is its hint.
+ * condition's slot, and on a line whose operand is a comparison, that comparison. An empty
+ * condition is its hint.
  */
 export function conditionLines(block: Block, program: Program): NotationSpan[][] {
   const condition = findCondition(block);
@@ -392,9 +398,21 @@ export function conditionLines(block: Block, program: Program): NotationSpan[][]
     !isParenthesized(condition.expr, held);
   const lines = split
     ? exprLines(condition.expr, program)
-    : [slotSpans(block, condition.slot, program)];
-  return lines.map((line) => line.map((span) => ({ ...span, slot: condition.slot })));
+    : [{ spans: slotSpans(block, condition.slot, program), operand: undefined }];
+  return lines.map(({ spans, operand }) => {
+    const comparison =
+      lines.length > 1 && operand !== undefined && isComparison(operand) ? operand.id : undefined;
+    return spans.map((span) => ({ ...span, slot: condition.slot, comparison }));
+  });
 }
+
+/** Whether an expression is a comparison, whose `compare` reports its own value. */
+function isComparison(expr: Expr): boolean {
+  return exprPrecedence(expr) === PRECEDENCE.compare;
+}
+
+/** A line of a condition, with the operand that it holds. */
+type Line = { spans: NotationSpan[]; operand: Expr | undefined };
 
 /** Whether an expression is an `and` or an `or`, whose operands end their lines. */
 function isLineBreaking(expr: Expr): boolean {
@@ -404,22 +422,26 @@ function isLineBreaking(expr: Expr): boolean {
 
 /**
  * An expression as the chart writes it, in lines: every operand of an `and` or an `or` outside
- * parentheses ends its line. The space after an operand stays at the end of its line, so the
- * lines read on as one text.
+ * parentheses ends its line, and each line holds one operand. The space after an operand stays
+ * at the end of its line, so the lines read on as one text.
  */
-function exprLines(expr: Expr, program: Program): NotationSpan[][] {
+function exprLines(expr: Expr, program: Program): Line[] {
   if (isEmptyDraft(expr) || draftText(expr) !== undefined || !isLineBreaking(expr)) {
-    return [exprSpans(expr, program)];
+    return [{ spans: exprSpans(expr, program), operand: expr }];
   }
-  const lines: NotationSpan[][] = [[]];
-  const append = (...spans: NotationSpan[]) => lines.at(-1)?.push(...spans);
+  const lines: Line[] = [{ spans: [], operand: undefined }];
+  const append = (...spans: NotationSpan[]) => lines.at(-1)?.spans.push(...spans);
+  const hold = (operand: Expr | undefined) => {
+    const line = lines.at(-1);
+    if (line) line.operand = operand;
+  };
   let ended = false;
   for (const token of notationTokens(blockNotation(expr))) {
     if ("text" in token) {
       const space = /^\s*/.exec(token.text)?.[0] ?? "";
       const rest = token.text.slice(space.length);
       if (ended && space) append({ text: space });
-      if (ended) lines.push([]);
+      if (ended) lines.push({ spans: [], operand: undefined });
       const text = ended ? rest : token.text;
       if (text) append({ text });
       ended = false;
@@ -434,10 +456,14 @@ function exprLines(expr: Expr, program: Program): NotationSpan[][] {
       isLineBreaking(operand) &&
       !isParenthesized(operand, held)
     ) {
-      const [first = [], ...rest] = exprLines(operand, program);
-      append(...first);
+      const [first, ...rest] = exprLines(operand, program);
+      append(...(first?.spans ?? []));
+      hold(first?.operand);
       lines.push(...rest);
-    } else append(...placeholderSpans(expr, token.placeholder, program, {}));
+    } else {
+      append(...placeholderSpans(expr, token.placeholder, program, {}));
+      if (held?.role === "expr") hold(operand);
+    }
     ended = held?.role === "expr";
   }
   return lines;

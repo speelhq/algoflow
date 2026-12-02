@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Expr } from "@/lang/types";
 import { ast, createProgramWithInputs } from "@/blocks/testing";
+import { allExprs } from "@/lang/walk";
 import { isParseError, parse } from "@/python/parse";
 import { PRECEDENCE } from "@/python/precedence";
 import { run } from "@/runtime/run";
@@ -293,6 +294,34 @@ describe("diamonds and generated chart nodes", () => {
         joinSpans(line).trimEnd(),
       ),
     ).toEqual(["a", "and value"]);
+  });
+
+  it("names on each line of a split condition the comparison that the line holds", () => {
+    /** Each line's comparison, as the text of its expression. */
+    const comparisons = (code: string) => {
+      const cond = parseExpr(code);
+      const texts = new Map([...allExprs(cond)].map((expr) => [expr.id, exprText(expr, P)]));
+      return conditionLines(if_(cond, []), P).map((line) => {
+        const ids = new Set(line.map((span) => span.comparison));
+        expect(ids.size).toBe(1);
+        const [id] = ids;
+        return id === undefined ? undefined : texts.get(id);
+      });
+    };
+    expect(comparisons("year % 4 == 0 and year % 100 != 0 or year % 400 == 0")).toEqual([
+      "year % 4 == 0",
+      "year % 100 != 0",
+      "year % 400 == 0",
+    ]);
+    // No event reports the value of `found` or of `not (a < b)` as its own.
+    expect(comparisons("found and not (a < b) or x in items")).toEqual([
+      undefined,
+      undefined,
+      "x in items",
+    ]);
+    // A condition on one line is the diamond's own mark.
+    expect(comparisons("i < n")).toEqual([undefined]);
+    expect(comparisons("(a < b or c) and d < e")).toEqual([undefined, "d < e"]);
   });
 
   it("a counted loop's generated chart nodes carry the loop's own slots", () => {
