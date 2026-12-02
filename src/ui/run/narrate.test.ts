@@ -59,8 +59,8 @@ describe("narrate", () => {
       if_(bin(">", bin("+", v("n"), num(1)), num(3)), []),
       if_(bin("==", v("n"), num(5)), []),
     ]);
-    expect(narrateNth(p, "compare", 1)).toBe("4 + 1 > 3? Yes");
-    expect(narrateNth(p, "compare", 2)).toBe("4 == 5? No");
+    expect(narrateNth(p, "compare", 1)).toBe("4 + 1 > 3 ? Yes");
+    expect(narrateNth(p, "compare", 2)).toBe("4 == 5 ? No");
   });
 
   it("compare: FizzBuzz at i = 3 writes its operations as the chart does", () => {
@@ -69,8 +69,8 @@ describe("narrate", () => {
       if_(bin("==", bin("%", v("i"), num(15)), num(0)), []),
       if_(bin("==", bin("%", bin("+", v("i"), num(1)), num(2)), num(0)), []),
     ]);
-    expect(narrateNth(p, "compare", 1)).toBe("3 % 15 == 0? No");
-    expect(narrateNth(p, "compare", 2)).toBe("(3 + 1) % 2 == 0? Yes");
+    expect(narrateNth(p, "compare", 1)).toBe("3 % 15 == 0 ? No");
+    expect(narrateNth(p, "compare", 2)).toBe("(3 + 1) % 2 == 0 ? Yes");
   });
 
   it("compare: any other comparison, such as a side of and, says its value as the blocks write it", () => {
@@ -81,11 +81,11 @@ describe("narrate", () => {
       assign("ok", bin("!=", v("a"), num(1))),
     ]);
     expect(narrateNth(p, "compare", 1)).toBe("1 < 2 is True");
-    expect(narrateNth(p, "compare", 3)).toBe("1 < 2 and 1 < 9? Yes");
+    expect(narrateNth(p, "compare", 3)).toBe("1 < 2 and 1 < 9 ? Yes");
     expect(narrateNth(p, "compare", 4)).toBe("1 != 1 is False");
     const negated = program([assign("a", num(1)), while_(not(bin(">=", v("a"), num(1))), [])]);
     expect(narrateNth(negated, "compare", 1)).toBe("1 >= 1 is True");
-    expect(narrateNth(negated, "compare", 2)).toBe("not 1 >= 1? No");
+    expect(narrateNth(negated, "compare", 2)).toBe("not 1 >= 1 ? No");
   });
 
   it("compare: a condition that is one variable keeps its name; inside one it is a value", () => {
@@ -95,8 +95,8 @@ describe("narrate", () => {
       if_(v("found"), []),
       while_(bin("and", not(v("found")), bin("<", v("i"), num(15))), []),
     ]);
-    expect(narrateNth(p, "compare", 1)).toBe("found? Yes");
-    expect(narrateNth(p, "compare", 2)).toBe("not True and 3 < 15? No");
+    expect(narrateNth(p, "compare", 1)).toBe("found ? Yes");
+    expect(narrateNth(p, "compare", 2)).toBe("not True and 3 < 15 ? No");
   });
 
   it("compare: values are written as the blocks write them", () => {
@@ -106,8 +106,8 @@ describe("narrate", () => {
       if_(bin("==", v("done"), bool(false)), []),
       if_(bin("!=", v("name"), none()), []),
     ]);
-    expect(narrateNth(p, "compare", 1)).toBe("True == False? No");
-    expect(narrateNth(p, "compare", 2)).toBe('"Fizz" != None? Yes');
+    expect(narrateNth(p, "compare", 1)).toBe("True == False ? No");
+    expect(narrateNth(p, "compare", 2)).toBe('"Fizz" != None ? Yes');
   });
 
   it("write, loop, print, call, and return", () => {
@@ -146,7 +146,7 @@ describe("narrate", () => {
     ]);
     expect(narrateNth(p, "read", 1, inputs)).toBe("Read 3 items of nums");
     // A list keeps its name: its items were narrated by the read before the comparison.
-    expect(narrateNth(p, "compare", 1, inputs)).toBe("5 in nums? Yes");
+    expect(narrateNth(p, "compare", 1, inputs)).toBe("5 in nums ? Yes");
 
     const runner = run(p, inputs, 1);
     const state = runner.state();

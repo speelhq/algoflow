@@ -550,7 +550,7 @@
       "check": "Checking {condition}",
       "read": "Read {what}: {value}",
       "readMany": "Read {count} items of {name}",
-      "compareAnswer": "{condition}? {answer}",
+      "compareAnswer": "{condition} ? {answer}",
       "compare": "{condition} is {value}",
       "write": "{what} is now {value}",
       "swap": "Swapped {a} and {b}",
