@@ -38,7 +38,8 @@ export function ResizeHandle({ label, testId, size, onResize }: Props) {
       aria-orientation="vertical"
       aria-label={label}
       data-testid={testId}
-      className="w-1 shrink-0 cursor-col-resize touch-none bg-border transition-colors select-none hover:bg-ring"
+      // On a touch screen, a box 20 px wider on each side takes the press: 44 px across (`pages.md`, Touch).
+      className="relative w-1 shrink-0 cursor-col-resize touch-none bg-border transition-colors select-none hover:bg-ring any-pointer-coarse:z-20 any-pointer-coarse:before:absolute any-pointer-coarse:before:inset-y-0 any-pointer-coarse:before:-inset-x-5 any-pointer-coarse:before:content-['']"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

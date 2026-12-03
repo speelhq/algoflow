@@ -158,6 +158,26 @@ test("two fingers held on a chart node pinch the chart and drag no block", async
   await expect(page.getByTestId("zoom")).not.toContainText("100%");
 });
 
+test("a connector takes a tap 44 px across, and the panel's handle a touch 44 px across", async ({
+  page,
+}) => {
+  const connector = page.locator('[data-testid="connector"][data-place="main/main/0"]');
+  const at = await centerOf(page, connector);
+  // 20 px from the center of the 24 px `+` is outside it and inside 44 px.
+  await page.touchscreen.tap(at.x + 20, at.y);
+  await expect(page.getByTestId("block-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const handle = page.getByRole("separator");
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("not drawn");
+  const hit = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="separator"]') !== null,
+    { x: box.x + box.width / 2 + 20, y: box.y + box.height / 2 },
+  );
+  expect(hit).toBe(true);
+});
+
 test("a tap on a flagged chart node shows its message and fix in the editor, with no hover card", async ({
   page,
 }) => {
