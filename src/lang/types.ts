@@ -112,6 +112,35 @@ export type Block = Stmt | Expr;
 export type Kind = "number" | "text" | "truefalse" | "none" | "list" | "dict";
 export const KINDS: readonly Kind[] = ["number", "text", "truefalse", "none", "list", "dict"];
 
+// ---------------------------------------------------------------- Flow graph
+
+/** A routine's chart nodes, the edges between them, and the regions that nest them. */
+export type FlowGraph = { nodes: ChartNode[]; edges: FlowEdge[]; region: FlowRegion };
+/** A chart node's place in its graph's order. */
+export type ChartNodeId = number;
+export type ChartNode = {
+  id: ChartNodeId;
+  /** The block it belongs to (`chart.md`, Shapes): none for `main`'s `Start`, `End`, and inputs. */
+  block: NodeId | null;
+  part: "start" | "input" | "end" | "stmt" | "cond" | "check" | "take" | "top" | "merge" | "exit";
+  shape: "terminal" | "input" | "box" | "diamond" | "junction";
+};
+export type FlowEdge = { from: ChartNodeId; to: ChartNodeId; label?: "yes" | "no"; back?: true };
+export type FlowRegion = FlowPart[];
+export type FlowPart =
+  | { node: ChartNodeId }
+  /** `merge`: absent when both regions end in a jump. */
+  | { branch: { cond: ChartNodeId; yes: FlowRegion; no: FlowRegion; merge?: ChartNodeId } }
+  | {
+      loop: {
+        top: ChartNodeId;
+        check: ChartNodeId;
+        take?: ChartNodeId;
+        body: FlowRegion;
+        exit: ChartNodeId;
+      };
+    };
+
 // ---------------------------------------------------------------- Names
 
 export const NAME_PATTERN = /^[a-z_][a-z0-9_]*$/;
