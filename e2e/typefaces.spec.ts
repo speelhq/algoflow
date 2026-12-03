@@ -45,7 +45,7 @@ test("the narration and the explanation line draw their code in JetBrains Mono a
 
   // A variable's name is code, and the sentence about it is words.
   await page
-    .locator('[data-chart-node="fzb-if15-001"] tspan[data-block-slot="cond"]')
+    .locator('[data-block="fzb-if15-001"][data-part="cond"] tspan[data-block-slot="cond"]')
     .first()
     .click();
   await page.keyboard.press("ArrowDown");

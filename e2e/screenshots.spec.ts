@@ -61,7 +61,7 @@ test.describe("FizzBuzz", () => {
     await page.goto("/#/p/fizzbuzz");
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
-    await page.locator('[data-chart-node="fzb-if03-001"]').click();
+    await page.locator('[data-block="fzb-if03-001"][data-part="cond"]').click();
     for (let pass = 0; pass < 3; pass += 1) {
       await page.getByRole("button", { name: "Skip", exact: true }).click();
       await expect(page.getByTestId("variables")).toContainText(`i ← ${pass + 1}`);
@@ -82,7 +82,7 @@ test.describe("FizzBuzz", () => {
     await page.goto("/#/p/fizzbuzz");
     await page.getByTestId("tab-python").click();
     await page.getByTestId("python-line").nth(4).click();
-    await expect(page.locator('[data-chart-node="fzb-if03-001"]')).toHaveAttribute(
+    await expect(page.locator('[data-block="fzb-if03-001"][data-part="cond"]')).toHaveAttribute(
       "data-selected",
       "true",
     );
@@ -154,7 +154,7 @@ test("Diagnostic", async ({ page }) => {
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", createDeclareFirstProgram());
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-chart-node="dgn-prnt-001"]').hover();
+  await page.locator('[data-block="dgn-prnt-001"][data-part="stmt"]').hover();
   await expect(page.getByTestId("diagnostic-message")).toBeVisible();
   await page.screenshot({ path: shot("diagnostic"), animations: "disabled" });
 });
@@ -256,7 +256,7 @@ test.describe("Branch on and and or", () => {
   async function runToAnswer(page: Page, next: string): Promise<void> {
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
-    await page.locator(`[data-chart-node="${next}"]`).click();
+    await page.locator(`[data-block="${next}"][data-part="stmt"]`).click();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     // Esc clears the breakpoint, which the designs don't draw.

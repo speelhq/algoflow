@@ -23,7 +23,7 @@ type Open = Omit<FlowEdge, "to">;
 type Loop = { top: ChartNodeId; exit: ChartNodeId };
 /** A statement's part of its region, and the edges that leave it for what follows. */
 type Built = { part: FlowPart; open: Open[] };
-type Jump = Extract<Flow, { jump: unknown }>["jump"];
+export type Jump = Extract<Flow, { jump: unknown }>["jump"];
 
 const getFlow = (stmt: Stmt): Flow | undefined => getBlockDef(registryKey(stmt)).flow;
 
@@ -32,7 +32,7 @@ const getFlow = (stmt: Stmt): Flow | undefined => getBlockDef(registryKey(stmt))
  * undefined for a statement that isn't a jump, or a `break` or `continue` outside every loop,
  * which is a box as a statement without `flow` is (`chart.md`, Shapes).
  */
-function findJump(stmt: Stmt, inLoop: boolean): Jump | undefined {
+export function findJump(stmt: Stmt, inLoop: boolean): Jump | undefined {
   const flow = getFlow(stmt);
   if (!flow || !("jump" in flow)) return undefined;
   return flow.jump === "end" || inLoop ? flow.jump : undefined;

@@ -63,8 +63,8 @@ test("clicking a chart node selects its statement and highlights its Python line
 }) => {
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-chart-node="fzb-prfz-001"]').click();
-  await expect(page.locator('[data-chart-node="fzb-prfz-001"]')).toHaveAttribute(
+  await page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]').click();
+  await expect(page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]')).toHaveAttribute(
     "data-selected",
     "true",
   );
@@ -100,7 +100,7 @@ test("Ctrl with the wheel zooms the chart about the pointer and leaves the page'
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
   const zoom = page.getByTestId("zoom");
-  const node = page.locator('[data-chart-node="fzb-prfz-001"]');
+  const node = page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]');
   const center = async () => {
     const box = await node.boundingBox();
     if (!box) throw new Error("not drawn");
@@ -157,7 +157,7 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
     await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
     await page.goto("/#/p/fizzbuzz");
     const scroll = page.getByTestId("chart-scroll");
-    const node = page.locator('[data-chart-node="fzb-if03-001"]');
+    const node = page.locator('[data-block="fzb-if03-001"][data-part="cond"]');
     // The chart node's center, from the center of the canvas.
     const fromCenter = async () => {
       const view = await scroll.evaluate((element) => {
@@ -212,7 +212,7 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
     await page.mouse.up();
     expect(await offsets()).toEqual({ left: 120, top: 150 });
 
-    const node = page.locator('[data-chart-node="fzb-prfz-001"]');
+    const node = page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]');
     const at = await node.boundingBox();
     if (!at) throw new Error("not drawn");
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);

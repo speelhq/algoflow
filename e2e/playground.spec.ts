@@ -154,15 +154,17 @@ test("edits made in two pages of one program are both kept", async ({ context, p
   const other = await context.newPage();
   await other.goto(`/#/play/${id}`);
   const remove = async (on: Page, node: string) => {
-    await on.locator(`[data-chart-node="${node}"]`).click({ position: { x: 8, y: 20 } });
+    await on
+      .locator(`[data-block="${node}"][data-part="stmt"]`)
+      .click({ position: { x: 8, y: 20 } });
     await on.keyboard.press("Enter");
     await on.keyboard.press("Delete");
-    await expect(on.locator(`[data-chart-node="${node}"]`)).toHaveCount(0);
+    await expect(on.locator(`[data-block="${node}"][data-part="stmt"]`)).toHaveCount(0);
   };
   await remove(page, "two-prnt-001");
-  await expect(other.locator('[data-chart-node="two-prnt-001"]')).toHaveCount(0);
+  await expect(other.locator('[data-block="two-prnt-001"][data-part="stmt"]')).toHaveCount(0);
   await remove(other, "two-prnt-002");
-  await expect(page.locator('[data-chart-node="two-prnt-002"]')).toHaveCount(0);
+  await expect(page.locator('[data-block="two-prnt-002"][data-part="stmt"]')).toHaveCount(0);
   const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
   expect(JSON.parse(stored ?? "null")).toMatchObject({ main: [] });
 });

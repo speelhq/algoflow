@@ -10,7 +10,7 @@ test("hovering a flagged chart node shows its message, and the fix applies", asy
   await seedProgram(page, "fizzbuzz", createDeclareFirstProgram());
   await page.goto("/#/p/fizzbuzz");
   await expect(page.getByTestId("red-dot")).toHaveCount(1);
-  await page.locator('[data-chart-node="dgn-prnt-001"]').hover();
+  await page.locator('[data-block="dgn-prnt-001"][data-part="stmt"]').hover();
   const message = page.getByTestId("diagnostic-message");
   await expect(message).toContainText("Give total a value before the if or loop");
   await message.getByRole("button", { name: "Give total a value before it" }).click();
@@ -45,7 +45,7 @@ test("a draft shows its text and no dot, until Run leads to it", async ({ page }
   await page.getByTestId("tab-python").click();
   await expect(page.getByTestId("python-line").nth(1)).toHaveText("2x = 1 +");
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.locator('[data-chart-node="dgn-asg1-001"]')).toHaveAttribute(
+  await expect(page.locator('[data-block="dgn-asg1-001"][data-part="stmt"]')).toHaveAttribute(
     "data-selected",
     "true",
   );

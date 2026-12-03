@@ -7,10 +7,28 @@
 // right, above its No edge, inside the fragment's right extent.
 // A `Return` and a jump leave by the right: a `Return` for `End`, a jump for its loop, whose
 // `next` lane and `No` lane take it to the next pass or past the loop.
-// Reads `def.flow` and the regions of a statement, never a type.
+// Places the chart nodes of the routine's flow graph region by region, and draws each edge of the
+// graph. Reads `def.flow` for a region's slot, never a type.
 import { inputValue } from "@/lang/data";
-import type { Data, Name, NodeId, Place, Program, RegionParent, Routine, Stmt } from "@/lang/types";
-import { findRoutineDef, bodyRegions, routineStmts } from "@/lang/walk";
+import { findJump, type Jump } from "@/lang/flow";
+import { blocksById } from "@/lang/scope";
+import type {
+  Block,
+  ChartNode,
+  ChartNodeId,
+  Data,
+  FlowEdge,
+  FlowGraph,
+  FlowPart,
+  FlowRegion,
+  Name,
+  NodeId,
+  Place,
+  Program,
+  RegionParent,
+  Routine,
+  Stmt,
+} from "@/lang/types";
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import {
   CHART_TEXT,
@@ -26,20 +44,9 @@ import {
 } from "./text";
 
 export type Point = { x: number; y: number };
-export type Shape = "terminal" | "input" | "box" | "diamond" | "junction";
-export type ChartNode = {
-  /**
-   * A statement's id, `<id>:check|take|top|merge|exit|next` for its other chart nodes,
-   * `start`, `end`, or `input:<name>`.
-   */
-  id: string;
-  /**
-   * Its owner, the statement or function that stands for it (`chart.md`, Shapes): a function
-   * chart's `Start` has its function; `main`'s `Start`, `End`, and inputs have none.
-   */
-  owner: NodeId | null;
-  role: "start" | "end" | "input" | "stmt" | "check" | "take" | "top" | "merge" | "exit" | "next";
-  shape: Shape;
+export type Shape = ChartNode["shape"];
+/** A chart node of the flow graph, placed with its text (`chart.md`, Shapes). */
+export type PlacedNode = ChartNode & {
   text: string;
   /** What the chart node draws without its caption, shown on hover where it shows its caption instead. */
   title?: string;
@@ -54,12 +61,10 @@ export type ChartNode = {
   w: number;
   h: number;
 };
-export type ChartEdge = {
-  /** `<from>><to>`, with `:<label>` when labeled. */
+/** An edge of the flow graph, drawn. */
+export type ChartEdge = FlowEdge & {
+  /** `<from>><to>` by their keys (`toNodeKey()`), with `:<label>` when labeled. */
   id: string;
-  from: string;
-  to: string;
-  label?: "yes" | "no";
   /** An orthogonal polyline from the border of `from` to the border of `to`. */
   points: Point[];
   /** Where a block inserted on this edge goes; null where none can. */
@@ -84,11 +89,15 @@ export type LabelAt = Point & { align: "start" | "middle" };
  * middle; a diamond's spans stand right of the diamond, above its middle.
  */
 export type PlacedSpan = NotationSpan & { dx: number; dy: number; w: number };
-export type ChartLayout = { nodes: ChartNode[]; edges: ChartEdge[]; width: number; height: number };
+export type ChartLayout = {
+  nodes: PlacedNode[];
+  edges: ChartEdge[];
+  width: number;
+  height: number;
+};
 /** The width of a span's text in px, in the typeface and weight the chart draws it in. */
 export type Measure = (span: NotationSpan) => number;
 export type LayoutOptions = {
-  routine: Routine;
   /** The values the Input chart nodes show: the chosen case's. */
   inputs: Readonly<Record<Name, Data>>;
   measure: Measure;
@@ -103,6 +112,8 @@ const GAP_X = 40;
 const LANE = 24;
 /** A loop's top junction above its diamond, below the connector of the edge that enters it. */
 const TOP_DROP = 10;
+/** How far a loop's top stands above its diamond. */
+const TOP_RISE = EDGE - TOP_DROP;
 /** A back edge's turn below a loop's body, and the loop's `No` row below that turn. */
 const TURN = 16;
 /** The length of an arrowhead, which the chart draws to match. */
@@ -143,7 +154,7 @@ export const LINE = 20;
  * The box a chart node takes with its text: a diamond's condition and the marks' column stand on
  * its right, and its lines reach above it.
  */
-export function toRowBox(node: ChartNode): { x: number; y: number; w: number; h: number } {
+export function toRowBox(node: PlacedNode): { x: number; y: number; w: number; h: number } {
   // The space that ends a line takes no room (`conditionLines()`).
   const drawn = node.spans.filter((span) => span.text.trim() !== "");
   if (node.shape !== "diamond" || drawn.length === 0) {
@@ -161,7 +172,7 @@ export function toRowBox(node: ChartNode): { x: number; y: number; w: number; h:
 }
 
 /** How far a chart node, with its condition and marks' column, reaches right of its axis. */
-export function rightOfAxis(node: ChartNode): number {
+export function rightOfAxis(node: PlacedNode): number {
   const box = toRowBox(node);
   return box.x + box.w - (node.x + node.w / 2);
 }
@@ -170,7 +181,7 @@ export function rightOfAxis(node: ChartNode): number {
  * The middle of the marks' column on the row of a diamond's condition's line whose spans stand
  * `dy` from the diamond's middle.
  */
-export function toMarkCenter(node: ChartNode, dy: number): Point {
+export function toMarkCenter(node: PlacedNode, dy: number): Point {
   const box = toRowBox(node);
   return { x: box.x + box.w - MARKS.width / 2, y: node.y + node.h / 2 + dy };
 }
@@ -179,16 +190,16 @@ export function toMarkCenter(node: ChartNode, dy: number): Point {
  * How much longer the edge into a chart node is: one line's pitch for each line of a condition
  * past the first, so that its first line stays clear of the chart node above.
  */
-function getRise(node: ChartNode): number {
+function getRise(node: PlacedNode): number {
   const lines = new Set(node.spans.map((span) => span.dy)).size;
   return node.shape === "diamond" ? LINE * Math.max(0, lines - 1) : 0;
 }
 
 /** Where a flow that leaves its region goes: `End`, past its loop, or into the loop's next pass. */
-type Leave = "end" | "exit" | "next";
+type Leave = Jump;
 /** A flow that still needs its target: the points so far, and the place its edge will carry. */
 type Stub = {
-  from: string;
+  from: ChartNodeId;
   label?: "yes" | "no";
   points: Point[];
   place: Place | null;
@@ -205,10 +216,13 @@ type Frag = {
   height: number;
   /** How much longer the edge into the fragment is (`getRise()`). */
   above: number;
-  nodes: ChartNode[];
+  nodes: PlacedNode[];
   edges: ChartEdge[];
-  /** The chart node an incoming edge ends on, at the fragment's (0, 0); null for an empty region. */
-  entry: string | null;
+  /**
+   * The chart node an incoming edge ends on, at the fragment's (0, 0) or, for a loop's top, above
+   * it; null for an empty region.
+   */
+  entry: ChartNodeId | null;
   /** Falls through to whatever follows; null when nothing does (a `Return`). */
   out: Stub | null;
   /** Flows that leave the region (for `End`, or for a loop), each ending on its right boundary. */
@@ -234,7 +248,7 @@ function emptyFrag(): Frag {
 const lastPoint = (points: Point[]): Point => points[points.length - 1] ?? { x: 0, y: 0 };
 
 /** The chart node an incoming edge of a fragment ends on. */
-function getEntryNode(frag: Frag): ChartNode {
+function getEntryNode(frag: Frag): PlacedNode {
   const found = frag.nodes.find((node) => node.id === frag.entry);
   if (!found) throw new Error(`no entry chart node ${String(frag.entry)}`);
   return found;
@@ -284,9 +298,30 @@ function anchorPoint(points: Point[], end: number, arrow: boolean): Point {
   return { x: toward(a.x, b.x), y: toward(a.y, b.y) };
 }
 
-function edge(
+/**
+ * A chart node's key, the same in every layout while its block stays: its block and part, its
+ * part alone for `main`'s `Start` and `End`, or its place for an Input chart node. An edge's id and
+ * React key on it, because a chart node's id is its place in the graph, which an edit before it
+ * changes, and an element keyed on it would then stand for another chart node.
+ */
+export function toNodeKey(node: ChartNode): string {
+  if (node.block !== null) return `${node.block}:${node.part}`;
+  return node.part === "input" ? `input:${node.id}` : node.part;
+}
+
+/** Where an edge into `node` from above ends: the middle of its top, or the junction itself. */
+const entryPoint = (node: PlacedNode): Point => ({ x: node.x + node.w / 2, y: node.y });
+
+/**
+ * The drawing of the graph's edge `flow` from `stub` along `rest` to `to`. An edge into a loop's
+ * top from above carries its connector where an edge on to the diamond would, because the line
+ * goes on through the top into the diamond.
+ */
+function drawEdge(
+  flow: FlowEdge,
+  from: ChartNode,
   stub: Stub,
-  to: ChartNode,
+  to: PlacedNode,
   rest: Point[],
   opts: { anchor?: AnchorAt } = {},
 ): ChartEdge {
@@ -305,18 +340,21 @@ function edge(
   const end = at === "turn" ? turn : at === "start" ? 1 : lastVertical;
   // The flow goes on through a junction; `backEdge()` alone ends in one with an arrowhead.
   const arrow = to.shape !== "junction";
-  const anchor = stub.anchor ? { ...stub.anchor } : anchorPoint(points, end, arrow);
+  const last = lastPoint(points);
+  const anchor = stub.anchor
+    ? { ...stub.anchor }
+    : to.part === "top" && !flow.back
+      ? anchorPoint([...points.slice(0, -1), { x: last.x, y: last.y + TOP_RISE }], end, true)
+      : anchorPoint(points, end, arrow);
   const made: ChartEdge = {
-    id: `${stub.from}>${to.id}${stub.label ? `:${stub.label}` : ""}`,
-    from: stub.from,
-    to: to.id,
+    ...flow,
+    id: `${toNodeKey(from)}>${toNodeKey(to)}${flow.label ? `:${flow.label}` : ""}`,
     points,
     place: stub.place,
     anchor,
     arrow,
   };
   if (stub.label) {
-    made.label = stub.label;
     made.labelAt = stub.labelAt
       ? { ...stub.labelAt }
       : { x: anchor.x + LABEL_OFFSET, y: anchor.y, align: "start" };
@@ -324,8 +362,6 @@ function edge(
   return made;
 }
 
-/** The `flow` of a loop's block definition (`chart.md`, Shapes). */
-type LoopForm = "loop" | "each";
 /** A loop's body as placed below its check: its region, what falls out of it, and its `y`. */
 type LoopBody = { region: Frag; out: Stub | null; y: number };
 /**
@@ -351,8 +387,8 @@ function groupEscapes(body: LoopBody): BodyEscapes {
 
 /** The lanes around a loop's check, its take, its placed body, and the flows leaving its body. */
 function loopLanes(
-  check: ChartNode,
-  take: ChartNode | null,
+  check: PlacedNode,
+  take: PlacedNode | null,
   body: LoopBody,
   bodyEscapes: BodyEscapes,
 ): LoopLanes {
@@ -374,18 +410,14 @@ function loopLanes(
   };
 }
 
-/** The back edge from below the body up the left lane to the loop's top. */
-function backEdge(from: Stub, top: ChartNode, lanes: LoopLanes): ChartEdge {
+/** The way from the row where a loop's back edges turn up the left lane to the loop's top. */
+function backLane(top: PlacedNode, lanes: LoopLanes): Point[] {
   const { xBack, yTurn } = lanes;
-  const up = [
-    { x: 0, y: yTurn },
+  return [
     { x: xBack, y: yTurn },
     { x: xBack, y: top.y },
     { x: 0, y: top.y },
   ];
-  // It ends in an arrowhead at the loop's top, the one junction an edge reaches with one, and
-  // its connector stands on the segment that reaches its turn, which the arrowhead leaves alone.
-  return { ...edge(from, top, up, { anchor: "turn" }), arrow: true };
 }
 
 /** Extends a leaving flow sideways to `x`. */
@@ -393,27 +425,65 @@ function extendTo(escape: Stub, x: number): void {
   escape.points.push({ x, y: lastPoint(escape.points).y });
 }
 
+/** The statement a chart node draws, or the compound statement whose junction it is. */
+type Drawn = { stmt: Stmt; node: ChartNode };
+
 class Builder {
-  /** Loops around the statement being placed: a jump outside every loop is an ordinary box. */
-  private depth = 0;
+  private readonly blocks: Map<NodeId, Block>;
+  /** Each chart node's edges out, by its id. */
+  private readonly out = new Map<ChartNodeId, FlowEdge[]>();
+  /** The loops around the region being placed: a jump outside every loop is a box. */
+  private loops = 0;
 
   constructor(
     private readonly program: Program,
+    private readonly graph: FlowGraph,
     private readonly measure: Measure,
-  ) {}
+  ) {
+    this.blocks = blocksById(program);
+    for (const edge of graph.edges)
+      this.out.set(edge.from, [...(this.out.get(edge.from) ?? []), edge]);
+  }
+
+  /** The graph's chart node `id`. */
+  chartNode(id: ChartNodeId): ChartNode {
+    const found = this.graph.nodes[id];
+    if (!found) throw new Error(`no chart node ${id}`);
+    return found;
+  }
+
+  /** The chart node `id` with the statement whose block it carries. */
+  private drawn(id: ChartNodeId): Drawn {
+    const node = this.chartNode(id);
+    const stmt = node.block === null ? undefined : this.blocks.get(node.block);
+    if (!stmt) throw new Error(`chart node ${id} has no statement`);
+    return { stmt: stmt as Stmt, node };
+  }
+
+  /**
+   * The graph's edge from `stub` to `to`, drawn from the stub along `rest`; throws when the graph
+   * has no such edge, so the chart draws only the edges that the flow takes.
+   */
+  edge(stub: Stub, to: PlacedNode, rest: Point[], opts: { anchor?: AnchorAt } = {}): ChartEdge {
+    const flow = this.out
+      .get(stub.from)
+      ?.find((edge) => edge.to === to.id && edge.label === stub.label);
+    if (!flow) throw new Error(`the flow graph has no edge ${stub.from} > ${to.id}`);
+    return drawEdge(flow, this.chartNode(stub.from), stub, to, rest, opts);
+  }
+
+  /** A back edge from below the body up the left lane to the loop's top, `rest` before the lane. */
+  private backEdge(from: Stub, top: PlacedNode, rest: Point[], anchor: AnchorAt): ChartEdge {
+    // It ends in an arrowhead at the loop's top, the one junction an edge reaches with one.
+    return { ...this.edge(from, top, rest, { anchor }), arrow: true };
+  }
 
   /**
    * A chart node with its text in lines. A diamond's lines start together right of its right
    * corner, the last one above its `No` edge; any other chart node centers its one line.
    */
-  node(
-    id: string,
-    owner: NodeId | null,
-    role: ChartNode["role"],
-    shape: Shape,
-    lines: NotationSpan[][],
-    y: number,
-  ): ChartNode {
+  node(chartNode: ChartNode, lines: NotationSpan[][], y: number): PlacedNode {
+    const { shape } = chartNode;
     const lineWidths = lines.map((line) => this.lineWidth(line));
     const width = Math.max(0, ...lineWidths);
     const padded =
@@ -438,7 +508,12 @@ class Builder {
       });
     });
     const text = joinSpans(lines.flat());
-    return { id, owner, role, shape, text, spans, x: -w / 2, y, w, h: HEIGHT[shape] };
+    return { ...chartNode, text, spans, x: -w / 2, y, w, h: HEIGHT[shape] };
+  }
+
+  /** A junction of the graph at `y`. */
+  private junction(id: ChartNodeId, y: number): PlacedNode {
+    return this.node(this.chartNode(id), [], y);
   }
 
   /** The width of a line, without the space that ends it (`conditionLines()`). */
@@ -451,19 +526,11 @@ class Builder {
    * A statement's chart node: its caption alone when it has one and holds no draft,
    * with `lines`, what it draws without its caption, as the title; otherwise `lines`.
    */
-  private captioned(
-    stmt: Stmt,
-    id: string,
-    role: ChartNode["role"],
-    shape: Shape,
-    lines: NotationSpan[][],
-    y: number,
-  ): ChartNode {
-    if (stmt.caption === undefined || holdsDraft(stmt)) {
-      return this.node(id, stmt.id, role, shape, lines, y);
-    }
-    const node = this.node(id, stmt.id, role, shape, [[{ text: stmt.caption }]], y);
-    return { ...node, title: joinSpans(lines.flat()) };
+  private captioned(drawn: Drawn, lines: NotationSpan[][], y: number): PlacedNode {
+    const { stmt, node } = drawn;
+    if (stmt.caption === undefined || holdsDraft(stmt)) return this.node(node, lines, y);
+    const placed = this.node(node, [[{ text: stmt.caption }]], y);
+    return { ...placed, title: joinSpans(lines.flat()) };
   }
 
   /** Places `region` with its entry at `at` and joins `stub` to it; returns what flows out. */
@@ -471,25 +538,29 @@ class Builder {
     const first: Place = { parent, slot, index: 0 };
     if (region.entry === null) return { ...stub, place: first };
     shift(region, at.x, at.y);
+    const entry = getEntryNode(region);
     into.nodes.push(...region.nodes);
-    into.edges.push(edge({ ...stub, place: first }, getEntryNode(region), [at]), ...region.edges);
+    into.edges.push(
+      this.edge({ ...stub, place: first }, entry, [entryPoint(entry)]),
+      ...region.edges,
+    );
     return region.out;
   }
 
-  region(stmts: Stmt[], parent: RegionParent, slot: RegionSlot): Frag {
+  region(parts: FlowRegion, parent: RegionParent, slot: RegionSlot): Frag {
     const frag = emptyFrag();
     let y = 0;
     let out: Stub | null = null;
-    for (const [index, stmt] of stmts.entries()) {
-      const placed = this.statement(stmt);
+    for (const [index, part] of parts.entries()) {
+      const placed = this.part(part);
       // The edge into a statement grows with its condition's lines (`getRise()`).
       if (index === 0) frag.above = placed.above;
       else y += placed.above;
       const child = shift(placed, 0, y);
       if (out && child.entry !== null) {
-        frag.edges.push(
-          edge({ ...out, place: { parent, slot, index } }, getEntryNode(child), [{ x: 0, y }]),
-        );
+        const entry = getEntryNode(child);
+        const place = { parent, slot, index };
+        frag.edges.push(this.edge({ ...out, place }, entry, [entryPoint(entry)]));
       }
       frag.entry ??= child.entry;
       frag.nodes.push(...child.nodes);
@@ -506,36 +577,26 @@ class Builder {
       out = child.out;
       y += child.height + GAP_Y;
     }
-    frag.out = out && { ...out, place: { parent, slot, index: stmts.length } };
+    frag.out = out && { ...out, place: { parent, slot, index: parts.length } };
     for (const escape of frag.escapes) extendTo(escape, frag.right);
     return frag;
   }
 
-  private slotRegion(stmt: Stmt, slot: string): Frag {
-    const stmts = bodyRegions(stmt).find((region) => region.slot === slot)?.stmts ?? [];
-    return this.region(stmts, stmt.id, slot as RegionSlot);
-  }
-
-  statement(stmt: Stmt): Frag {
-    const { flow } = getBlockDef(registryKey(stmt));
-    if (!flow) return this.box(stmt, null);
-    if ("jump" in flow) {
-      return this.box(stmt, flow.jump === "end" || this.depth > 0 ? flow.jump : null);
-    }
-    if ("branch" in flow) return this.branch(stmt, flow.branch);
-    return "loop" in flow
-      ? this.loop(stmt, flow.loop.body, "loop")
-      : this.loop(stmt, flow.each.body, "each");
+  /** A part of a region: a box, a branch, or a loop. */
+  private part(part: FlowPart): Frag {
+    if ("node" in part) return this.box(this.drawn(part.node));
+    if ("branch" in part) return this.branch(part.branch);
+    return this.loop(part.loop);
   }
 
   /**
-   * A box; `leaves` names where its edge goes when it is not to the next chart node. That edge
-   * leaves by the right, and its first 48 px, which carry its connector, lie inside the box's
-   * right extent.
+   * A box. Its edge leaves by the right for where a jump leads (`findJump()`), and that edge's
+   * first 48 px, which carry its connector, lie inside the box's right extent.
    */
-  private box(stmt: Stmt, leaves: Leave | null): Frag {
-    const spans = notationSpans(stmt, this.program);
-    const node = this.captioned(stmt, stmt.id, "stmt", "box", [spans], 0);
+  private box(drawn: Drawn): Frag {
+    const leaves = findJump(drawn.stmt, this.loops > 0) ?? null;
+    const spans = notationSpans(drawn.stmt, this.program);
+    const node = this.captioned(drawn, [spans], 0);
     const half = node.w / 2;
     return {
       left: half,
@@ -553,9 +614,23 @@ class Builder {
     };
   }
 
-  private diamond(stmt: Stmt, y: number): ChartNode {
-    const lines = conditionLines(stmt, this.program);
-    return this.captioned(stmt, stmt.id, "stmt", "diamond", lines, y);
+  private diamond(drawn: Drawn, y: number): PlacedNode {
+    return this.captioned(drawn, conditionLines(drawn.stmt, this.program), y);
+  }
+
+  /** The slots of a branch's regions, as its block definition's `flow` names them. */
+  private branchSlots(stmt: Stmt): { yes: RegionSlot; no: RegionSlot } {
+    const { flow } = getBlockDef(registryKey(stmt));
+    if (!flow || !("branch" in flow)) throw new Error(`${stmt.id} is no branch`);
+    return { yes: flow.branch.yes as RegionSlot, no: flow.branch.no as RegionSlot };
+  }
+
+  /** The slot of a loop's body, as its block definition's `flow` names it. */
+  private bodySlot(stmt: Stmt): RegionSlot {
+    const { flow } = getBlockDef(registryKey(stmt));
+    if (flow && "loop" in flow) return flow.loop.body as RegionSlot;
+    if (flow && "each" in flow) return flow.each.body as RegionSlot;
+    throw new Error(`${stmt.id} is no loop`);
   }
 
   /**
@@ -563,10 +638,13 @@ class Builder {
    * to a column on the right, past the condition and the `Yes` region, both regions starting on
    * one row and merging below.
    */
-  private branch(stmt: Stmt, slots: { yes: string; no: string }): Frag {
-    const d = this.diamond(stmt, 0);
-    const yes = this.slotRegion(stmt, slots.yes);
-    const no = this.slotRegion(stmt, slots.no);
+  private branch(part: Extract<FlowPart, { branch: unknown }>["branch"]): Frag {
+    const cond = this.drawn(part.cond);
+    const { stmt } = cond;
+    const { yes: yesSlot, no: noSlot } = this.branchSlots(stmt);
+    const d = this.diamond(cond, 0);
+    const yes = this.region(part.yes, stmt.id, yesSlot);
+    const no = this.region(part.no, stmt.id, noSlot);
     // Both edges grow when either region starts with a condition of several lines.
     const top = d.h + GAP_Y + Math.max(yes.above, no.above);
     // An empty region is a bare edge, with its connector and its label.
@@ -608,20 +686,18 @@ class Builder {
       place: null,
       anchor: { x: xNo, y: row },
     };
-    const yesSlot = slots.yes as RegionSlot;
-    const noSlot = slots.no as RegionSlot;
     const yesOut = this.enter(yesStub, yes, { x: 0, y: top }, frag, stmt.id, yesSlot);
     const noOut = this.enter(noStub, no, { x: xNo, y: top }, frag, stmt.id, noSlot);
 
-    if (yesOut || noOut) {
-      const merge = this.node(`${stmt.id}:merge`, stmt.id, "merge", "junction", [], yMerge);
+    if (part.merge !== undefined) {
+      const merge = this.junction(part.merge, yMerge);
       frag.nodes.push(merge);
-      if (yesOut) frag.edges.push(edge(yesOut, merge, [{ x: 0, y: yMerge }]));
+      if (yesOut) frag.edges.push(this.edge(yesOut, merge, [{ x: 0, y: yMerge }]));
       const across = [
         { x: xNo, y: yMerge },
         { x: 0, y: yMerge },
       ];
-      if (noOut) frag.edges.push(edge(noOut, merge, across));
+      if (noOut) frag.edges.push(this.edge(noOut, merge, across));
       frag.out = { from: merge.id, points: [{ x: 0, y: yMerge }], place: null };
     }
     const xLane = yes.right + LANE / 2;
@@ -641,24 +717,31 @@ class Builder {
   }
 
   /**
-   * `loop` and `each`: the loop's top, a junction above the diamond, Yes down into the body, a
-   * back edge up the left lane, No down the right lane and on past the loop. A loop over values
-   * asks its check in the diamond and adds its take between the check and the body.
+   * A loop: its top, a junction above the diamond where the loop is entered, Yes down into the
+   * body, back edges up the left lane to the top, No down the right lane to the exit below the
+   * loop. A loop over values asks its check in the diamond and adds its take between the check
+   * and the body.
    */
-  private loop(stmt: Stmt, slot: string, form: LoopForm): Frag {
+  private loop(part: Extract<FlowPart, { loop: unknown }>["loop"]): Frag {
     const frag = emptyFrag();
-    const check = this.placeLoopCheck(stmt, form, frag);
-    frag.entry = check.id;
-    const take = form === "each" ? this.placeLoopTake(stmt, frag, check) : null;
-    const body = this.placeLoopBody(stmt, slot as RegionSlot, frag, check, take);
+    const check = this.placeLoopCheck(part.check, frag);
+    const { stmt } = this.drawn(part.check);
+    const top = this.junction(part.top, check.y - TOP_RISE);
+    frag.nodes.push(top);
+    frag.entry = top.id;
+    frag.edges.push(
+      this.edge({ from: top.id, points: [entryPoint(top)], place: null }, check, [
+        entryPoint(check),
+      ]),
+    );
+    const take = part.take === undefined ? null : this.placeLoopTake(part.take, frag, check);
+    const body = this.placeLoopBody(part.body, stmt.id, this.bodySlot(stmt), frag, check, take);
     // Jumps reaching this loop are its own: an inner loop has routed those for itself.
     const bodyEscapes = groupEscapes(body);
     const lanes = loopLanes(check, take, body, bodyEscapes);
 
-    const backStart = this.routeNextToBackEdge(stmt, frag, body, bodyEscapes, lanes);
-    if (backStart)
-      frag.edges.push(backEdge(backStart, this.placeLoopTop(stmt, frag, check), lanes));
-    frag.out = this.routeLoopExit(stmt, frag, check, bodyEscapes, lanes);
+    this.routeBackEdges(frag, top, body, bodyEscapes, lanes);
+    frag.out = this.routeLoopExit(part.exit, frag, check, bodyEscapes, lanes);
     frag.height = lanes.yBelow;
     frag.above = getRise(check);
     frag.left = -lanes.xBack + 4;
@@ -669,21 +752,15 @@ class Builder {
   }
 
   /**
-   * Places the diamond where the loop is entered: a loop over values' check, which shows the
-   * loop's caption, or a `loop`'s own diamond.
+   * Places the diamond where the loop asks: a loop over values' check, which shows the loop's
+   * caption, or a `loop`'s own diamond.
    */
-  private placeLoopCheck(stmt: Stmt, form: LoopForm, frag: Frag): ChartNode {
+  private placeLoopCheck(id: ChartNodeId, frag: Frag): PlacedNode {
+    const drawn = this.drawn(id);
     const check =
-      form === "each"
-        ? this.captioned(
-            stmt,
-            `${stmt.id}:check`,
-            "check",
-            "diamond",
-            [loopPartSpans(stmt, "check", this.program)],
-            0,
-          )
-        : this.diamond(stmt, 0);
+      drawn.node.part === "check"
+        ? this.captioned(drawn, [loopPartSpans(drawn.stmt, "check", this.program)], 0)
+        : this.diamond(drawn, 0);
     frag.nodes.push(check);
     return check;
   }
@@ -692,10 +769,11 @@ class Builder {
    * Places a loop over values' take 24 px below its check, on an edge with no connector, because no
    * statement can stand there, and `Yes` at the middle of that edge.
    */
-  private placeLoopTake(stmt: Stmt, frag: Frag, check: ChartNode): ChartNode {
+  private placeLoopTake(id: ChartNodeId, frag: Frag, check: PlacedNode): PlacedNode {
     const below = check.y + check.h;
-    const spans = loopPartSpans(stmt, "take", this.program);
-    const take = this.node(`${stmt.id}:take`, stmt.id, "take", "box", [spans], below + EDGE);
+    const drawn = this.drawn(id);
+    const spans = loopPartSpans(drawn.stmt, "take", this.program);
+    const take = this.node(drawn.node, [spans], below + EDGE);
     frag.nodes.push(take);
     const yes: Stub = {
       from: check.id,
@@ -704,90 +782,65 @@ class Builder {
       place: null,
       labelAt: { x: LABEL_OFFSET, y: below + EDGE / 2, align: "start" },
     };
-    frag.edges.push(edge(yes, take, [{ x: 0, y: take.y }]));
+    frag.edges.push(this.edge(yes, take, [{ x: 0, y: take.y }]));
     return take;
   }
 
-  /**
-   * Places the loop's top, where its back edge joins, on the edge that enters the loop, 14 px above
-   * the diamond, below that edge's connector.
-   */
-  private placeLoopTop(stmt: Stmt, frag: Frag, check: ChartNode): ChartNode {
-    const top = this.node(
-      `${stmt.id}:top`,
-      stmt.id,
-      "top",
-      "junction",
-      [],
-      check.y - (EDGE - TOP_DROP),
-    );
-    frag.nodes.push(top);
-    return top;
-  }
-
-  /**
-   * Places the body below the take, or below the check by `Yes` when the loop has no take, one loop
-   * deeper, so its jumps go to this loop.
-   */
+  /** Places the body below the take, or below the check by `Yes` when the loop has no take. */
   private placeLoopBody(
-    stmt: Stmt,
+    parts: FlowRegion,
+    parent: NodeId,
     slot: RegionSlot,
     frag: Frag,
-    check: ChartNode,
-    take: ChartNode | null,
+    check: PlacedNode,
+    take: PlacedNode | null,
   ): LoopBody {
-    this.depth += 1;
-    const region = this.slotRegion(stmt, slot);
-    this.depth -= 1;
+    this.loops += 1;
+    const region = this.region(parts, parent, slot);
+    this.loops -= 1;
     const above = take ?? check;
     const y = above.y + above.h + GAP_Y + region.above;
     const into: Stub = take
       ? { from: take.id, points: [{ x: 0, y: take.y + take.h }], place: null }
       : { from: check.id, label: "yes", points: [{ x: 0, y: check.y + check.h }], place: null };
-    const out = this.enter(into, region, { x: 0, y }, frag, stmt.id, slot);
+    const out = this.enter(into, region, { x: 0, y }, frag, parent, slot);
     return { region, out, y };
   }
 
   /**
-   * Routes every `next` jump of a loop down its lane to a `next` junction where the back
-   * edge starts, when the body has one. Returns the flow that goes up the back edge.
+   * Routes the back edges to the loop's top: from the end of the body, with the connector after
+   * the body, and from each `next` jump down its lane, which joins the left lane on the row where
+   * the back edges turn.
    */
-  private routeNextToBackEdge(
-    stmt: Stmt,
+  private routeBackEdges(
     frag: Frag,
+    top: PlacedNode,
     body: LoopBody,
     bodyEscapes: BodyEscapes,
     lanes: LoopLanes,
-  ): Stub | null {
-    const { nextJumps } = bodyEscapes;
+  ): void {
     const { xNext, yTurn } = lanes;
-    if (nextJumps.length === 0) return body.out;
-    const next = this.node(`${stmt.id}:next`, stmt.id, "next", "junction", [], yTurn);
-    frag.nodes.push(next);
-    for (const escape of nextJumps) {
-      extendTo(escape, xNext);
-      const into = [
-        { x: xNext, y: yTurn },
-        { x: 0, y: yTurn },
-      ];
-      frag.edges.push(edge(escape, next, into, { anchor: "start" }));
+    const up = backLane(top, lanes);
+    if (body.out) {
+      frag.edges.push(this.backEdge(body.out, top, [{ x: 0, y: yTurn }, ...up], "turn"));
     }
-    if (body.out) frag.edges.push(edge(body.out, next, [{ x: 0, y: yTurn }]));
-    return { from: next.id, points: [{ x: 0, y: yTurn }], place: null };
+    for (const escape of bodyEscapes.nextJumps) {
+      extendTo(escape, xNext);
+      frag.edges.push(this.backEdge(escape, top, [{ x: xNext, y: yTurn }, ...up], "start"));
+    }
   }
 
   /**
-   * Routes `No` from the check down the right lane to below the loop, where every `exit` jump
-   * meets it at an `exit` junction. Returns the flow that goes on past the loop.
+   * Routes `No` from the check down the right lane to the exit below the loop, where every `exit`
+   * jump meets it. Returns the flow that goes on past the loop.
    */
   private routeLoopExit(
-    stmt: Stmt,
+    id: ChartNodeId,
     frag: Frag,
-    check: ChartNode,
+    check: PlacedNode,
     bodyEscapes: BodyEscapes,
     lanes: LoopLanes,
   ): Stub {
-    const { exitJumps } = bodyEscapes;
     const { xNo, yBelow } = lanes;
     const y = check.y + check.h / 2;
     const no: Stub = {
@@ -797,81 +850,86 @@ class Builder {
         { x: check.w / 2, y },
         { x: xNo, y },
         { x: xNo, y: yBelow },
-        { x: 0, y: yBelow },
       ],
       place: null,
       // Its edge has no connector inside the loop, so `No` stands on the condition's last line,
       // in the middle of the edge's part past the marks' column.
       labelAt: { x: (rightOfAxis(check) + xNo) / 2, y: y - CONDITION_RISE, align: "middle" },
     };
-    if (exitJumps.length === 0) return no;
-    const exit = this.node(`${stmt.id}:exit`, stmt.id, "exit", "junction", [], yBelow);
+    const exit = this.junction(id, yBelow);
     frag.nodes.push(exit);
-    frag.edges.push(edge(no, exit, []));
-    for (const escape of exitJumps) {
+    frag.edges.push(this.edge(no, exit, [{ x: 0, y: yBelow }]));
+    for (const escape of bodyEscapes.exitJumps) {
       extendTo(escape, xNo);
       const down = [
         { x: xNo, y: yBelow },
         { x: 0, y: yBelow },
       ];
-      frag.edges.push(edge(escape, exit, down, { anchor: "start" }));
+      frag.edges.push(this.edge(escape, exit, down, { anchor: "start" }));
     }
     return { from: exit.id, points: [{ x: 0, y: yBelow }], place: null };
   }
 }
 
-/**
- * The chart of `main` or of one function, every chart node and edge placed; undefined for a
- * routine that names no function.
- */
-export function layout(program: Program, opts: LayoutOptions): ChartLayout | undefined {
-  const def = findRoutineDef(program, opts.routine);
-  if (def === undefined) return undefined;
-  const fn = def === "main" ? undefined : def;
-  const builder = new Builder(program, opts.measure);
+/** The routine whose graph `start` begins: the function that `Start` carries, or `main`. */
+const toRoutine = (start: ChartNode): Routine => start.block ?? "main";
+
+/** The chart of the routine whose flow graph `graph` is, every chart node and edge placed. */
+export function layout(program: Program, graph: FlowGraph, opts: LayoutOptions): ChartLayout {
+  const builder = new Builder(program, graph, opts.measure);
   const frag = emptyFrag();
+  const [startNode] = graph.nodes;
+  const endNode = graph.nodes.at(-1);
+  if (!startNode || !endNode) throw new Error("a flow graph without Start or End");
+  const routine = toRoutine(startNode);
+  const fn = program.functions.find((each) => each.id === routine);
 
   const startSpans = fn
     ? filledSpans(CHART_TEXT.functionStart, () => [
         { text: `${fn.name}(${fn.params.join(SEPARATOR)})` },
       ])
     : [{ text: CHART_TEXT.start }];
-  const start = builder.node("start", fn ? fn.id : null, "start", "terminal", [startSpans], 0);
+  const start = builder.node(startNode, [startSpans], 0);
   frag.nodes.push(start);
   let out: Stub | null = { from: start.id, points: [{ x: 0, y: start.h }], place: null };
   let y = start.h;
   let half = start.w / 2;
 
-  // The edges into and between the Input chart nodes carry no connector.
-  for (const input of fn ? [] : program.inputs) {
+  // The Input chart nodes follow `Start` in the order of the inputs, and the edges into and
+  // between them carry no connector.
+  const inputNodes = graph.nodes.filter((node) => node.part === "input");
+  for (const [index, chartNode] of inputNodes.entries()) {
+    const input = program.inputs[index];
+    if (!input) throw new Error(`no input for Input chart node ${chartNode.id}`);
     y += EDGE;
     const spans = inputSpans(input.name, inputValue(opts.inputs, input.name));
-    const node = builder.node(`input:${input.name}`, null, "input", "input", [spans], y);
+    const node = builder.node(chartNode, [spans], y);
     frag.nodes.push(node);
-    frag.edges.push(edge(out, node, [{ x: 0, y }]));
+    frag.edges.push(builder.edge(out, node, [{ x: 0, y }]));
     out = { from: node.id, points: [{ x: 0, y: y + node.h }], place: null };
     y += node.h;
     half = Math.max(half, node.w / 2);
   }
   const slot = fn ? "body" : "main";
-  const body = builder.region(routineStmts(program, def), opts.routine, slot);
+  const body = builder.region(graph.region, routine, slot);
   y += GAP_Y + body.above;
-  const first: Place = { parent: opts.routine, slot, index: 0 };
+  const first: Place = { parent: routine, slot, index: 0 };
   if (body.entry === null) out = { ...out, place: first };
   else {
     shift(body, 0, y);
+    const entry = getEntryNode(body);
     frag.nodes.push(...body.nodes);
     frag.edges.push(
-      edge({ ...out, place: first }, getEntryNode(body), [{ x: 0, y }]),
+      builder.edge({ ...out, place: first }, entry, [entryPoint(entry)]),
       ...body.edges,
     );
     out = body.out;
     y += body.height + GAP_Y;
   }
 
-  const end = builder.node("end", null, "end", "terminal", [[{ text: CHART_TEXT.end }]], y);
+  const end = builder.node(endNode, [[{ text: CHART_TEXT.end }]], y);
   frag.nodes.push(end);
-  if (out) frag.edges.push(edge(out, end, [{ x: 0, y }]));
+  if (out) frag.edges.push(builder.edge(out, end, [{ x: 0, y }]));
   half = Math.max(half, end.w / 2);
 
   // Every Return leads to End, down one trunk to the right of the whole chart.
@@ -886,11 +944,22 @@ export function layout(program: Program, opts: LayoutOptions): ChartLayout | und
         { x: trunk, y: yEnd },
         { x: end.w / 2, y: yEnd },
       ];
-      frag.edges.push(edge(escape, end, into, { anchor: "start" }));
+      frag.edges.push(builder.edge(escape, end, into, { anchor: "start" }));
     }
     right = trunk + 4;
   }
 
   shift(frag, left, 0);
   return { nodes: frag.nodes, edges: frag.edges, width: left + right, height: y + end.h };
+}
+
+/** The junctions that two or more edges reach, which the chart draws as dots (`chart.md`, Shapes, Edges). */
+export function toJoins(chart: ChartLayout): Set<ChartNodeId> {
+  const reaching = new Map<ChartNodeId, number>();
+  for (const edge of chart.edges) reaching.set(edge.to, (reaching.get(edge.to) ?? 0) + 1);
+  return new Set(
+    chart.nodes
+      .filter((node) => node.shape === "junction" && (reaching.get(node.id) ?? 0) >= 2)
+      .map((node) => node.id),
+  );
 }

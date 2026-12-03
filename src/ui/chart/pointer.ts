@@ -1,23 +1,23 @@
 // The chart's delegated pointer listeners, one per event on the SVG: a click selects a chart
-// node's owner, and hovering a chart node with a diagnostic shows its message.
+// node's block, and hovering a chart node with a diagnostic shows its message.
 import { useCallback, useEffect, useState, useRef, type RefObject } from "react";
 import type { NodeId } from "@/lang/types";
 
 /**
- * A click on a chart node that has an owner, a loop's check and take included: its owner, with
+ * A click on a chart node that has a block, a loop's check and take included: its block, with
  * the slot clicked.
  */
-export type OnSelect = (owner: NodeId, slot?: string) => void;
+export type OnSelect = (block: NodeId, slot?: string) => void;
 
 /** The element an event happened on; undefined for a target that isn't an element. */
 const findTargetElement = (event: MouseEvent): Element | undefined =>
   event.target instanceof Element ? event.target : undefined;
 
-/** The owner of the chart node that holds `target`, read from its `data-owner`. */
-const findOwner = (target: Element | undefined): NodeId | undefined =>
-  target?.closest<SVGGElement>("[data-owner]")?.dataset.owner;
+/** The block of the chart node that holds `target`, read from its `data-block`. */
+const findBlock = (target: Element | undefined): NodeId | undefined =>
+  target?.closest<SVGGElement>("[data-block]")?.dataset.block;
 
-/** A click on any part of a chart node selects its owner, with the slot clicked. */
+/** A click on any part of a chart node selects its block, with the slot clicked. */
 export function useClickToSelect(
   svg: RefObject<SVGSVGElement | null>,
   onSelect: OnSelect | undefined,
@@ -27,9 +27,9 @@ export function useClickToSelect(
     if (!element || !onSelect) return;
     const handleClick = (event: MouseEvent) => {
       const target = findTargetElement(event);
-      const owner = findOwner(target);
+      const block = findBlock(target);
       const span = target?.closest<SVGElement>("[data-block-slot]");
-      if (owner) onSelect(owner, span?.dataset.blockSlot);
+      if (block) onSelect(block, span?.dataset.blockSlot);
     };
     element.addEventListener("click", handleClick);
     return () => element.removeEventListener("click", handleClick);
@@ -57,7 +57,7 @@ export function useHoverMessage(
     const element = svg.current;
     if (!element || !owners) return;
     const handleMouseOver = (event: MouseEvent) => {
-      const found = findOwner(findTargetElement(event));
+      const found = findBlock(findTargetElement(event));
       hover(found && owners.has(found) ? found : null);
     };
     const handleMouseLeave = () => hover(null);

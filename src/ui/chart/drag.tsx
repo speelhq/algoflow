@@ -16,7 +16,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import type { NodeId, Place } from "@/lang/types";
 import { cn } from "@/lib/utils";
-import type { ChartEdge, ChartNode } from "./layout";
+import type { ChartEdge, PlacedNode } from "./layout";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
 import type { NotationSpan } from "./text";
@@ -35,12 +35,12 @@ type Refusal = { edge: string; text: string };
 export type DragState = { dragged: NodeId | null; refusal: Refusal | null };
 
 /** The listeners that make a chart node draggable, and the ref they need; inert when disabled. */
-export function useNodeDrag(node: ChartNode, enabled: boolean) {
+export function useNodeDrag(node: PlacedNode, enabled: boolean) {
   const { setNodeRef, listeners } = useDraggable({
     id: node.id,
-    data: { owner: node.owner, spans: node.spans },
-    // Only a statement's chart node moves: a function chart's `Start` has an owner, but stays.
-    disabled: !enabled || node.owner === null || node.shape === "terminal",
+    data: { owner: node.block, spans: node.spans },
+    // Only a statement's chart node moves: a function chart's `Start` has a block, but stays.
+    disabled: !enabled || node.block === null || node.shape === "terminal",
   });
   return {
     setRef: (element: SVGGElement | null) => setNodeRef(element as unknown as HTMLElement | null),

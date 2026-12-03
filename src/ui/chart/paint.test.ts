@@ -1,9 +1,10 @@
 // The taken path, marks, current chart node, and breakpoint drawn while running.
 import { describe, expect, it } from "vitest";
 import { ast } from "@/blocks/testing";
+import type { ChartNode } from "@/lang/types";
 import { estimatedWidth } from "./layout";
 import { currentNode, paint, type RunView } from "./paint";
-import { getLayout } from "./testing";
+import { getChartNode, getLayout } from "./testing";
 
 const { bin, each, range, if_, num, print, str, v, program } = ast;
 
@@ -17,8 +18,8 @@ const chart = getLayout(program([loop, after]), {
   measure: estimatedWidth,
 });
 
-const findNodeId = (owner: string, role: string) =>
-  chart.nodes.find((node) => node.owner === owner && node.role === role)?.id;
+const findNodeId = (block: string | null, part: ChartNode["part"]) =>
+  getChartNode(chart, block, part).id;
 
 function view(partial: Partial<RunView>): RunView {
   return {
@@ -43,7 +44,7 @@ describe("currentNode", () => {
   });
 
   it("is the statement's own chart node otherwise, and none before the first step", () => {
-    expect(currentNode(chart, view({ activeId: branch.id }))).toBe(branch.id);
+    expect(currentNode(chart, view({ activeId: branch.id }))).toBe(findNodeId(branch.id, "cond"));
     expect(currentNode(chart, view({}))).toBeNull();
   });
 });
@@ -57,18 +58,19 @@ describe("paint", () => {
         marks: { [loop.id]: true, [branch.id]: true },
       }),
     );
-    expect(p.takenNodes.has("start")).toBe(true);
-    expect(p.takenNodes.has(branch.id)).toBe(true);
-    expect(p.takenNodes.has("end")).toBe(false);
-    const labeled = chart.edges.filter((edge) => edge.from === branch.id);
+    const diamond = findNodeId(branch.id, "cond");
+    expect(p.takenNodes.has(findNodeId(null, "start"))).toBe(true);
+    expect(p.takenNodes.has(diamond)).toBe(true);
+    expect(p.takenNodes.has(findNodeId(null, "end"))).toBe(false);
+    const labeled = chart.edges.filter((edge) => edge.from === diamond);
     const taken = labeled.filter((edge) => p.takenEdges.has(edge.id)).map((edge) => edge.label);
     expect(taken).toEqual(["yes"]);
-    expect(p.marks.get(branch.id)).toBe(true);
-    expect(p.marks.get(findNodeId(loop.id, "check") ?? "")).toBe(true);
+    expect(p.marks.get(diamond)).toBe(true);
+    expect(p.marks.get(findNodeId(loop.id, "check"))).toBe(true);
   });
 
   it("puts a loop's take on the path only once a pass has started", () => {
-    const take = findNodeId(loop.id, "take") ?? "";
+    const take = findNodeId(loop.id, "take");
     const entered = { [loop.id]: true } as const;
     expect(paint(chart, view({ taken: entered })).takenNodes.has(take)).toBe(false);
     const passing = view({ taken: entered, passed: entered, marks: { [loop.id]: true } });
@@ -78,7 +80,7 @@ describe("paint", () => {
   it("gives a diamond's chart node the marks of its condition's comparisons", () => {
     const results = { comparison: true };
     const p = paint(chart, view({ comparisons: { [branch.id]: results } }));
-    expect(p.comparisons).toEqual(new Map([[branch.id, results]]));
+    expect(p.comparisons).toEqual(new Map([[findNodeId(branch.id, "cond"), results]]));
   });
 
   it("takes a loop's No edge to the next statement once the loop's mark is cleared", () => {
@@ -100,8 +102,8 @@ describe("paint", () => {
       inputs: {},
       measure: estimatedWidth,
     });
-    const check = twice.nodes.find((node) => node.owner === first.id && node.role === "check");
-    const no = twice.edges.find((edge) => edge.from === check?.id && edge.label === "no");
+    const check = getChartNode(twice, first.id, "check");
+    const no = twice.edges.find((edge) => edge.from === check.id && edge.label === "no");
     const paintActive = (activeId: string) =>
       paint(twice, view({ activeId, taken: { [first.id]: true, [second.id]: true } }));
     expect(no && paintActive(second.id).takenEdges.has(no.id)).toBe(true);
@@ -118,9 +120,9 @@ describe("paint", () => {
       inputs: {},
       measure: estimatedWidth,
     });
-    const check = drawn.nodes.find((node) => node.owner === jumpy.id && node.role === "check");
-    const no = drawn.edges.find((edge) => edge.from === check?.id && edge.label === "no");
-    const jump = drawn.edges.find((edge) => edge.from === stop.id);
+    const check = getChartNode(drawn, jumpy.id, "check");
+    const no = drawn.edges.find((edge) => edge.from === check.id && edge.label === "no");
+    const jump = drawn.edges.find((edge) => edge.from === getChartNode(drawn, stop.id, "stmt").id);
     const paintTaken = (taken: Record<string, true>) =>
       paint(drawn, view({ activeId: next.id, taken }));
     const ended = paintTaken({ [jumpy.id]: true, [next.id]: true });
@@ -130,9 +132,37 @@ describe("paint", () => {
     expect(jump && broke.takenEdges.has(jump.id)).toBe(true);
   });
 
+  it("takes the edge on from a loop's exit only once the loop has ended", () => {
+    const shown = print(v("j"));
+    const inner = each("j", range(num(2)), [shown]);
+    const outer = each("i", range(num(2)), [inner]);
+    const nested = getLayout(program([outer]), {
+      routine: "main",
+      inputs: {},
+      measure: estimatedWidth,
+    });
+    const exit = getChartNode(nested, inner.id, "exit");
+    const onward = nested.edges.find((edge) => edge.from === exit.id);
+    if (!onward) throw new Error("no edge from the inner exit");
+    const taken = { [outer.id]: true, [inner.id]: true, [shown.id]: true } as const;
+    const passing = paint(
+      nested,
+      view({
+        activeId: shown.id,
+        taken,
+        passed: taken,
+        marks: { [outer.id]: true, [inner.id]: true },
+      }),
+    );
+    expect(passing.takenNodes.has(exit.id)).toBe(false);
+    expect(passing.takenEdges.has(onward.id)).toBe(false);
+    const ended = paint(nested, view({ activeId: outer.id, taken, passed: taken }));
+    expect(ended.takenEdges.has(onward.id)).toBe(true);
+  });
+
   it("marks the breakpoint on a loop's check and End once the run has ended", () => {
     const p = paint(chart, view({ breakpoint: loop.id, finished: true }));
     expect(p.breakpoint).toBe(findNodeId(loop.id, "check"));
-    expect(p.takenNodes.has("end")).toBe(true);
+    expect(p.takenNodes.has(findNodeId(null, "end"))).toBe(true);
   });
 });
