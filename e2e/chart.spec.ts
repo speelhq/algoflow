@@ -187,6 +187,42 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
     expect(Math.abs(after.y - before.y * 1.25 ** 2)).toBeLessThanOrEqual(1.5);
   });
 
+  test("a drag on the empty canvas scrolls it, and a drag on a chart node lifts its block", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "algoflow:layout",
+        JSON.stringify({ panel: 640, collapsed: false, speed: 4 }),
+      );
+    });
+    await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+    await page.goto("/#/p/fizzbuzz");
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const scroll = page.getByTestId("chart-scroll");
+    const offsets = () =>
+      scroll.evaluate((element) => ({ left: element.scrollLeft, top: element.scrollTop }));
+    const box = await scroll.boundingBox();
+    if (!box) throw new Error("not drawn");
+    // The chart's left margin, 8 px from the canvas's edge, is outside every chart node.
+    const from = { x: box.x + 8, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 120, from.y - 150, { steps: 6 });
+    await page.mouse.up();
+    expect(await offsets()).toEqual({ left: 120, top: 150 });
+
+    const node = page.locator('[data-chart-node="fzb-prfz-001"]');
+    const at = await node.boundingBox();
+    if (!at) throw new Error("not drawn");
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at.x + at.width / 2 + 40, at.y + at.height / 2 + 40, { steps: 6 });
+    await expect(page.getByTestId("drag-ghost")).toBeVisible();
+    expect(await offsets()).toEqual({ left: 120, top: 150 });
+    await page.mouse.up();
+  });
+
   test("Shift with the wheel scrolls FizzBuzz sideways and leaves its scale", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem(

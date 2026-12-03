@@ -33,7 +33,7 @@ import { nodeFor, type Paint } from "./paint";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
 import { useHoverMessage, useClickToSelect, type OnSelect } from "./pointer";
-import { useEditorRoom, useScrollToCurrent } from "./scroll";
+import { useDragToScroll, useEditorRoom, useScrollToCurrent } from "./scroll";
 import { useWheelZoom, useZoom, type Zoom } from "./zoom";
 
 /** Margin around the chart, in chart units. */
@@ -531,6 +531,7 @@ export function Chart(props: Props) {
   const area = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const canvasWidth = useElementSize(scroller).width;
   const overlayRef = useRef<HTMLDivElement>(null);
   // The margin above the chart: the overlay's room, or its height while it grows past it.
@@ -558,6 +559,7 @@ export function Chart(props: Props) {
   useClickToSelect(svg, onSelect);
   const current = paint?.current ?? null;
   useScrollToCurrent(svg, current);
+  useDragToScroll(scroller, svg, controls);
   const { messageOwner, hover } = useHoverMessage(svg, flags?.owners);
   const messageNode = messageOwner === null ? undefined : nodeFor(chart.nodes, messageOwner);
 
@@ -596,7 +598,12 @@ export function Chart(props: Props) {
             style={{ scrollPaddingTop: top }}
             data-testid="chart-scroll"
           >
-            <div style={{ width: offset + width + editorRoom, height: top + height }}>
+            {/* The content fills the canvas, so every press inside it outside the scroll bars lands
+                on the content (`useDragToScroll()`). */}
+            <div
+              className="min-h-full min-w-full"
+              style={{ width: offset + width + editorRoom, height: top + height }}
+            >
               <div
                 className="relative"
                 style={{ marginLeft: offset, marginTop: top, width, height }}
@@ -629,6 +636,7 @@ export function Chart(props: Props) {
                 </svg>
                 {(cases || connector || edited || messageNode) && (
                   <div
+                    ref={controls}
                     className="pointer-events-none absolute top-0 left-0 origin-top-left"
                     style={{ transform: `scale(${scale}) translate(${PAD}px, ${PAD}px)` }}
                   >
