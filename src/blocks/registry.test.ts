@@ -206,6 +206,8 @@ describe("registry", () => {
         expect(keys.has(`${base}.label`), `${base}.label`).toBe(true);
         const help = flatten(en)[`${base}.help`] ?? "";
         expect(help, base).not.toContain("Type `");
+        // A call written in the help would repeat the keys that the explanation line writes.
+        if (entry.typed !== undefined) expect(help, base).not.toContain(`${entry.typed}(`);
       }
     }
   });
