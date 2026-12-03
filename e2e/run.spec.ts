@@ -73,7 +73,7 @@ test.describe("running FizzBuzz", () => {
     page,
   }) => {
     await runPaused(page);
-    const fizz = page.locator('[data-chart-node="fzb-prfz-001"]');
+    const fizz = page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]');
     await fizz.click();
     await expect(page.getByTestId("breakpoint")).toBeVisible();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
@@ -168,7 +168,7 @@ test.describe("running FizzBuzz", () => {
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
     await page
-      .locator('[data-chart-node="fzb-if15-001"] tspan[data-block-slot="cond"]')
+      .locator('[data-block="fzb-if15-001"][data-part="cond"] tspan[data-block-slot="cond"]')
       .first()
       .click();
     await expect(page.getByTestId("position")).toHaveCount(0);
@@ -177,7 +177,7 @@ test.describe("running FizzBuzz", () => {
 
   test("Esc clears the breakpoint first, then stops", async ({ page }) => {
     await runPaused(page);
-    await page.locator('[data-chart-node="fzb-prfz-001"]').click();
+    await page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]').click();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("breakpoint")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -284,7 +284,9 @@ test("Run with a diagnostic leads to its node instead of running", async ({ page
   // They stay while the editor closes and opens again.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("block-editor")).toHaveCount(0);
-  await page.locator('[data-chart-node="asg-empty-01"]').click({ position: { x: 8, y: 20 } });
+  await page
+    .locator('[data-block="asg-empty-01"][data-part="stmt"]')
+    .click({ position: { x: 8, y: 20 } });
   await expect(fields.last()).toHaveAttribute("aria-invalid", "true");
   await expect(explanation).toContainText("Fill in this field.");
   // Once the slot is filled the message and the red border are gone.
@@ -292,7 +294,7 @@ test("Run with a diagnostic leads to its node instead of running", async ({ page
   await page.keyboard.type("1");
   await expect(explanation).not.toContainText("Fill in this field.");
   await expect(fields.last()).not.toHaveAttribute("aria-invalid");
-  await expect(page.locator('[data-chart-node="asg-empty-01"]')).toHaveAttribute(
+  await expect(page.locator('[data-block="asg-empty-01"][data-part="stmt"]')).toHaveAttribute(
     "data-selected",
     "true",
   );
@@ -325,7 +327,7 @@ test("a runtime error outlines its chart node and says its message, and playback
   await seedProgram(page, "fizzbuzz", createStoredProgram([divide]));
   await page.goto("/#/p/fizzbuzz");
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.locator('[data-chart-node="asg-divz-001"]')).toHaveAttribute(
+  await expect(page.locator('[data-block="asg-divz-001"][data-part="stmt"]')).toHaveAttribute(
     "data-current",
     "error",
   );

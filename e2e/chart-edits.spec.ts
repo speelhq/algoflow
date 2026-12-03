@@ -3,16 +3,20 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createStoredProgram, seedProgram, seedProgress, readSolution } from "./seed";
 
-const node = (page: Page, id: string) => page.locator(`[data-chart-node="${id}"]`);
+/** The chart node of a block that `part` names: its box, or a loop's take. */
+const node = (page: Page, block: string, part: "stmt" | "take") =>
+  page.locator(`[data-block="${block}"][data-part="${part}"]`);
 
 /** Starts dragging a chart node, which then shows its ghost under the pointer. */
-async function lift(page: Page, id: string): Promise<void> {
+async function lift(page: Page, id: string, part: "stmt" | "take"): Promise<void> {
   // The chart is laid out again once its font has loaded; drag from where it settles.
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await expect
-    .poll(async () => JSON.stringify(await node(page, id).boundingBox()), { intervals: [100] })
-    .toBe(JSON.stringify(await node(page, id).boundingBox()));
-  const from = await node(page, id).boundingBox();
+    .poll(async () => JSON.stringify(await node(page, id, part).boundingBox()), {
+      intervals: [100],
+    })
+    .toBe(JSON.stringify(await node(page, id, part).boundingBox()));
+  const from = await node(page, id, part).boundingBox();
   if (!from) throw new Error("not drawn");
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -21,7 +25,7 @@ async function lift(page: Page, id: string): Promise<void> {
 
 /** Drags a chart node onto the connector of `place`. */
 async function drag(page: Page, id: string, place: string): Promise<void> {
-  await lift(page, id);
+  await lift(page, id, "stmt");
   const to = await page.locator(`[data-testid="connector"][data-place="${place}"]`).boundingBox();
   if (!to) throw new Error("not drawn");
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
@@ -52,21 +56,21 @@ test("Delete removes the selected block, and undo and redo walk it back", async 
   const undo = page.getByRole("button", { name: "Undo" });
   const redo = page.getByRole("button", { name: "Redo" });
   await expect(undo).toBeDisabled();
-  await node(page, "fzb-prfz-001").click({ position: { x: 8, y: 20 } });
+  await node(page, "fzb-prfz-001", "stmt").click({ position: { x: 8, y: 20 } });
   await expect(page.getByTestId("block-editor")).toBeVisible();
   // While the editor is open, Delete removes nothing; Enter closes it and keeps the selection.
   await page.keyboard.press("Delete");
-  await expect(node(page, "fzb-prfz-001")).toHaveCount(1);
+  await expect(node(page, "fzb-prfz-001", "stmt")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("block-editor")).toHaveCount(0);
   await page.keyboard.press("Delete");
-  await expect(node(page, "fzb-prfz-001")).toHaveCount(0);
+  await expect(node(page, "fzb-prfz-001", "stmt")).toHaveCount(0);
   await page.keyboard.press("Control+z");
-  await expect(node(page, "fzb-prfz-001")).toHaveCount(1);
+  await expect(node(page, "fzb-prfz-001", "stmt")).toHaveCount(1);
   await page.keyboard.press("Control+Shift+z");
-  await expect(node(page, "fzb-prfz-001")).toHaveCount(0);
+  await expect(node(page, "fzb-prfz-001", "stmt")).toHaveCount(0);
   await undo.click();
-  await expect(node(page, "fzb-prfz-001")).toHaveCount(1);
+  await expect(node(page, "fzb-prfz-001", "stmt")).toHaveCount(1);
   await expect(redo).toBeEnabled();
 });
 
@@ -92,7 +96,7 @@ test("undo, redo, and duplicate act while a value line has the keyboard", async 
 test("Ctrl+D duplicates the selected block, and Esc clears the selection", async ({ page }) => {
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  await node(page, "fzb-prfz-001").click({ position: { x: 8, y: 20 } });
+  await node(page, "fzb-prfz-001", "stmt").click({ position: { x: 8, y: 20 } });
   await page.keyboard.press("Control+d");
   await expect(page.getByTestId("chart").locator("text", { hasText: 'print("Fizz")' })).toHaveCount(
     2,
@@ -118,17 +122,20 @@ test("a dragged chart node's ghost draws its spans as the chart node does", asyn
   await page.goto("/#/p/fizzbuzz");
   const ghost = page.getByTestId("drag-ghost");
   // A loop's take, `i ← next`, its variable bold in the variable color.
-  for (const id of ["fzb-loop-001:take", "fzb-prnt-001"]) {
-    const drawn = await drawnSpans(node(page, id).locator("tspan"));
-    await lift(page, id);
+  for (const [id, part] of [
+    ["fzb-loop-001", "take"],
+    ["fzb-prnt-001", "stmt"],
+  ] as const) {
+    const drawn = await drawnSpans(node(page, id, part).locator("tspan"));
+    await lift(page, id, part);
     await expect(ghost).toBeVisible();
     expect(await drawnSpans(ghost.locator("span"))).toEqual(drawn);
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(ghost).toHaveCount(0);
   }
-  const take = await drawnSpans(node(page, "fzb-loop-001:take").locator("tspan"));
-  const print = await drawnSpans(node(page, "fzb-prnt-001").locator("tspan"));
+  const take = await drawnSpans(node(page, "fzb-loop-001", "take").locator("tspan"));
+  const print = await drawnSpans(node(page, "fzb-prnt-001", "stmt").locator("tspan"));
   expect(take.find((span) => span.text === "i")?.weight).toBe("600");
   expect(take.find((span) => span.text === "i")?.color).toBe(
     print.find((span) => span.text === "i")?.color,
@@ -146,11 +153,11 @@ test("a dragged chart node's ghost draws an empty slot's hint gray, as the chart
   };
   await seedProgram(page, "fizzbuzz", createStoredProgram([assign]));
   await page.goto("/#/p/fizzbuzz");
-  const drawn = await drawnSpans(node(page, assign.id).locator("tspan"));
+  const drawn = await drawnSpans(node(page, assign.id, "stmt").locator("tspan"));
   const hint = drawn.find((span) => span.text === "value");
   expect(hint?.weight).toBe("400");
   expect(hint?.color).not.toBe(drawn.find((span) => span.text === " ← ")?.color);
-  await lift(page, assign.id);
+  await lift(page, assign.id, "stmt");
   const ghost = page.getByTestId("drag-ghost");
   await expect(ghost).toBeVisible();
   expect(await drawnSpans(ghost.locator("span"))).toEqual(drawn);
@@ -169,7 +176,7 @@ test("a drop that takes break out of its loop is refused with a tooltip", async 
   await page.getByTestId("tab-python").click();
   await drag(page, "drg-stop-001", "main/main/0");
   await expect(page.getByTestId("drop-refused")).toHaveText("This block only works inside a loop");
-  await expect(node(page, "drg-stop-001")).toHaveCount(1);
+  await expect(node(page, "drg-stop-001", "stmt")).toHaveCount(1);
   await expect(page.getByTestId("python-line")).toHaveText([
     "1n = 15",
     "2while True:",

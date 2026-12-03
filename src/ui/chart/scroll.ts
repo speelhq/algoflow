@@ -2,6 +2,7 @@
 // shows it, it keeps the current chart node of a run in view, and a drag on its empty part
 // scrolls it.
 import { useEffect, useLayoutEffect, type RefObject } from "react";
+import type { ChartNodeId } from "@/lang/types";
 
 /** The widths in px that decide the editor's room on the canvas. */
 type Widths = {
@@ -29,10 +30,13 @@ export function useEditorRoom(scroller: RefObject<HTMLDivElement | null>, widths
 }
 
 /** Scrolls the current chart node of a run into view whenever it changes. */
-export function useScrollToCurrent(svg: RefObject<SVGSVGElement | null>, current: string | null) {
+export function useScrollToCurrent(
+  svg: RefObject<SVGSVGElement | null>,
+  current: ChartNodeId | null,
+) {
   useEffect(() => {
     if (current === null) return;
-    const node = svg.current?.querySelector(`[data-chart-node="${CSS.escape(current)}"]`);
+    const node = svg.current?.querySelector(`[data-chart-node="${current}"]`);
     node?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [svg, current]);
 }

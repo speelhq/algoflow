@@ -14,6 +14,7 @@ import { useRun, type RunState } from "@/store/run";
 import { Chart, ChartFrame } from "@/ui/chart/Chart";
 import type { Moves } from "@/ui/chart/drag";
 import { layout, type ChartLayout } from "@/ui/chart/layout";
+import { toFlowGraph } from "@/lang/flow";
 import { measureText, useFontLoads } from "@/ui/chart/measure";
 import { paint, type Paint } from "@/ui/chart/paint";
 import { PathBar } from "@/ui/chart/PathBar";
@@ -134,11 +135,10 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const chart = useMemo(
     () =>
       fonts
-        ? (layout(program, {
-            routine: "main",
+        ? layout(program, toFlowGraph(program, "main"), {
             inputs: caseInputs(mine, caseIndex),
             measure: measureText,
-          }) ?? null)
+          })
         : null,
     [program, mine, caseIndex, fonts],
   );

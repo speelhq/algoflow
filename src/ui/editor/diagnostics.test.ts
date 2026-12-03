@@ -21,7 +21,7 @@ describe("flaggedOwners", () => {
     expect(flagged.get(twice.id)?.map((d) => d.code)).toEqual(["E_DUPLICATE_NAME"]);
     expect(flagged.get(shown.id)?.map((d) => d.code)).toEqual(["E_UNKNOWN_CALL"]);
     const chart = getLayout(p, { routine: twice.id, inputs: {}, measure: estimatedWidth });
-    expect(nodeFor(chart.nodes, twice.id)?.role).toBe("start");
+    expect(nodeFor(chart.nodes, twice.id)?.part).toBe("start");
   });
 
   it("shows no diagnostic of a draft, an empty slot included", () => {

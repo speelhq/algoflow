@@ -3,24 +3,24 @@
 import { caseInputs } from "@/challenges/cases";
 import { describe, expect, it } from "vitest";
 import { CHALLENGES } from "@/challenges";
-import { removeFunction } from "@/lang/edit";
-import type { Program, Routine, Stmt } from "@/lang/types";
+import { toFlowGraph } from "@/lang/flow";
+import type { ChartNode, ChartNodeId, FlowEdge, Program, Routine, Stmt } from "@/lang/types";
 import { allStmts, getRoutineDef, bodyRegions, routineStmts } from "@/lang/walk";
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import { ast, createTestId } from "@/blocks/testing";
 import {
   ARROW,
   estimatedWidth,
-  layout,
   LINE,
   rightOfAxis,
+  toJoins,
   type ChartEdge,
   type ChartLayout,
-  type ChartNode,
+  type PlacedNode,
   type Measure,
 } from "./layout";
 import { CHART_TEXT, joinSpans } from "./text";
-import { getLayout } from "./testing";
+import { getChartNode, getLayout } from "./testing";
 
 const { assign, num, str, bin, v, print, each, range, while_, if_, ret, brk, cont, program } = ast;
 
@@ -187,7 +187,9 @@ function flows(stmt: Stmt): boolean {
 }
 
 const byId = (chart: ChartLayout) => new Map(chart.nodes.map((node) => [node.id, node]));
-const center = (node: ChartNode) => node.x + node.w / 2;
+const center = (node: PlacedNode) => node.x + node.w / 2;
+/** Where an edge from above reaches a chart node: the middle of its top. */
+const entryOf = (node: PlacedNode) => ({ x: center(node), y: node.y });
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -196,7 +198,7 @@ type Box = { x: number; y: number; w: number; h: number };
  * and on through the marks' column, 16 px from the longest line and 16 px wide; none for another
  * chart node.
  */
-function findTextBox(node: ChartNode): Box | undefined {
+function findTextBox(node: PlacedNode): Box | undefined {
   if (node.shape !== "diamond" || node.spans.length === 0) return undefined;
   // The space that ends a line takes no room.
   const drawn = node.spans.filter((span) => span.text.trim() !== "");
@@ -209,11 +211,11 @@ function findTextBox(node: ChartNode): Box | undefined {
 }
 
 /** How much longer the edge into a chart node is: 20 px for each line of its text past the first. */
-const rise = (node: ChartNode) =>
+const rise = (node: PlacedNode) =>
   node.shape === "diamond" ? LINE * (new Set(node.spans.map((span) => span.dy)).size - 1) : 0;
 
 /** A chart node's box and its text's box. */
-function boxes(node: ChartNode): Box[] {
+function boxes(node: PlacedNode): Box[] {
   const text = findTextBox(node);
   return text ? [node, text] : [node];
 }
@@ -236,7 +238,7 @@ function crosses(a: { x: number; y: number }, b: { x: number; y: number }, node:
 }
 
 /** A loop's back edges: those into its top from below; the edge from above enters the loop. */
-function backEdges(chart: ChartLayout, top: ChartNode): ChartEdge[] {
+function backEdges(chart: ChartLayout, top: PlacedNode): ChartEdge[] {
   const ys = new Map(chart.nodes.map((node) => [node.id, node.y]));
   return chart.edges.filter((edge) => {
     if (edge.to !== top.id) return false;
@@ -267,14 +269,13 @@ describe.each([
       const chart = lay(c, measure);
       const nodes = byId(chart);
       expect(nodes.size).toBe(chart.nodes.length);
-      expect(chart.nodes[0]?.role).toBe("start");
-      expect(chart.nodes.at(-1)?.role).toBe("end");
-      for (const stmt of allStmts(caseBody(c))) {
-        const form = getBlockDef(registryKey(stmt)).flow;
-        const ids =
-          form && "each" in form ? ["check", "take"].map((r) => `${stmt.id}:${r}`) : [stmt.id];
-        for (const id of ids) expect(nodes.get(id)?.owner, id).toBe(stmt.id);
-      }
+      expect(chart.nodes[0]?.part).toBe("start");
+      expect(chart.nodes.at(-1)?.part).toBe("end");
+      // Each chart node of the flow graph, and no other.
+      const placed = chart.nodes
+        .map(({ id, block, part, shape }) => ({ id, block, part, shape }))
+        .toSorted((a, b) => a.id - b.id);
+      expect(placed).toEqual(toFlowGraph(c.program, c.routine).nodes);
       for (const box of chart.nodes.flatMap(boxes)) {
         expect(box.x).toBeGreaterThanOrEqual(-1e-9);
         expect(box.x + box.w).toBeLessThanOrEqual(chart.width + 1e-9);
@@ -340,10 +341,20 @@ describe.each([
   );
 
   it.each(CASES.map((c) => [c.name, c] as const))(
+    "%s: draws each edge of the flow graph once, and no other",
+    (_n, c) => {
+      const flowOf = ({ from, to, label, back }: FlowEdge) => ({ from, to, label, back });
+      const order = (a: FlowEdge, b: FlowEdge) => a.from - b.from || a.to - b.to;
+      const drawn = lay(c, measure).edges.map(flowOf).toSorted(order);
+      expect(drawn).toEqual(toFlowGraph(c.program, c.routine).edges.map(flowOf).toSorted(order));
+    },
+  );
+
+  it.each(CASES.map((c) => [c.name, c] as const))(
     "%s: every node is reached from Start",
     (_n, c) => {
       const chart = lay(c, measure);
-      const reached = new Set(["start"]);
+      const reached = new Set([chart.nodes[0]?.id]);
       for (let grew = true; grew;) {
         grew = false;
         for (const edge of chart.edges) {
@@ -364,23 +375,29 @@ describe.each([
     (_n, c) => {
       const chart = lay(c, measure);
       const nodes = byId(chart);
-      const labeledEdges = (id: string, label: "yes" | "no") =>
+      const labeledEdges = (id: ChartNodeId, label: "yes" | "no") =>
         chart.edges.filter((edge) => edge.from === id && edge.label === label);
+      // A region's first chart node: a loop's diamond or check, past the top that its edge enters.
+      const toFirst = (id: ChartNodeId) => {
+        const to = nodes.get(id);
+        const onward = chart.edges.find((edge) => edge.from === id);
+        return to?.part === "top" && onward ? nodes.get(onward.to) : to;
+      };
       for (const stmt of allStmts(caseBody(c))) {
         const form = getBlockDef(registryKey(stmt)).flow;
         if (!form || "jump" in form) {
-          expect(nodes.get(stmt.id)?.shape).toBe("box");
+          expect(getChartNode(chart, stmt.id, "stmt").shape).toBe("box");
           continue;
         }
         const inside = bodyRegions(stmt).flatMap((region) => [...allStmts(region.stmts)]);
         const under = chart.nodes.filter(
-          (node) => node.owner !== null && inside.some((s) => s.id === node.owner),
+          (node) => node.block !== null && inside.some((s) => s.id === node.block),
         );
         if ("branch" in form) {
-          const d = nodes.get(stmt.id);
-          const [yes] = labeledEdges(stmt.id, "yes");
-          const [no] = labeledEdges(stmt.id, "no");
-          if (!d || !yes || !no) throw new Error(`branch ${stmt.id}`);
+          const d = getChartNode(chart, stmt.id, "cond");
+          const [yes] = labeledEdges(d.id, "yes");
+          const [no] = labeledEdges(d.id, "no");
+          if (!yes || !no) throw new Error(`branch ${stmt.id}`);
           expect(d.shape).toBe("diamond");
           // Yes leads straight down from the bottom corner, and No leaves the right corner and
           // turns down past the condition and its marks' column.
@@ -401,18 +418,18 @@ describe.each([
           // Both regions start on one row, at least 48 px below the diamond (`chart.md`,
           // Verification).
           const starts = [yes, no].flatMap((edge) => {
-            const to = nodes.get(edge.to);
-            return to && to.role !== "merge" ? [to] : [];
+            const to = toFirst(edge.to);
+            return to && to.part !== "merge" ? [to] : [];
           });
           for (const to of starts) {
-            expect(to.y - (d.y + d.h), to.id).toBe(48 + Math.max(...starts.map(rise)));
+            expect(to.y - (d.y + d.h), String(to.id)).toBe(48 + Math.max(...starts.map(rise)));
           }
           if (starts.length === 2) expect(starts[0]?.y).toBe(starts[1]?.y);
           const yesStart = nodes.get(yes.to);
-          if (yesStart?.role !== "merge") expect(yesStart && center(yesStart)).toBe(center(d));
+          if (yesStart?.part !== "merge") expect(yesStart && center(yesStart)).toBe(center(d));
           const noStart = nodes.get(no.to);
-          if (noStart?.role !== "merge") expect(noStart && center(noStart)).toBe(xNo);
-          const merge = nodes.get(`${stmt.id}:merge`);
+          if (noStart?.part !== "merge") expect(noStart && center(noStart)).toBe(xNo);
+          const merge = chart.nodes.find((node) => node.block === stmt.id && node.part === "merge");
           if (merge) {
             expect(center(merge)).toBe(center(d));
             for (const node of under) expect(node.y + node.h).toBeLessThan(merge.y);
@@ -434,9 +451,8 @@ describe.each([
           continue;
         }
         const overValues = "each" in form;
-        const d = nodes.get(overValues ? `${stmt.id}:check` : stmt.id);
-        const top = nodes.get(`${stmt.id}:top`);
-        if (!d) throw new Error(`loop ${stmt.id}`);
+        const d = getChartNode(chart, stmt.id, overValues ? "check" : "cond");
+        const top = getChartNode(chart, stmt.id, "top");
         expect(d.shape).toBe("diamond");
         const [yes] = labeledEdges(d.id, "yes");
         const [no] = labeledEdges(d.id, "no");
@@ -445,30 +461,28 @@ describe.each([
         expect(no.points[0]).toEqual({ x: d.x + d.w, y: d.y + d.h / 2 }); // No leaves to the right
         const bottom = Math.max(d.y + d.h, ...under.map((node) => node.y + node.h));
         expect(Math.max(...no.points.map((point) => point.y))).toBeGreaterThan(bottom);
-        // The top is where the back edge joins, 14 px above the diamond on the edge that enters
-        // the loop. A loop without a back edge has no top.
-        const backs = top ? backEdges(chart, top) : [];
-        expect(backs.length).toBe(top ? 1 : 0);
-        if (top) {
-          expect(center(top)).toBe(center(d));
-          expect(top.y).toBe(d.y - 14);
-        }
+        // The top is where the back edges join, 14 px above the diamond on the edge that
+        // enters the loop, and its edge leads on to the diamond.
+        expect(center(top)).toBe(center(d));
+        expect(top.y).toBe(d.y - 14);
+        expect(chart.edges.filter((edge) => edge.from === top.id)).toMatchObject([
+          { to: d.id, points: [entryOf(top), entryOf(d)], arrow: true },
+        ]);
+        const backs = backEdges(chart, top);
+        expect(backs.every((edge) => edge.back)).toBe(true);
         for (const back of backs) {
           const lane = Math.min(...back.points.map((point) => point.x));
           for (const node of [d, ...under]) expect(lane).toBeLessThan(node.x);
-          expect(back.points.at(-1)).toEqual({ x: center(d), y: top?.y });
+          expect(back.points.at(-1)).toEqual({ x: center(d), y: top.y });
         }
         if (overValues) {
-          const take = nodes.get(`${stmt.id}:take`);
-          if (!take) throw new Error(`each ${stmt.id}`);
+          const take = getChartNode(chart, stmt.id, "take");
           // The take stands 24 px below the check, on the edge that Yes labels.
           expect(take.y - (d.y + d.h)).toBe(24);
           expect(center(take)).toBe(center(d));
           expect(yes.to).toBe(take.id);
           for (const node of under) expect(node.y).toBeGreaterThan(take.y + take.h);
         }
-        const next = nodes.get(`${stmt.id}:next`);
-        if (next) expect(backs.map((edge) => edge.from)).toEqual([next.id]);
       }
     },
   );
@@ -495,7 +509,10 @@ describe.each([
       const nodes = byId(chart);
       for (const edge of chart.edges) {
         const from = nodes.get(edge.from);
-        const to = nodes.get(edge.to);
+        // An edge into a loop's top from above goes on through the top into the diamond.
+        const into = nodes.get(edge.to);
+        const onward = chart.edges.find((other) => other.from === edge.to);
+        const to = into?.part === "top" && !edge.back && onward ? nodes.get(onward.to) : into;
         const [a, b] = edge.points;
         // A straight edge from one chart node down to another.
         if (!from || !to || !a || !b || edge.points.length !== 2 || a.x !== b.x) continue;
@@ -513,20 +530,26 @@ describe.each([
   it.each(CASES.map((c) => [c.name, c] as const))(
     "%s: a connector stands on 48 px of straight line, the arrowhead left out",
     (_n, c) => {
+      const chart = lay(c, measure);
+      const nodes = byId(chart);
       // A branch's connectors stand on one row, which the shapes test checks.
       const branches = new Set(
         [...allStmts(caseBody(c))]
           .filter((stmt) => "branch" in (getBlockDef(registryKey(stmt)).flow ?? {}))
-          .map((stmt) => stmt.id),
+          .map((stmt) => getChartNode(chart, stmt.id, "cond").id),
       );
-      for (const edge of lay(c, measure).edges) {
+      for (const edge of chart.edges) {
         if (!edge.place || (edge.label && branches.has(edge.from))) continue;
         const all = segments(edge);
         const index = all.findIndex(([a, b]) => crosses(edge.anchor, edge.anchor, toBox(a, b)));
         const [a, b] = all[index] ?? [];
         if (!a || !b) throw new Error(`no segment holds the connector of ${edge.id}`);
-        expect(Math.abs(b.x - a.x) + Math.abs(b.y - a.y), edge.id).toBeGreaterThanOrEqual(48);
-        const head = edge.arrow && index === all.length - 1 ? ARROW : 0;
+        // An edge into a loop's top from above goes on 14 px through the top into the diamond.
+        const last = index === all.length - 1;
+        const onward = last && nodes.get(edge.to)?.part === "top" && !edge.back;
+        const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + (onward ? 14 : 0);
+        expect(length, edge.id).toBeGreaterThanOrEqual(48);
+        const head = (edge.arrow || onward) && last ? ARROW : 0;
         const along = Math.abs(edge.anchor.x - a.x) + Math.abs(edge.anchor.y - a.y);
         expect(along, edge.id).toBe((48 - head) / 2);
       }
@@ -566,7 +589,7 @@ describe.each([
   });
 });
 
-function isOnBorder(point: { x: number; y: number }, node: ChartNode): boolean {
+function isOnBorder(point: { x: number; y: number }, node: PlacedNode): boolean {
   if (node.w === 0) return point.x === node.x && point.y === node.y;
   const onX = point.x === node.x || point.x === node.x + node.w;
   const onY = point.y === node.y || point.y === node.y + node.h;
@@ -576,56 +599,59 @@ function isOnBorder(point: { x: number; y: number }, node: ChartNode): boolean {
 }
 
 describe("layout of jumps", () => {
-  const edgesFrom = (chart: ChartLayout, id: string) =>
+  const edgesFrom = (chart: ChartLayout, id: ChartNodeId) =>
     chart.edges.filter((edge) => edge.from === id);
+  const opts = { routine: "main", inputs: {}, measure: estimatedWidth } as const;
 
-  it("in a for loop, break leads past the loop and continue to the back edge", () => {
+  it("in a for loop, break leads past the loop and continue up the back lane to its top", () => {
     const stop = brk();
     const skip = cont();
     const loop = each("i", range(num(9)), [if_(createLessThan("i", 2), [skip], [stop])]);
     const after = print(str("after"));
-    const chart = getLayout(program([loop, after]), {
-      routine: "main",
-      inputs: {},
-      measure: estimatedWidth,
-    });
-    expect(edgesFrom(chart, stop.id).map((edge) => edge.to)).toEqual([`${loop.id}:exit`]);
-    expect(edgesFrom(chart, skip.id).map((edge) => edge.to)).toEqual([`${loop.id}:next`]);
-    expect(edgesFrom(chart, `${loop.id}:next`).map((edge) => edge.to)).toEqual([`${loop.id}:top`]);
-    const no = chart.edges.find((edge) => edge.from === `${loop.id}:check` && edge.label === "no");
-    expect(no?.to).toBe(`${loop.id}:exit`);
-    expect(edgesFrom(chart, `${loop.id}:exit`)).toMatchObject([
-      { to: after.id, place: { parent: "main", slot: "main", index: 1 } },
+    const chart = getLayout(program([loop, after]), opts);
+    const node = (block: string, part: ChartNode["part"]) => getChartNode(chart, block, part);
+    const exit = node(loop.id, "exit");
+    const top = node(loop.id, "top");
+    expect(edgesFrom(chart, node(stop.id, "stmt").id).map((edge) => edge.to)).toEqual([exit.id]);
+    expect(edgesFrom(chart, node(skip.id, "stmt").id)).toMatchObject([
+      { to: top.id, back: true, arrow: true },
+    ]);
+    const no = edgesFrom(chart, node(loop.id, "check").id).find((edge) => edge.label === "no");
+    expect(no?.to).toBe(exit.id);
+    expect(edgesFrom(chart, exit.id)).toMatchObject([
+      { to: node(after.id, "stmt").id, place: { parent: "main", slot: "main", index: 1 } },
     ]);
   });
 
-  it("in a while, continue meets the back edge and break leads past the loop", () => {
+  it("in a while, continue joins the back lane where the back edges turn, and break leads past the loop", () => {
     const stop = brk();
     const skip = cont();
     const loop = while_(createLessThan("i", 9), [if_(createLessThan("i", 2), [skip]), stop]);
-    const chart = getLayout(program([assign("i", num(0)), loop]), {
-      routine: "main",
-      inputs: {},
-      measure: estimatedWidth,
-    });
-    expect(edgesFrom(chart, skip.id).map((edge) => edge.to)).toEqual([`${loop.id}:next`]);
-    expect(edgesFrom(chart, stop.id)).toMatchObject([
-      { to: `${loop.id}:exit`, place: { parent: loop.id, slot: "body", index: 2 } },
+    const chart = getLayout(program([assign("i", num(0)), loop]), opts);
+    const top = getChartNode(chart, loop.id, "top");
+    const [jump] = edgesFrom(chart, getChartNode(chart, skip.id, "stmt").id);
+    expect(edgesFrom(chart, getChartNode(chart, stop.id, "stmt").id)).toMatchObject([
+      {
+        to: getChartNode(chart, loop.id, "exit").id,
+        place: { parent: loop.id, slot: "body", index: 2 },
+      },
     ]);
-    const top = chart.nodes.find((node) => node.id === `${loop.id}:top`);
-    if (!top) throw new Error(`no top of ${loop.id}`);
-    expect(backEdges(chart, top).map((edge) => edge.from)).toEqual([`${loop.id}:next`]);
+    // The body ends in a jump, so the continue's is the one back edge.
+    const backs = backEdges(chart, top);
+    expect(backs).toEqual([jump]);
+    // Its last three points are the back lane's: across, up, and into the top.
+    const lane = jump?.points.slice(-3) ?? [];
+    expect(lane[0]?.y).toBe(jump?.points.at(-4)?.y);
+    expect(lane.at(-1)).toEqual(entryOf(top));
   });
 
   it("a jump outside every loop is an ordinary box with an edge to the next chart node", () => {
     const stop = brk();
     const after = print(num(1));
-    const chart = getLayout(program([stop, after]), {
-      routine: "main",
-      inputs: {},
-      measure: estimatedWidth,
-    });
-    expect(edgesFrom(chart, stop.id).map((edge) => edge.to)).toEqual([after.id]);
+    const chart = getLayout(program([stop, after]), opts);
+    expect(
+      edgesFrom(chart, getChartNode(chart, stop.id, "stmt").id).map((edge) => edge.to),
+    ).toEqual([getChartNode(chart, after.id, "stmt").id]);
   });
 });
 
@@ -638,14 +664,29 @@ describe("layout of connectors and lanes", () => {
       inputs: {},
       measure: estimatedWidth,
     });
-    const back = chart.edges.find((edge) => edge.to === `${outer.id}:top`);
-    const check = chart.nodes.find((node) => node.id === inner.id);
-    if (!back || !check) throw new Error("no back edge");
+    const [back] = backEdges(chart, getChartNode(chart, outer.id, "top"));
+    const check = getChartNode(chart, inner.id, "cond");
+    if (!back) throw new Error("no back edge");
     expect(back.place).toEqual({ parent: outer.id, slot: "body", index: 1 });
     // On the axis below the inner loop, not on the inner loop's No lane.
     expect(back.anchor.x).toBe(center(check));
     const lowest = Math.max(...back.points.slice(0, -4).map((point) => point.y));
     expect(back.anchor.y).toBe(lowest + 24);
+  });
+
+  it("the edge into a loop carries its connector as on an edge into the diamond", () => {
+    const first = assign("x", num(0));
+    const loop = while_(createLessThan("x", 2), []);
+    const chart = getLayout(program([first, loop]), {
+      routine: "main",
+      inputs: {},
+      measure: estimatedWidth,
+    });
+    const top = getChartNode(chart, loop.id, "top");
+    const into = chart.edges.find((edge) => edge.to === top.id && !edge.back);
+    const from = getChartNode(chart, first.id, "stmt");
+    // 20 px below the box, as on any 48 px edge that ends in an arrowhead.
+    expect(into?.anchor).toEqual({ x: center(from), y: from.y + from.h + 20 });
   });
 
   it("a Return in the Yes region runs down a lane right of the axis, past the No region's edge", () => {
@@ -657,14 +698,49 @@ describe("layout of connectors and lanes", () => {
       inputs: {},
       measure: estimatedWidth,
     });
-    const d = chart.nodes.find((node) => node.id === branch.id);
-    const merge = chart.nodes.find((node) => node.id === `${branch.id}:merge`);
-    const toEnd = chart.edges.find((edge) => edge.to === "end" && edge.from !== after.id);
-    if (!d || !merge || !toEnd) throw new Error("no return edge");
+    const d = getChartNode(chart, branch.id, "cond");
+    const merge = getChartNode(chart, branch.id, "merge");
+    const end = getChartNode(chart, null, "end");
+    const last = getChartNode(chart, after.id, "stmt");
+    const toEnd = chart.edges.find((edge) => edge.to === end.id && edge.from !== last.id);
+    if (!toEnd) throw new Error("no return edge");
     // Below the merge, the Return's row starts right of the axis, so it doesn't cross the flow
     // that goes on from the merge.
     const below = toEnd.points.filter((point) => point.y > merge.y);
     expect(Math.min(...below.map((point) => point.x))).toBeGreaterThan(center(d));
+  });
+
+  it("keeps an edge's id when a statement is inserted before its chart nodes", () => {
+    const loop = while_(createLessThan("x", 2), [print(v("x"))]);
+    const opts = { routine: "main", inputs: {}, measure: estimatedWidth } as const;
+    const ids = (stmts: Stmt[]) => {
+      const chart = getLayout(program(stmts), opts);
+      const top = getChartNode(chart, loop.id, "top");
+      return chart.edges.filter((edge) => edge.from === top.id).map((edge) => edge.id);
+    };
+    expect(ids([assign("x", num(0)), print(num(1)), loop])).toEqual(
+      ids([assign("x", num(0)), loop]),
+    );
+  });
+
+  it("draws a dot on a junction that two or more edges reach", () => {
+    const stop = brk();
+    const loop = each("i", range(num(3)), [if_(createLessThan("i", 1), [stop])]);
+    const plain = while_(createLessThan("x", 1), [brk()]);
+    const chart = getLayout(program([assign("x", num(0)), loop, plain]), {
+      routine: "main",
+      inputs: {},
+      measure: estimatedWidth,
+    });
+    const joins = toJoins(chart);
+    const has = (block: string, part: ChartNode["part"]) =>
+      joins.has(getChartNode(chart, block, part).id);
+    // The back edge joins the loop's entry, and `No` and the break join below the loop.
+    expect([has(loop.id, "top"), has(loop.id, "exit")]).toEqual([true, true]);
+    // Only the empty `No` region reaches the merge, because the `Yes` region breaks.
+    expect(joins.has(chart.nodes.find((node) => node.part === "merge")?.id ?? -1)).toBe(false);
+    // A body that ends in a break returns to no top, so one edge reaches it.
+    expect([has(plain.id, "top"), has(plain.id, "exit")]).toEqual([false, true]);
   });
 });
 
@@ -710,36 +786,32 @@ describe("layout texts", () => {
       },
     );
     expect(chart.nodes[0]?.text).toBe("Start f(x)");
-    expect(chart.nodes.some((node) => node.role === "input")).toBe(false);
-    expect(chart.nodes.find((node) => node.id === check.id)?.text).toBe("x % 15 == 0");
-    const returns = chart.edges.filter((edge) => [found.id, fallback.id].includes(edge.from));
-    expect(returns.map((edge) => edge.to)).toEqual(["end", "end"]); // a Return leads to End
+    expect(chart.nodes.some((node) => node.part === "input")).toBe(false);
+    expect(getChartNode(chart, check.id, "cond").text).toBe("x % 15 == 0");
+    const returnBoxes = new Set(
+      [found, fallback].map((stmt) => getChartNode(chart, stmt.id, "stmt").id),
+    );
+    const returns = chart.edges.filter((edge) => returnBoxes.has(edge.from));
+    const end = getChartNode(chart, null, "end").id;
+    expect(returns.map((edge) => edge.to)).toEqual([end, end]); // a Return leads to End
   });
 
-  it("gives a function chart's Start its function as owner, and main's terminals none", () => {
+  it("gives a function chart's Start its function as block, and main's terminals none", () => {
     const f = createFunction("f", [ret(v("x"))]);
     const p = program([print(num(1))], { functions: [f] });
     const opts = { inputs: {}, measure: estimatedWidth };
-    const owners = (routine: Routine) =>
+    const blocks = (routine: Routine) =>
       getLayout(p, { routine, ...opts })
         .nodes.filter((node) => node.shape === "terminal")
-        .map((node) => [node.role, node.owner]);
-    expect(owners(f.id)).toEqual([
+        .map((node) => [node.part, node.block]);
+    expect(blocks(f.id)).toEqual([
       ["start", f.id],
       ["end", null],
     ]);
-    expect(owners("main")).toEqual([
+    expect(blocks("main")).toEqual([
       ["start", null],
       ["end", null],
     ]);
-  });
-
-  it("gives no chart for a routine that names no function, rather than main's", () => {
-    const f = createFunction("f", [ret(num(0))]);
-    const p = program([print(num(1))], { functions: [f] });
-    const opts = { routine: f.id, inputs: {}, measure: estimatedWidth };
-    expect(layout(p, opts)).toBeDefined();
-    expect(layout(removeFunction(p, f.id), opts)).toBeUndefined();
   });
 
   it("a block with a caption shows it alone, with what it would draw otherwise as the title", () => {
@@ -752,25 +824,23 @@ describe("layout texts", () => {
       inputs: {},
       measure: estimatedWidth,
     });
-    const node = (id: string) => chart.nodes.find((n) => n.id === id);
+    const node = (id: string, part: ChartNode["part"] = "stmt") => getChartNode(chart, id, part);
     expect(node(captioned.id)).toMatchObject({ text: "Show x", title: "print(x)" });
     expect(node(unfinished.id)).toMatchObject({ text: "print(values)" });
-    expect(node(unfinished.id)?.title).toBeUndefined();
-    expect(node(`${loop.id}:check`)).toMatchObject({
+    expect(node(unfinished.id).title).toBeUndefined();
+    expect(node(loop.id, "check")).toMatchObject({
       text: "Three times",
       title: "next in range(3)",
     });
-    expect(node(`${loop.id}:take`)?.text).toBe("i ← next");
+    expect(node(loop.id, "take").text).toBe("i ← next");
     const drafted = { ...each("k", ast.empty(), []), caption: "Counting" };
     const unfinishedLoop = getLayout(program([drafted]), {
       routine: "main",
       inputs: {},
       measure: estimatedWidth,
     });
-    expect(unfinishedLoop.nodes.find((n) => n.id === `${drafted.id}:check`)?.text).toBe(
-      "next in values",
-    );
-    expect(node(check.id)).toMatchObject({ text: "Small?", title: "x < 2" });
+    expect(getChartNode(unfinishedLoop, drafted.id, "check").text).toBe("next in values");
+    expect(node(check.id, "cond")).toMatchObject({ text: "Small?", title: "x < 2" });
   });
 
   it("a condition with and and or takes one line per operand, the lines starting together", () => {
@@ -790,23 +860,23 @@ describe("layout texts", () => {
       inputs: {},
       measure,
     });
-    const node = (id: string) => chart.nodes.find((n) => n.id === id);
+    const node = (id: string) => getChartNode(chart, id, "cond");
     const lines = (id: string) => {
-      const spans = node(id)?.spans ?? [];
+      const spans = node(id).spans;
       const dys = [...new Set(spans.map((span) => span.dy))];
       return dys.map((dy) => {
         const line = spans.filter((span) => span.dy === dy);
         return { dx: line[0]?.dx, text: joinSpans(line).trimEnd() };
       });
     };
-    expect(node(leap.id)?.text).toBe("year % 4 == 0 and year % 100 != 0 or year % 400 == 0");
+    expect(node(leap.id).text).toBe("year % 4 == 0 and year % 100 != 0 or year % 400 == 0");
     expect(lines(leap.id).map((line) => line.text)).toEqual([
       "year % 4 == 0",
       "and year % 100 != 0",
       "or year % 400 == 0",
     ]);
     expect(new Set(lines(leap.id).map((line) => line.dx)).size).toBe(1);
-    expect(new Set(node(leap.id)?.spans.map((span) => span.dy))).toEqual(
+    expect(new Set(node(leap.id).spans.map((span) => span.dy))).toEqual(
       new Set([-16 - 2 * LINE, -16 - LINE, -16]),
     );
     expect(lines(short.id).map((line) => line.text)).toEqual([
@@ -819,7 +889,7 @@ describe("layout texts", () => {
     const measure: Measure = (span) => span.text.length * (span.variable ? 10 : 5);
     const shown = print(v("abc"));
     const chart = getLayout(program([shown]), { routine: "main", inputs: {}, measure });
-    const spans = chart.nodes.find((n) => n.id === shown.id)?.spans ?? [];
+    const { spans } = getChartNode(chart, shown.id, "stmt");
     expect(spans.map((span) => [span.text, span.w, span.variable])).toEqual([
       ["print(", 30, undefined],
       ["abc", 30, true],
@@ -846,8 +916,8 @@ describe("layout texts", () => {
     const chart = getLayout(program([]), { routine: "main", inputs: {}, measure: estimatedWidth });
     expect(chart.edges).toHaveLength(1);
     expect(chart.edges[0]).toMatchObject({
-      from: "start",
-      to: "end",
+      from: 0,
+      to: 1,
       place: { parent: "main", slot: "main", index: 0 },
     });
   });

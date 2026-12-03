@@ -142,11 +142,13 @@ test("a caption shows on its chart node and as a comment in Python", async ({ pa
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-chart-node="fzb-if15-001"]').click({ position: { x: 20, y: 30 } });
+  await page
+    .locator('[data-block="fzb-if15-001"][data-part="cond"]')
+    .click({ position: { x: 20, y: 30 } });
   await editor(page).getByTestId("caption").fill("Is i a multiple of 15?");
   await expect(chart(page)).toContainText("Is i a multiple of 15?");
   // The chart node draws the caption in place of its condition, which its hover title keeps.
-  const node = page.locator('[data-chart-node="fzb-if15-001"]');
+  const node = page.locator('[data-block="fzb-if15-001"][data-part="cond"]');
   await expect(node.locator("text", { hasText: "i % 15 == 0" })).toHaveCount(0);
   await expect(node.locator("title")).toHaveText("i % 15 == 0");
   await page.keyboard.press("Escape");
@@ -161,7 +163,7 @@ test("the editor opens on the chart node's right inside the canvas, the chart sc
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
   // The rightmost chart node: the centered chart leaves no room for the editor beside it.
-  const node = page.locator('[data-chart-node="fzb-prfb-001"]');
+  const node = page.locator('[data-block="fzb-prfb-001"][data-part="stmt"]');
   await node.click({ position: { x: 8, y: 8 } });
   await expect(editor(page)).toBeVisible();
   await expect
@@ -181,7 +183,9 @@ test("the editor is placed by its chart node without a control on it", async ({ 
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-chart-node="fzb-prfz-001"]').click({ position: { x: 8, y: 20 } });
+  await page
+    .locator('[data-block="fzb-prfz-001"][data-part="stmt"]')
+    .click({ position: { x: 8, y: 20 } });
   await expect(editor(page)).toBeVisible();
   // Nothing under the chart node is focusable or announces a popup, apart from the popup's focus guards.
   await expect(
@@ -203,7 +207,9 @@ test("a return's value field stays with or without a value, and no text takes th
   };
   await seedProgram(page, "hello", createStoredProgram([back]));
   await page.goto("/#/p/hello");
-  await page.locator('[data-chart-node="ret-retn-001"]').click({ position: { x: 8, y: 20 } });
+  await page
+    .locator('[data-block="ret-retn-001"][data-part="stmt"]')
+    .click({ position: { x: 8, y: 20 } });
   const field = editor(page).locator("[data-value-line]");
   await expect(field).toHaveValue("1");
   await field.click();
@@ -252,7 +258,9 @@ test("a stored print opens its values as one text, the slot clicked taking the k
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-chart-node="fzb-prnt-001"] [data-block-slot="args"]').click();
+  await page
+    .locator('[data-block="fzb-prnt-001"][data-part="stmt"] [data-block-slot="args"]')
+    .click();
   const field = editor(page).locator("[data-value-line]");
   await expect(field).toHaveCount(1);
   await expect(field).toBeFocused();
@@ -551,7 +559,7 @@ test("the editor itself takes the keyboard on a block with no field to take it",
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  const node = page.locator('[data-chart-node="fzb-prnt-001"]');
+  const node = page.locator('[data-block="fzb-prnt-001"][data-part="stmt"]');
   const dialog = page.getByRole("dialog", { name: "Edit block" });
   // A click away from a slot opens the editor on no field: the editor itself has the keyboard, and
   // its explanation line names the ways out.
@@ -583,7 +591,9 @@ test("Tab and Shift+Tab go round the editor's controls through the editor itself
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-chart-node="fzb-prnt-001"] [data-block-slot="args"]').click();
+  await page
+    .locator('[data-block="fzb-prnt-001"][data-part="stmt"] [data-block-slot="args"]')
+    .click();
   const dialog = page.getByRole("dialog", { name: "Edit block" });
   const field = editor(page).locator("[data-value-line]");
   await expect(field).toBeFocused();
@@ -623,7 +633,10 @@ test("← at a field's start and → at its end move to the field beside", async
   };
   await seedProgram(page, "fizzbuzz", createStoredProgram([assign]));
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-owner="arw-asgn-001"] [data-block-slot="target"]').first().click();
+  await page
+    .locator('[data-block="arw-asgn-001"][data-part="stmt"] [data-block-slot="target"]')
+    .first()
+    .click();
   const fields = editor(page).locator("[data-value-line]");
   const caret = (index: number) =>
     fields

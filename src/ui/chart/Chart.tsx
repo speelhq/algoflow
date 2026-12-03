@@ -21,11 +21,13 @@ import {
 import { ChartDrag, DropZone, useNodeDrag, type DragState, type Moves } from "./drag";
 import {
   ARROW,
+  toJoins,
   toMarkCenter,
+  toNodeKey,
   toRowBox,
   type ChartEdge,
   type ChartLayout,
-  type ChartNode,
+  type PlacedNode,
   type PlacedSpan,
   type Point,
 } from "./layout";
@@ -110,11 +112,14 @@ export function ChartFrame(
   );
 }
 
-function NodeShape({ node }: { node: ChartNode }) {
+/** A chart node's figure; a junction is a dot where it joins edges (`chart.md`, Shapes, Edges). */
+function NodeShape({ node, joins }: { node: PlacedNode; joins: boolean }) {
   const { x, y, w, h } = node;
   switch (node.shape) {
     case "junction":
-      return <circle cx={x} cy={y} r={3.5} className="fill-chart-line" data-junction />;
+      return joins ? (
+        <circle cx={x} cy={y} r={3.5} className="fill-chart-line" data-junction />
+      ) : null;
     case "diamond":
       return (
         <polygon
@@ -135,7 +140,7 @@ function NodeShape({ node }: { node: ChartNode }) {
  * A transparent box over a diamond's row, from the diamond to its condition, so that a click
  * between them selects the block as a click on either does.
  */
-function RowHitArea({ node }: { node: ChartNode }) {
+function RowHitArea({ node }: { node: PlacedNode }) {
   const { x, y, w, h } = toRowBox(node);
   return <rect x={x} y={y} width={w} height={h} fill="transparent" />;
 }
@@ -149,6 +154,8 @@ type Look = {
   /** The ✓ or ✗ of each comparison of a diamond's condition, by the comparison's node id. */
   comparisons: Record<NodeId, boolean> | undefined;
   breakpoint: boolean;
+  /** Two or more edges reach the junction. */
+  joins: boolean;
 };
 
 /** A mark's icon of `size` px, centered on a point. */
@@ -166,7 +173,7 @@ function CenteredMarkIcon({ x, y, size, mark }: Point & { size: number; mark: bo
 }
 
 /** A diamond's ✓ or ✗, inside the diamond, without a circle (`run.md`, Path and marks). */
-function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
+function Mark({ node, mark }: { node: PlacedNode; mark: boolean }) {
   return (
     <g className={mark ? "text-taken" : "text-destructive"} data-testid="mark">
       <CenteredMarkIcon x={node.x + node.w / 2} y={node.y + node.h / 2} size={12} mark={mark} />
@@ -178,7 +185,7 @@ function Mark({ node, mark }: { node: ChartNode; mark: boolean }) {
  * A comparison's circled ✓ or ✗, in the marks' column right of the condition, on the
  * comparison's line (`run.md`, Path and marks, A comparison's mark).
  */
-function ComparisonMark({ node, dy, mark }: { node: ChartNode; dy: number; mark: boolean }) {
+function ComparisonMark({ node, dy, mark }: { node: PlacedNode; dy: number; mark: boolean }) {
   const { x: cx, y: cy } = toMarkCenter(node, dy);
   return (
     <g className={mark ? "text-taken" : "text-destructive"} data-testid="comparison-mark">
@@ -189,7 +196,7 @@ function ComparisonMark({ node, dy, mark }: { node: ChartNode; dy: number; mark:
 }
 
 /** Each comparison on a line of a chart node's condition, with the `dy` of its line. */
-function toComparisonLines(node: ChartNode): Map<NodeId, number> {
+function toComparisonLines(node: PlacedNode): Map<NodeId, number> {
   const lines = new Map<NodeId, number>();
   for (const span of node.spans) if (span.comparison) lines.set(span.comparison, span.dy);
   return lines;
@@ -211,7 +218,7 @@ function isUnchecked(span: PlacedSpan, look: Look): boolean {
  * The breakpoint: a dot at the chart node's left, and its word above the chart node's top left
  * corner, or above a diamond's condition, clear of the edge that comes into the diamond.
  */
-function Breakpoint({ node }: { node: ChartNode }) {
+function Breakpoint({ node }: { node: PlacedNode }) {
   const box = toRowBox(node);
   const textLeft = Math.min(...node.spans.map((span) => node.x + span.dx));
   return (
@@ -230,7 +237,7 @@ function Breakpoint({ node }: { node: ChartNode }) {
   );
 }
 
-function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; draggable: boolean }) {
+function NodeView({ node, look, draggable }: { node: PlacedNode; look: Look; draggable: boolean }) {
   const { outline, taken, current } = look;
   const { setRef, listeners } = useNodeDrag(node, draggable);
   const comparisonLines = toComparisonLines(node);
@@ -239,13 +246,14 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
       ref={setRef}
       {...listeners}
       data-chart-node={node.id}
-      data-owner={node.owner ?? undefined}
+      data-block={node.block ?? undefined}
+      data-part={node.part}
       data-selected={outline === "selected" || undefined}
       data-current={current ?? undefined}
       className={cn(
         "[&_[data-shape]]:fill-background [&_[data-shape]]:stroke-1",
         "[&_[data-shape]]:stroke-chart-line",
-        node.owner !== null && "cursor-pointer",
+        node.block !== null && "cursor-pointer",
         outline === "selected" && "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[2.5]",
         outline === "hovered" &&
           "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[1.5] [&_[data-shape]]:[stroke-dasharray:4_3]",
@@ -257,7 +265,7 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
     >
       {node.title !== undefined && <title>{node.title}</title>}
       {node.shape === "diamond" && <RowHitArea node={node} />}
-      <NodeShape node={node} />
+      <NodeShape node={node} joins={look.joins} />
       {node.spans.length > 0 && (
         // `font-mono` holds the feature settings that each span inherits; each span sets its own font.
         <text
@@ -284,7 +292,7 @@ function NodeView({ node, look, draggable }: { node: ChartNode; look: Look; drag
           ))}
         </text>
       )}
-      {node.role === "input" && (
+      {node.part === "input" && (
         <ChevronDownIcon
           x={node.x + node.w - 16}
           y={node.y + node.h / 2 - 6}
@@ -411,7 +419,7 @@ function Arrowheads() {
 
 /** A flagged chart node's diagnostic message beside it, held open while the pointer is over it. */
 function HoverMessage(props: {
-  node: ChartNode;
+  node: PlacedNode;
   owner: NodeId;
   hover: (owner: NodeId | null) => void;
   children: ReactNode;
@@ -471,13 +479,13 @@ function Connectors(props: {
 }
 
 /** The menu of cases over each Input chart node. */
-function InputMenus(props: { nodes: readonly ChartNode[]; cases: NonNullable<Props["cases"]> }) {
+function InputMenus(props: { nodes: readonly PlacedNode[]; cases: NonNullable<Props["cases"]> }) {
   const { nodes, cases } = props;
   return nodes
-    .filter((node) => node.role === "input")
+    .filter((node) => node.part === "input")
     .map((node) => (
       <div
-        key={node.id}
+        key={toNodeKey(node)}
         className="pointer-events-auto absolute"
         style={{ left: node.x, top: node.y, width: node.w, height: node.h }}
       >
@@ -570,14 +578,16 @@ export function Chart(props: Props) {
     [flags, chart],
   );
 
-  const look = (node: ChartNode): Look => ({
+  const joins = useMemo(() => toJoins(chart), [chart]);
+
+  const look = (node: PlacedNode): Look => ({
     flagged: flaggedNodes.has(node.id),
     outline:
-      node.owner === null
+      node.block === null
         ? null
-        : node.owner === selectedId
+        : node.block === selectedId
           ? "selected"
-          : node.owner === hoveredId
+          : node.block === hoveredId
             ? "hovered"
             : null,
     taken: paint?.takenNodes.has(node.id) ?? false,
@@ -585,6 +595,7 @@ export function Chart(props: Props) {
     mark: paint?.marks.get(node.id),
     comparisons: paint?.comparisons.get(node.id),
     breakpoint: paint?.breakpoint === node.id,
+    joins: joins.has(node.id),
   });
 
   return (
@@ -627,7 +638,7 @@ export function Chart(props: Props) {
                   ))}
                   {chart.nodes.map((node) => (
                     <NodeView
-                      key={node.id}
+                      key={toNodeKey(node)}
                       node={node}
                       look={look(node)}
                       draggable={moves !== undefined}
