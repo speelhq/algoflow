@@ -1,11 +1,13 @@
 // Dragging a chart node onto a connector: the chart nodes of statements are draggable, the connectors are
 // drop targets, and the page decides whether a drop applies (`onMove` returns the reason a
-// drop is refused). A refused drop shows its reason beside the connector for a moment.
+// drop is refused). A refused drop shows its reason beside the connector for a moment. A mouse or
+// a pen starts a drag at its first move, and a touch after a long press (`chart.md`, Dragging).
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
   pointerWithin,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -16,6 +18,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import type { NodeId, Place } from "@/lang/types";
 import { cn } from "@/lib/utils";
+import { isHovering, LONG_PRESS_MS, LONG_PRESS_TOLERANCE_PX } from "@/ui/app/touch";
 import type { ChartEdge, PlacedNode } from "./layout";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
@@ -74,6 +77,15 @@ export function DropZone(props: { edge: ChartEdge; disabled: boolean; children: 
   );
 }
 
+/** The pointer sensor for a mouse or a pen; a touch is `TouchSensor`'s, which waits for a long press. */
+class MouseOrPenSensor extends PointerSensor {
+  static activators = PointerSensor.activators.map((activator) => ({
+    ...activator,
+    handler: (...args: Parameters<typeof activator.handler>) =>
+      isHovering(args[0].nativeEvent) && activator.handler(...args),
+  }));
+}
+
 const findPlace = (data: unknown): Place | undefined =>
   data && typeof data === "object" && "place" in data ? (data.place as Place) : undefined;
 
@@ -84,7 +96,12 @@ export function ChartDrag(props: {
   children: (state: DragState) => ReactNode;
 }) {
   const { moves, edges, children } = props;
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(MouseOrPenSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: LONG_PRESS_MS, tolerance: LONG_PRESS_TOLERANCE_PX },
+    }),
+  );
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   useEffect(() => {

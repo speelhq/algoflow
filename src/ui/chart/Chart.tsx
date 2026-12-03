@@ -10,6 +10,7 @@ import type { NodeId } from "@/lang/types";
 import { cn } from "@/lib/utils";
 import { EDITOR_GAP, EDITOR_WIDTH } from "@/ui/editor/size";
 import { useElementSize } from "@/ui/hooks/useElementSize";
+import { isHovering } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
 import { MarkIcon } from "@/ui/run/MarkIcon";
 import {
@@ -255,6 +256,8 @@ function NodeView({ node, look, draggable }: { node: PlacedNode; look: Look; dra
         "[&_[data-shape]]:fill-background [&_[data-shape]]:stroke-1",
         "[&_[data-shape]]:stroke-chart-line",
         node.block !== null && "cursor-pointer",
+        // A long press drags the chart node, so it selects no text and opens no callout.
+        draggable && "select-none [-webkit-touch-callout:none]",
         outline === "selected" && "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[2.5]",
         outline === "hovered" &&
           "[&_[data-shape]]:stroke-selection [&_[data-shape]]:stroke-[1.5] [&_[data-shape]]:[stroke-dasharray:4_3]",
@@ -432,8 +435,12 @@ function HoverMessage(props: {
       className="pointer-events-auto absolute w-72 rounded-lg border bg-background p-2 shadow-md"
       style={{ left: box.x + box.w + 12, top: box.y }}
       data-testid="diagnostic-message"
-      onMouseEnter={() => hover(owner)}
-      onMouseLeave={() => hover(null)}
+      onPointerEnter={(event) => {
+        if (isHovering(event)) hover(owner);
+      }}
+      onPointerLeave={(event) => {
+        if (isHovering(event)) hover(null);
+      }}
     >
       {children}
     </div>
