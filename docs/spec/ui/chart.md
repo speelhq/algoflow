@@ -348,6 +348,12 @@ An edge ends in an arrowhead where it reaches a chart node or a loop's
 top from its back edge. An edge that reaches any other junction has no
 arrowhead, because the edge goes on through the junction.
 
+The chart draws a junction as a dot where two or more edges reach it,
+such as a merge that both regions reach or a loop's top that a back edge
+reaches. A dot on every junction was rejected, because a junction that
+one edge reaches joins nothing, and its dot would mark a join that no run
+makes.
+
 `Yes` and `No` stand 18 px right of their edge, beside its connector. A
 check's `Yes`, whose edge to the take has no connector, stands 18 px
 right of the edge, at its middle. A
