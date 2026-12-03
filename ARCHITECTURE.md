@@ -45,9 +45,10 @@ tests.
   programs. Its spec is `docs/spec/language/language.md`.
 - `src/blocks`: one block definition (`BlockDef`) per file. It owns its slots,
   `create()`, `run` (what the interpreter does), `python()` (the exact
-  Python it emits), and `chart` (`docs/spec/blocks/`). `registry.ts` is the
-  only registry, and the interpreter, the emitter, the chart, the block
-  menu, and the block editor all reach block definitions through it.
+  Python it emits), and `flow`, its part of the flow graph
+  (`docs/spec/blocks/`). `registry.ts` is the only registry, and the
+  interpreter, the emitter, the chart, the block menu, and the block
+  editor all reach block definitions through it.
 - `src/runtime`: `run()` returns a `Runner` whose `next()` returns one event
   at a time, then `Done`, which counts the events
   (`docs/spec/runtime/interpreter.md`). Each event records one thing the run

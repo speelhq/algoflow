@@ -7,7 +7,7 @@ import { createEmptyDraft } from "./draft";
 export const whileStmt = defineStmt<"while">({
   key: "while",
   category: "control",
-  chart: { checked: { cond: "cond", body: "body" } },
+  flow: { loop: { cond: "cond", body: "body" } },
   slots: [
     { name: "cond", role: "expr", hint: "condition" },
     { name: "body", role: "body" },

@@ -1,7 +1,7 @@
 // A block's text as spans: its block's `notation()` with the block's slots filled in, the same in
 // every locale; a variable is drawn bold in its own color, a draft as its text, and an empty slot
 // as its hint, gray. Operators are parenthesized as the emitter does. Reads slot roles, `hint`,
-// `params`, `callee`, `notation`, `text`, `chart`, and `precedence` only, never a type; a variable
+// `params`, `callee`, `notation`, `text`, `flow`, and `precedence` only, never a type; a variable
 // shown with its value is written by the `assign` block's notation.
 import { toValue } from "@/lang/data";
 import type { Data, Expr, Heap, Block, NodeId, Program, Stmt, Value } from "@/lang/types";
@@ -386,9 +386,9 @@ export type LoopPart = "check" | "take";
  * block definition's `each` names; none for another block.
  */
 export function loopPartSpans(block: Block, part: LoopPart, program: Program): NotationSpan[] {
-  const chart = getBlockDef(registryKey(block)).chart;
-  if (!chart || !("each" in chart)) return [];
-  const { values, var: target } = chart.each;
+  const flow = getBlockDef(registryKey(block)).flow;
+  if (!flow || !("each" in flow)) return [];
+  const { values, var: target } = flow.each;
   return filledSpans(CHART_TEXT[part], (name) =>
     slotSpans(block, name === "values" ? values : target, program),
   );

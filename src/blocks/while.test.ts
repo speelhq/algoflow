@@ -67,8 +67,8 @@ describe("while (blocks.md)", () => {
     expect(varData(result, "n")).toBe(1);
   });
 
-  it("a checked loop over `body`", () => {
-    expect(whileStmt.chart).toEqual({ checked: { cond: "cond", body: "body" } });
+  it("a loop over `body`, asking `cond`", () => {
+    expect(whileStmt.flow).toEqual({ loop: { cond: "cond", body: "body" } });
   });
 });
 

@@ -4,20 +4,20 @@ import en from "@/i18n/en.json";
 import { flatten } from "@/i18n/flatten";
 import { CATEGORIES } from "./categories";
 import { BLOCK_DEFS } from "./registry";
-import { isLoopDef, isNamedSlot, type BlockDef, type ChartForm } from "./types";
+import { isLoopDef, isNamedSlot, type BlockDef, type Flow } from "./types";
 
 const keys = new Set(Object.keys(flatten(en)));
 
-function regionsIn(chart: ChartForm): string[] {
-  if ("branch" in chart) return [chart.branch.yes, chart.branch.no];
-  if ("jump" in chart) return [];
-  return "checked" in chart ? [chart.checked.body] : [chart.each.body];
+function regionsIn(flow: Flow): string[] {
+  if ("branch" in flow) return [flow.branch.yes, flow.branch.no];
+  if ("jump" in flow) return [];
+  return "loop" in flow ? [flow.loop.body] : [flow.each.body];
 }
 
 /** The slot a diamond's condition is in, for the forms that draw one. */
-function conditionIn(chart: ChartForm): string | undefined {
-  if ("branch" in chart) return chart.branch.cond;
-  return "checked" in chart ? chart.checked.cond : undefined;
+function conditionIn(flow: Flow): string | undefined {
+  if ("branch" in flow) return flow.branch.cond;
+  return "loop" in flow ? flow.loop.cond : undefined;
 }
 
 describe("registry", () => {
@@ -69,9 +69,10 @@ describe("registry", () => {
     }
   });
 
-  it("break jumps out of the innermost loop and continue into its next pass", () => {
-    expect(BLOCK_DEFS.get("break")?.chart).toEqual({ jump: "exit" });
-    expect(BLOCK_DEFS.get("continue")?.chart).toEqual({ jump: "next" });
+  it("break jumps out of the innermost loop, continue into its next pass, and return to End", () => {
+    expect(BLOCK_DEFS.get("break")?.flow).toEqual({ jump: "exit" });
+    expect(BLOCK_DEFS.get("continue")?.flow).toEqual({ jump: "next" });
+    expect(BLOCK_DEFS.get("return")?.flow).toEqual({ jump: "end" });
   });
 
   it("every block definition has label and help, and its notation no catalog key", () => {
@@ -211,16 +212,16 @@ describe("registry", () => {
     }
   });
 
-  it("a chart names the body slots of its block, and a diamond's condition an expr slot", () => {
-    const drawn = [...BLOCK_DEFS.values()].filter((def) => def.chart);
+  it("a flow names the body slots of its block, and a diamond's condition an expr slot", () => {
+    const drawn = [...BLOCK_DEFS.values()].filter((def) => def.flow);
     expect(new Set(drawn.map((def) => def.key))).toEqual(
-      new Set(["if", "while", "each", "break", "continue"]),
+      new Set(["if", "while", "each", "break", "continue", "return"]),
     );
     for (const def of drawn) {
-      const regions = def.chart ? regionsIn(def.chart) : [];
+      const regions = def.flow ? regionsIn(def.flow) : [];
       const bodies = def.slots.filter((slot) => slot.role === "body").map((slot) => slot.name);
       expect(new Set(regions)).toEqual(new Set(bodies));
-      const cond = def.chart ? conditionIn(def.chart) : undefined;
+      const cond = def.flow ? conditionIn(def.flow) : undefined;
       if (cond !== undefined) {
         expect(def.slots.find((slot) => slot.name === cond)?.role, def.key).toBe("expr");
       }
@@ -229,8 +230,8 @@ describe("registry", () => {
 
   it("a loop over values names its variable, values, and body slots, and its block definition gives the names", () => {
     for (const def of BLOCK_DEFS.values()) {
-      if (!def.chart || !("each" in def.chart)) continue;
-      const { var: target, values } = def.chart.each;
+      if (!def.flow || !("each" in def.flow)) continue;
+      const { var: target, values } = def.flow.each;
       const slot = (name: string) => def.slots.find((each) => each.name === name);
       expect(slot(target), def.key).toMatchObject({ role: "target", binds: true, names: true });
       expect(slot(values), def.key).toMatchObject({ role: "expr", iterated: true });

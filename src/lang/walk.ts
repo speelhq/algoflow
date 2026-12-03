@@ -175,13 +175,13 @@ export function* programExprs(program: Program): Generator<Expr, void, void> {
 }
 
 /**
- * The condition a diamond asks: the slot its block's `branch` or `checked` names, and what it
+ * The condition a diamond asks: the slot its block's `branch` or `loop` names, and what it
  * holds.
  */
 export function findCondition(block: Block): SlotExpr | undefined {
-  const chart = getBlockDef(registryKey(block)).chart;
-  if (!chart || !("branch" in chart || "checked" in chart)) return undefined;
-  const slot = "branch" in chart ? chart.branch.cond : chart.checked.cond;
+  const flow = getBlockDef(registryKey(block)).flow;
+  if (!flow || !("branch" in flow || "loop" in flow)) return undefined;
+  const slot = "branch" in flow ? flow.branch.cond : flow.loop.cond;
   const value = (block as unknown as Bag)[slot];
   return isExpr(value) ? { slot, expr: value } : undefined;
 }

@@ -6,6 +6,7 @@ export const returnStmt = defineStmt<"return">({
   key: "return",
   category: "function",
   requires: "function",
+  flow: { jump: "end" },
   slots: [{ name: "value", role: "expr", hint: "value", optional: true }],
   create: () => ({ id: createNodeId(), type: "return" }),
   *run(block, ctx) {

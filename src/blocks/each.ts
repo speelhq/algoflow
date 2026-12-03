@@ -39,7 +39,7 @@ const createCountLoop = () =>
 export const each = defineStmt<"each">({
   key: "each",
   category: "control",
-  chart: { each: { var: "var", values: "values", body: "body" } },
+  flow: { each: { var: "var", values: "values", body: "body" } },
   slots: [
     { name: "var", role: "target", hint: "variable", binds: true, names: true },
     { name: "values", role: "expr", hint: "values", iterated: true },

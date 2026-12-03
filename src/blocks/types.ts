@@ -188,23 +188,23 @@ export type EmitContext = {
   iterated: boolean;
 };
 
-// ---------------------------------------------------------------- chart form
+// ---------------------------------------------------------------- flow
 
 /**
- * How the chart draws a block definition's blocks, by slot name: a branch's condition and
- * regions, a checked loop's condition and body, a loop over values' variable, values, and body,
- * whose check and take the chart writes from them; or where its edge jumps to (out of the
- * innermost loop, or into its next pass).
+ * A block definition's part of the flow graph, by slot name (`blocks.md`, Flow): a branch's
+ * condition and regions, a loop's condition and body, a loop over values' variable, values, and
+ * body, whose check and take the chart writes from them; or where its edge jumps to (out of the
+ * innermost loop, into its next pass, or to `End`).
  */
-export type ChartForm =
+export type Flow =
   | { branch: { cond: string; yes: string; no: string } }
-  | { checked: { cond: string; body: string } }
+  | { loop: { cond: string; body: string } }
   | { each: { var: string; values: string; body: string } }
-  | { jump: "exit" | "next" };
+  | { jump: "exit" | "next" | "end" };
 
 /** Whether `def` is a loop: its body is a loop body, where `break` and `continue` go. */
 export function isLoopDef(def: BlockDef): boolean {
-  return def.chart !== undefined && ("checked" in def.chart || "each" in def.chart);
+  return def.flow !== undefined && ("loop" in def.flow || "each" in def.flow);
 }
 
 /** An entry of a statement's block menu entries (`blocks.md`, Statements). */
@@ -260,8 +260,8 @@ export type BlockDef = {
   fieldsError?(fields: Readonly<Record<string, unknown>>): FieldFault | undefined;
   /** The notation's text of a `literal` or an `operator` slot; default `String(block[slot])`. */
   text?(block: Stmt | Expr, slot: string): string;
-  /** How the chart draws the block's regions; absent = a box with the notation. */
-  chart?: ChartForm;
+  /** A statement's part of the flow graph; absent = one box with the notation. */
+  flow?: Flow;
   /** The kind of the expression, given the kinds of the expressions inside it. */
   yields?: (block: Expr, findKind: (expr: Expr) => Kind | undefined) => Kind | undefined;
   /** A loop's: the names the application gives its variable (`blocks.md`, Slots). */

@@ -6,7 +6,7 @@ export const breakStmt = defineStmt<"break">({
   key: "break",
   category: "control",
   requires: "loop",
-  chart: { jump: "exit" },
+  flow: { jump: "exit" },
   slots: [],
   create: () => ({ id: createNodeId(), type: "break" }),
   *run() {
