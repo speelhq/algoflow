@@ -6,17 +6,17 @@ import { ProblemPage } from "@/ui/problem/ProblemPage";
 import { ProblemsPage } from "@/ui/problems/ProblemsPage";
 import { useRoute, type Route } from "./route";
 
-// Desktop browsers at 1280 px or more; narrower viewports show app.desktopOnly and no editor.
+// Viewports 1024 px wide or more, by mouse or by touch; narrower ones show app.tooNarrow and no editor.
 export function App() {
-  const desktop = useMediaQuery("(min-width: 1280px)");
+  const wide = useMediaQuery("(min-width: 1024px)");
   const route = useRoute();
-  if (!desktop) {
+  if (!wide) {
     return (
       <div
-        data-testid="desktop-only"
+        data-testid="too-narrow"
         className="flex h-screen items-center justify-center p-8 text-center text-muted-foreground"
       >
-        {t("app.desktopOnly")}
+        {t("app.tooNarrow")}
       </div>
     );
   }
