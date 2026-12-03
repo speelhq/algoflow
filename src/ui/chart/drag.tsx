@@ -86,6 +86,28 @@ class MouseOrPenSensor extends PointerSensor {
   }));
 }
 
+/**
+ * The touch sensor, which starts a drag after a long press. A second finger makes the touch a
+ * pinch (`usePinchZoom()`), so it cancels the long press or the drag of the first finger: the
+ * sensor ends on a `touchcancel` at the first finger's target, as the browser sends one.
+ */
+class LongPressSensor extends TouchSensor {
+  static setup() {
+    const teardown = TouchSensor.setup();
+    const handleTouchStart = (event: TouchEvent) => {
+      const first = event.touches[0];
+      if (event.touches.length > 1 && first) {
+        first.target.dispatchEvent(new TouchEvent("touchcancel"));
+      }
+    };
+    window.addEventListener("touchstart", handleTouchStart, { capture: true });
+    return () => {
+      teardown();
+      window.removeEventListener("touchstart", handleTouchStart, { capture: true });
+    };
+  }
+}
+
 const findPlace = (data: unknown): Place | undefined =>
   data && typeof data === "object" && "place" in data ? (data.place as Place) : undefined;
 
@@ -98,7 +120,7 @@ export function ChartDrag(props: {
   const { moves, edges, children } = props;
   const sensors = useSensors(
     useSensor(MouseOrPenSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, {
+    useSensor(LongPressSensor, {
       activationConstraint: { delay: LONG_PRESS_MS, tolerance: LONG_PRESS_TOLERANCE_PX },
     }),
   );

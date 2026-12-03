@@ -1,6 +1,6 @@
 // The chart opens at 100 %; `−` and `+` step by 1.25 between 25 % and 200 % about the canvas's
-// center, and Ctrl with the wheel over the chart zooms it about the pointer (`chart.md`, Zoom and
-// highlight).
+// center, and Ctrl with the wheel or a pinch over the chart zooms it about the pointer or the
+// pinch's center (`chart.md`, Zoom and highlight).
 import {
   useEffect,
   useEffectEvent,
@@ -153,5 +153,64 @@ export function useWheelZoom(
     };
     target.addEventListener("wheel", onWheel, { passive: false });
     return () => target.removeEventListener("wheel", onWheel);
+  }, [area, scroller]);
+}
+
+/** The distance between two touches and their midpoint, in client px. */
+function toPinch(touches: TouchList): { distance: number; x: number; y: number } | undefined {
+  const [a, b] = [touches[0], touches[1]];
+  if (touches.length !== 2 || !a || !b) return undefined;
+  return {
+    distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    x: (a.clientX + b.clientX) / 2,
+    y: (a.clientY + b.clientY) / 2,
+  };
+}
+
+/**
+ * A pinch of two fingers over the chart's `area` zooms the chart about the pinch's center, by the
+ * ratio of the fingers' distance to their distance at the last move, instead of zooming the page.
+ */
+export function usePinchZoom(
+  area: RefObject<HTMLDivElement | null>,
+  scroller: RefObject<HTMLDivElement | null>,
+  zoomAbout: ZoomAbout,
+) {
+  const zoomAboutPinch = useEffectEvent(zoomAbout);
+
+  useEffect(() => {
+    const target = area.current;
+    if (!target) return;
+    let last: number | undefined;
+    const onTouch = (event: TouchEvent) => {
+      const pinch = toPinch(event.touches);
+      const element = scroller.current;
+      if (!pinch || !element) {
+        last = undefined;
+        return;
+      }
+      // A second finger after a scroll has begun can't stop it, so the scroll goes on unzoomed.
+      if (!event.cancelable) {
+        last = undefined;
+        return;
+      }
+      // Two fingers neither scroll the canvas nor zoom the page.
+      event.preventDefault();
+      const from = last;
+      last = pinch.distance;
+      if (event.type !== "touchmove" || from === undefined || from === 0) return;
+      const box = element.getBoundingClientRect();
+      zoomAboutPinch({ viewX: pinch.x - box.left, viewY: pinch.y - box.top }, (current) =>
+        clamp((current * pinch.distance) / from, ZOOM.min, ZOOM.max),
+      );
+    };
+    for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) {
+      target.addEventListener(type, onTouch, { passive: false });
+    }
+    return () => {
+      for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) {
+        target.removeEventListener(type, onTouch);
+      }
+    };
   }, [area, scroller]);
 }
