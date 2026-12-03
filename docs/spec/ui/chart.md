@@ -4,8 +4,8 @@ A chart is the flowchart of one routine. The application lays it out
 from the routine's flow graph (`language.md`, Flow graph), the canvas
 shows it, and the learner builds the program on it. This file states which chart the canvas shows and how the
 path bar names it, the Input chart nodes, the shape of every chart node,
-how the learner edits on the chart, zoom and the run's highlight, and
-the verification.
+how the learner edits on the chart, zoom, scrolling, and the run's
+highlight, and the verification.
 
 ## Charts and the path bar
 
@@ -455,13 +455,18 @@ for two parameters of one name.
 
 ## Zoom and highlight
 
-The chart opens at 100 %, and the learner zooms it. The chart
-highlights the statement of the step, or of the error.
+The chart opens at 100 %, and the learner zooms it and scrolls it. The
+chart highlights the statement of the step, or of the error.
 
 The chart opens at 100 %, and a chart wider than the canvas scrolls
 sideways. Fitting the width on open was rejected, because the scale then
 changes with the chart and with the panel's width, and no control
 returns to it after a zoom.
+
+A drag that starts on the canvas outside every chart node, connector,
+and control scrolls the canvas with the pointer. A drag there that
+selects the blocks it encloses was rejected, because the selection holds
+one statement block (Editing on the chart, Selection and keys).
 
 The zoom's controls, at the right of the bar below the chart, apart
 from the run bar that takes the chart's top right (`run.md`, Run bar):
