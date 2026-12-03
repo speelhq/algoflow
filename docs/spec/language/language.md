@@ -608,12 +608,13 @@ A variable is one of four things:
 - a name that an assignment of a routine declares
 
 Each loop over values has its own variable, even when two loops of one
-routine give it the same name (Edits, Loop variables). Every other
-binding of a name in a routine is one variable: the routine's input or
-parameter of that name, or else the variable that the routine's
-assignments of the name declare. For example: two assignments of `total`
-in `main` set one variable, and two loops one after another, each with a
-variable `i`, have two.
+routine give it the same name (Edits, Loop variables). For example: two
+loops one after another, each with a variable `i`, have two variables.
+
+Every other binding of a name in a routine is one variable: the
+routine's input or parameter of that name, or else the variable that the
+routine's assignments of the name declare. For example: two assignments
+of `total` in `main` set one variable.
 
 A program stores a variable as its name, and no id of the variable,
 because a value line holds Python text (`editor.md`, Value line), and a
@@ -686,17 +687,19 @@ it.
 
 A name that isn't visible before a compound statement, that the statement
 assigns on some paths and not on every path, and that is read after it,
-gives `E_DECLARE_FIRST`, because the emitted Python fails with `NameError` on a run that takes a
-path without the assignment. For example: `for i in range(n)` with the
-body `last = i`, and then `print(last)`, fails so when `n` is 0. A name
-that is visible before the statement stays visible after it, so
-`total = 0`, a loop whose body assigns `total`, and then `print(total)`
-give no diagnostic.
+gives `E_DECLARE_FIRST`, because the emitted Python fails with
+`NameError` on a run that takes a path without the assignment. For
+example: `for i in range(n)` with the body `last = i`, and then
+`print(last)`, fails so when `n` is 0.
+
+A name that is visible before a compound statement stays visible after
+it, whatever the statement assigns. For example: `total = 0`, a loop
+whose body assigns `total`, and then `print(total)` give no diagnostic.
 
 The `compound` of `E_DECLARE_FIRST` is the first statement before the
 read, in the read's region or a region around it, that assigns the name
-on some paths while the name isn't visible, so the assignment that `hoistAssign` inserts comes before
-every one of them.
+on some paths while the name isn't visible, so the assignment that
+`hoistAssign` inserts comes before every one of them.
 
 `hoistAssign` fixes it by inserting `name = <default of the same type>`
 before the compound statement, and it takes the default from the first
@@ -821,8 +824,8 @@ Every edit keeps node ids unique.
 - A function changes at its definition and at every call of it, in every
   routine.
 
-Which expressions name one variable follows Scope, Variables, so
-a variable of `main` and a parameter of the same name in a function stay
+Which expressions name one variable follows Scope, Variables, so a
+variable of `main` and a parameter of the same name in a function stay
 apart. For example: renaming `main`'s `x` to `total` leaves a function
 `f(x)` as it is.
 
@@ -840,8 +843,9 @@ routine.
 A rename of a function refuses a new name that breaks Identifiers, or
 that another function, a class, an input, or a builtin holds (Program;
 Scope, Names a definition can't take). It also refuses the name of a
-function or class of a module that the program uses, because a program definition shadows every module (Resolving a call), so
-each call of the module's function would then call the renamed one.
+function or class of a module that the program uses, because a program
+definition shadows every module (Resolving a call), so each call of the
+module's function would then call the renamed one.
 
 An input keeps its name, because the chosen case gives its value by that
 name (`challenges.md`, Schema).
@@ -1057,13 +1061,13 @@ A variable's kind comes from every value that the program puts into it:
 A variable has a kind when every one of those values has one kind, and
 that kind is the variable's. Otherwise the variable has none, because a
 kind that one value has and another doesn't would offer the value list's
-entries for a value the variable may not hold. Taking the kind of the
-first assignment in program order was rejected for the same reason. For
-example:
+entries for a value that the variable doesn't always hold. Taking the
+kind of the first assignment in program order was rejected for the same
+reason. For example:
 
 - `x = 0` and then `x = "a"` give `x` no kind.
 - `best = None` and then `best = 5` give `best` no kind.
-- a loop's variable over a list has no kind, because a list's items have
+- A loop's variable over a list has no kind, because a list's items have
   none.
 
 A variable whose values have two kinds other than `none` has a mismatch
