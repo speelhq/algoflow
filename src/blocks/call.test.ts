@@ -25,7 +25,7 @@ describe("call (blocks.md)", () => {
   it("call and return events around the body; the value comes back", () => {
     const stmt = assign("y", call("twice", num(3)));
     const result = runAll(program([stmt], { functions: [twice] }));
-    expect(eventTypes(result.events)).toEqual(["enter", "call", "enter", "return", "write"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "call", "visit", "return", "write"]);
     expect(result.events[1]).toMatchObject({
       type: "call",
       fn: "twice",

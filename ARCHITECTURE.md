@@ -52,12 +52,13 @@ tests.
   (`docs/spec/blocks/`). `registry.ts` is the only registry, and the
   interpreter, the emitter, the chart, the block menu, and the block
   editor all reach block definitions through it.
-- `src/runtime`: `run()` returns a `Runner` whose `next()` returns one event
-  at a time, then `Done`, which counts the events
+- `src/runtime`: `run()` walks each routine's flow graph and returns a
+  `Runner` whose `next()` returns one event at a time, then `Done`, which
+  counts the events and the visits of chart nodes
   (`docs/spec/runtime/interpreter.md`). Each event records one thing the run
   did, in the order Python would do it, and a run is deterministic. The
-  driver groups events into the visible steps the UI shows
-  (`src/store/steps.ts`).
+  driver groups events into the visible steps the UI shows, one visit of a
+  chart node each (`src/store/steps.ts`).
 - `src/python`: `emit()` produces the Python file and a map from each
   `NodeId` to its line. `parse()` turns typed expression text back into an
   `Expr`, and `unparse(parse(s))` is a fixed point. The emitted Python, not
@@ -84,8 +85,8 @@ tests.
     from `run` and `editor`, and every check of what the page allows reads
     it.
   - `batches.ts` is the one loop that works through a run in batches.
-  - `steps.ts` reads a run one visible step at a time and groups the two
-    writes of a swap into one step.
+  - `steps.ts` reads a run one visible step at a time: one visit of a chart
+    node, or the part of a visit that a call or a return splits off.
   - `open.ts` is the one way to open a page's program.
   - `storage.ts` holds every read and write of `localStorage`.
 

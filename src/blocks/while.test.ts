@@ -15,26 +15,26 @@ describe("while (blocks.md)", () => {
     ).toEqual(["while k > 0:", "    k = k - 1"]);
   });
 
-  it("loop event after each true compare", () => {
+  it("each visit of the diamond ends in the compare of its condition", () => {
     const stmt = while_(bin(">", v("k"), num(0)), [assign("k", bin("-", v("k"), num(1)))]);
     const result = runAll(program([assign("k", num(2)), stmt]));
     expect(eventTypes(result.events)).toEqual([
-      "enter",
+      "visit",
       "write",
-      "enter",
+      "visit",
       "compare",
-      "loop",
-      "enter",
+      "visit",
       "write",
+      "visit",
       "compare",
-      "loop",
-      "enter",
+      "visit",
       "write",
+      "visit",
       "compare",
     ]);
-    expect(result.events[4]).toEqual({ type: "loop", nodeId: stmt.id });
+    expect(result.events[2]).toEqual({ type: "visit", node: 3, nodeId: stmt.id });
     expect(varData(result, "k")).toBe(0);
-    expect(result.done).toMatchObject({ loops: 2 });
+    expect(result.done).toMatchObject({ visits: 6 });
   });
 
   it("a condition that is no comparison ends in a compare of its own each pass", () => {
@@ -43,11 +43,11 @@ describe("while (blocks.md)", () => {
     const made = createProgramWithInputs({ stack: [1] }, [loop]);
     const result = runAll(made.program, made.inputs);
     expect(eventTypes(result.events)).toEqual([
-      "enter",
+      "visit",
       "compare",
-      "loop",
-      "enter",
+      "visit",
       "write",
+      "visit",
       "compare",
     ]);
     const checks = result.events.filter((event) => event.type === "compare");

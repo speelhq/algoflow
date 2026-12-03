@@ -21,6 +21,7 @@ import {
 import { ChartDrag, DropZone, useNodeDrag, type DragState, type Moves } from "./drag";
 import {
   ARROW,
+  findBlockNode,
   toJoins,
   toMarkCenter,
   toNodeKey,
@@ -31,7 +32,7 @@ import {
   type PlacedSpan,
   type Point,
 } from "./layout";
-import { nodeFor, type Paint } from "./paint";
+import type { Path } from "./path";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
 import { useHoverMessage, useClickToSelect, type OnSelect } from "./pointer";
@@ -53,7 +54,7 @@ type Props = {
     choose: (index: number) => void;
   };
   /** The run drawn on the chart. */
-  paint?: Paint;
+  path?: Path;
   /** The current chart node is where the run failed: it is outlined in the error color. */
   failed?: boolean;
   /** The editor anchored to the selected chart node; absent while nothing is edited. */
@@ -523,7 +524,7 @@ export function Chart(props: Props) {
     hoveredId = null,
     onSelect,
     cases,
-    paint,
+    path,
     failed = false,
     connector,
     editor,
@@ -533,7 +534,7 @@ export function Chart(props: Props) {
     overlayRoom,
     bar,
   } = props;
-  const edited = editor && selectedId ? nodeFor(chart.nodes, selectedId) : undefined;
+  const edited = editor && selectedId ? findBlockNode(chart.nodes, selectedId) : undefined;
   // The editor stands right of the chart node's row, a diamond's condition included.
   const editedBox = edited && toRowBox(edited);
   const area = useRef<HTMLDivElement>(null);
@@ -565,16 +566,18 @@ export function Chart(props: Props) {
       : null,
   });
   useClickToSelect(svg, onSelect);
-  const current = paint?.current ?? null;
+  const current = path?.current ?? null;
   useScrollToCurrent(svg, current);
   useDragToScroll(scroller, svg, controls);
   const { messageOwner, hover } = useHoverMessage(svg, flags?.owners);
-  const messageNode = messageOwner === null ? undefined : nodeFor(chart.nodes, messageOwner);
+  const messageNode = messageOwner === null ? undefined : findBlockNode(chart.nodes, messageOwner);
 
   // The chart node that carries each flagged statement's dot.
   const flaggedNodes = useMemo(
     () =>
-      new Set([...(flags?.owners ?? [])].flatMap((owner) => nodeFor(chart.nodes, owner)?.id ?? [])),
+      new Set(
+        [...(flags?.owners ?? [])].flatMap((owner) => findBlockNode(chart.nodes, owner)?.id ?? []),
+      ),
     [flags, chart],
   );
 
@@ -590,11 +593,11 @@ export function Chart(props: Props) {
           : node.block === hoveredId
             ? "hovered"
             : null,
-    taken: paint?.takenNodes.has(node.id) ?? false,
+    taken: path?.takenNodes.has(node.id) ?? false,
     current: node.id === current ? (failed ? "error" : "running") : null,
-    mark: paint?.marks.get(node.id),
-    comparisons: paint?.comparisons.get(node.id),
-    breakpoint: paint?.breakpoint === node.id,
+    mark: path?.marks.get(node.id),
+    comparisons: path?.comparisons.get(node.id),
+    breakpoint: path?.breakpoint === node.id,
     joins: joins.has(node.id),
   });
 
@@ -633,7 +636,7 @@ export function Chart(props: Props) {
                     <EdgeView
                       key={edge.id}
                       edge={edge}
-                      taken={paint?.takenEdges.has(edge.id) ?? false}
+                      taken={path?.takenEdges.has(edge.id) ?? false}
                     />
                   ))}
                   {chart.nodes.map((node) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emit } from "@/python/emit";
-import { ast, runAll, varData, hints } from "./testing";
+import { ast, runAll, varData, hints, countPasses } from "./testing";
 import { blockNotation } from "./registry";
 
 const { cont, each, range, assign, num, v, bin, while_, program } = ast;
@@ -20,7 +20,7 @@ describe("continue (blocks.md)", () => {
       ]),
     );
     expect(varData(result, "n")).toBe(0);
-    expect(result.done).toMatchObject({ loops: 3 });
+    expect(countPasses(result.events)).toBe(3);
   });
 
   it("re-evaluates a while condition", () => {

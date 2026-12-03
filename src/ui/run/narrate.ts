@@ -1,23 +1,24 @@
-// One sentence per event, as a message key with its params (`run.narrate.*`). Values
-// are written the way blocks write them (`True`, `None`, `"text"`), a statement, a comparison,
-// and a location as the chart writes them, a comparison with the values of the shown frame.
+// One sentence per visible step, as a message key with its params (`run.narrate.*`): the sentence
+// of the step's last event other than a visit or a read. Values are written the way blocks write
+// them (`True`, `None`, `"text"`), a statement, a comparison, and a location as the chart writes
+// them, a comparison with the values of the shown frame and of the items the step read.
 import type { WatchStep } from "@/challenges/rows";
 import { keyValue, toData } from "@/lang/data";
 import { errorKey, errorParams, t, toCodeText, type MessageKey, type Params } from "@/i18n/t";
-import type { Data, Expr, Heap, Program } from "@/lang/types";
+import { toFlowGraph } from "@/lang/flow";
+import type { ChartNodeId, Data, Expr, Heap, NodeId, Program } from "@/lang/types";
 import { blocksById } from "@/lang/scope";
-import { findCondition, diamondExprs, isExpr, findVariableName } from "@/lang/walk";
+import { diamondExprs, isExpr, findVariableName } from "@/lang/walk";
 import { isParseError, createDataExpr } from "@/python/parse";
-import { valueAt } from "@/runtime/refs";
-import type { Done, Frame, Ref, State } from "@/runtime/types";
-import type { StepEvent } from "@/store/steps";
+import { isSameRef, valueAt } from "@/runtime/refs";
+import type { Done, Event, Frame, Ref, State } from "@/runtime/types";
 import {
+  checkText,
   exprText,
-  joinSpans,
-  loopPartSpans,
   notationText,
   SEPARATOR,
   valueText,
+  type Writing,
 } from "@/ui/chart/text";
 
 export type Narration = { key: MessageKey; params: Params };
@@ -28,8 +29,10 @@ export type NarrateContext = {
   state: State;
   /** The driver's `frame`: the frame whose variables name the values. */
   frame: number;
-  /** The driver's `pass`, for a `loop` event. */
+  /** The driver's `pass`, for a step of a loop's take. */
   pass: number | null;
+  /** The step's chart node (the driver's `activeNode`), in the routine of the frame. */
+  node: ChartNodeId;
 };
 
 /** The first variable of the frame that holds a heap entry. */
@@ -68,105 +71,118 @@ function refText(ref: Ref, frame: Frame | undefined, heap: Heap, program: Progra
 }
 
 /**
- * A comparison as the chart writes it, each variable that holds a number, a text, a boolean,
- * or none written as its value in the shown frame; a list keeps its name.
+ * How a comparison is written (`run.md`, Narration): each variable that holds a number, a text, a
+ * boolean, or none as its value in the frame, and each item that the step read as the value read;
+ * a list keeps its name.
  */
-function comparedText(expr: Expr, frame: Frame | undefined, heap: Heap, program: Program): string {
-  return exprText(expr, program, {
+function comparedWriting(
+  frame: Frame | undefined,
+  heap: Heap,
+  reads: ReadonlyMap<NodeId, string>,
+): Writing {
+  return {
     variableText: (name) => {
       const value = frame?.vars.get(name);
       return value && !("ref" in value) ? valueText(value, heap) : undefined;
     },
-  });
+    readText: (expr) => reads.get(expr.id),
+  };
 }
 
 /** A diamond's question: its condition as compared, except that one variable keeps its name. */
-function questionText(expr: Expr, frame: Frame | undefined, heap: Heap, program: Program): string {
+function questionText(expr: Expr, program: Program, writing: Writing): string {
   return findVariableName(expr) === undefined
-    ? comparedText(expr, frame, heap, program)
+    ? exprText(expr, program, writing)
     : exprText(expr, program);
 }
 
-export function narrate(event: StepEvent, ctx: NarrateContext): Narration {
+/** The label of the edge an answer takes. */
+const toAnswer = (yes: boolean) => t(yes ? "chart.yes" : "chart.no");
+
+type Write = Extract<Event, { type: "write" }>;
+
+/** Whether two writes exchange their places, each carrying in `from` the place the other writes. */
+function isExchange(first: Write, second: Write): boolean {
+  return (
+    first.from !== undefined &&
+    second.from !== undefined &&
+    isSameRef(first.from, second.ref) &&
+    isSameRef(second.from, first.ref)
+  );
+}
+
+/**
+ * One visible step in one sentence (`run.md`, Narration): the sentence of its last event other
+ * than a `visit` or a `read`, or `Running` and its chart node's notation when it has none. A
+ * comparison writes every item that the step read as the value read.
+ */
+export function narrate(events: readonly Event[], ctx: NarrateContext): Narration {
   const { heap } = ctx.state;
   const frame = ctx.state.frames[ctx.frame];
-  const block = blocksById(ctx.program).get(event.nodeId);
-  switch (event.type) {
-    case "enter": {
-      if (!block) return { key: "run.narrate.enter", params: { notation: toCodeText("") } };
-      const condition = findCondition(block);
-      if (condition) {
-        return {
-          key: "run.narrate.check",
-          params: { condition: toCodeText(exprText(condition.expr, ctx.program)) },
-        };
-      }
-      // A loop over values is entered at its check, which the chart shows as current.
-      const check = loopPartSpans(block, "check", ctx.program);
-      return check.length === 0
-        ? {
-            key: "run.narrate.enter",
-            params: { notation: toCodeText(notationText(block, ctx.program)) },
-          }
-        : { key: "run.narrate.check", params: { condition: toCodeText(joinSpans(check)) } };
-    }
-    case "read": {
-      const [first] = event.refs;
-      if (event.refs.length !== 1 || !first) {
-        const heapRef = first && "heap" in first ? first.heap : -1;
-        const holder = findHolder(heapRef, frame);
-        // A variable's name is code, and `a list` is words.
-        const name = holder === undefined ? heapKindText(heapRef, heap) : toCodeText(holder);
-        return { key: "run.narrate.readMany", params: { count: event.refs.length, name } };
-      }
-      const value = valueAt(first, frame?.vars ?? new Map(), heap);
+  const blocks = blocksById(ctx.program);
+  const told = events.filter((event) => event.type !== "visit" && event.type !== "read");
+  const event = told.at(-1);
+  const node = toFlowGraph(ctx.program, frame?.routine ?? "main").nodes[ctx.node];
+  const block = event ? blocks.get(event.nodeId) : undefined;
+  // Each item that the step read, by the node id of the expression that read it.
+  const reads = new Map<NodeId, string>();
+  for (const each of events) {
+    const [ref] = each.type === "read" ? each.refs : [];
+    const value =
+      ref &&
+      each.type === "read" &&
+      each.refs.length === 1 &&
+      valueAt(ref, frame?.vars ?? new Map(), heap);
+    if (value) reads.set(each.nodeId, valueText(value, heap));
+  }
+  const writing = comparedWriting(frame, heap, reads);
+  const before = told.at(-2);
+  if (event?.type === "write" && before?.type === "write" && isExchange(before, event)) {
+    return {
+      key: "run.narrate.swap",
+      params: {
+        a: toCodeText(refText(before.ref, frame, heap, ctx.program)),
+        b: toCodeText(refText(event.ref, frame, heap, ctx.program)),
+      },
+    };
+  }
+  switch (event?.type) {
+    case undefined: {
+      const own =
+        node?.block === null || node?.block === undefined ? undefined : blocks.get(node.block);
       return {
-        key: "run.narrate.read",
-        params: {
-          what: toCodeText(refText(first, frame, heap, ctx.program)),
-          value: toCodeText(value ? valueText(value, heap) : ""),
-        },
+        key: "run.narrate.enter",
+        params: { notation: toCodeText(own ? notationText(own, ctx.program) : "") },
       };
     }
     case "compare": {
       const expr = block && isExpr(block) ? block : undefined;
       // A diamond's whole condition is its question and the edge taken; any other, its value.
       if (diamondExprs(ctx.program).get(event.nodeId)?.mark === "diamond") {
-        const condition = toCodeText(expr ? questionText(expr, frame, heap, ctx.program) : "");
-        const answer = t(event.result ? "chart.yes" : "chart.no");
-        return { key: "run.narrate.compareAnswer", params: { condition, answer } };
+        const condition = toCodeText(expr ? questionText(expr, ctx.program, writing) : "");
+        return {
+          key: "run.narrate.compareAnswer",
+          params: { condition, answer: toAnswer(event.result) },
+        };
       }
-      const condition = toCodeText(expr ? comparedText(expr, frame, heap, ctx.program) : "");
+      const condition = toCodeText(expr ? exprText(expr, ctx.program, writing) : "");
       const value = toCodeText(valueText({ t: "bool", v: event.result }, heap));
       return { key: "run.narrate.compare", params: { condition, value } };
     }
-    case "write":
+    case "next": {
+      const condition = toCodeText(block ? checkText(block, ctx.program, writing) : "");
       return {
-        key: "run.narrate.write",
-        params: {
-          what: toCodeText(refText(event.ref, frame, heap, ctx.program)),
-          value: toCodeText(valueText(event.value, heap)),
-        },
+        key: "run.narrate.compareAnswer",
+        params: { condition, answer: toAnswer(event.value !== undefined) },
       };
-    case "swap":
-      return {
-        key: "run.narrate.swap",
-        params: {
-          a: toCodeText(refText(event.a, frame, heap, ctx.program)),
-          b: toCodeText(refText(event.b, frame, heap, ctx.program)),
-        },
-      };
-    case "loop":
-      return event.ref !== undefined && event.value
-        ? {
-            key: "run.narrate.loop",
-            params: {
-              pass: ctx.pass ?? 1,
-              what: toCodeText(refText(event.ref, frame, heap, ctx.program)),
-              value: toCodeText(valueText(event.value, heap)),
-            },
-          }
-        : { key: "run.narrate.loopPlain", params: { pass: ctx.pass ?? 1 } };
+    }
+    case "write": {
+      const what = toCodeText(refText(event.ref, frame, heap, ctx.program));
+      const value = toCodeText(valueText(event.value, heap));
+      return node?.part === "take"
+        ? { key: "run.narrate.loop", params: { pass: ctx.pass ?? 1, what, value } }
+        : { key: "run.narrate.write", params: { what, value } };
+    }
     case "print":
       return { key: "run.narrate.print", params: { text: toCodeText(event.text) } };
     case "call": {
@@ -203,7 +219,8 @@ export type Position = {
   step: number;
   total: number;
   outcome: Done | null;
-  lastEvent: StepEvent | null;
+  stepEvents: readonly Event[];
+  activeNode: ChartNodeId | null;
   state: State | null;
   frame: number;
   pass: number | null;
@@ -219,14 +236,15 @@ export type Told = { narration: Narration; error: boolean };
  * difference in place of its step, the end, else the event; nothing before the first step.
  */
 export function narratePosition(position: Position, program: Program): Told | null {
-  const { step, total, outcome, lastEvent, state, difference } = position;
+  const { step, total, outcome, stepEvents, activeNode, state, difference } = position;
   const end = outcome && step === total ? outcome : null;
   if (end?.type === "error") return { narration: narrateEnd(end, total), error: true };
   if (difference && step === difference.step) {
     return { narration: narrateDifference(difference), error: false };
   }
   if (end) return { narration: narrateEnd(end, total), error: false };
-  if (!lastEvent || !state) return null;
+  if (activeNode === null || !state) return null;
   const { frame, pass } = position;
-  return { narration: narrate(lastEvent, { program, state, frame, pass }), error: false };
+  const ctx = { program, state, frame, pass, node: activeNode };
+  return { narration: narrate(stepEvents, ctx), error: false };
 }

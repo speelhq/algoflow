@@ -11,7 +11,7 @@ export const returnStmt = defineStmt<"return">({
   create: () => ({ id: createNodeId(), type: "return" }),
   *run(block, ctx) {
     const value = block.value ? yield* ctx.eval(block.value) : { t: "none" as const };
-    return { type: "return", value };
+    return value;
   },
   python: (block, ctx) => [block.value ? `return ${ctx.expr(block.value)}` : "return"],
   // With no value its slot draws nothing (`return`).

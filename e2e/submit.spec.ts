@@ -54,9 +54,8 @@ test("FizzBuzz from the list to Accepted, Python, and the next problem", async (
   const chips = page.getByTestId("case-chips").locator("[data-chip]");
   await expect(chips).toHaveText(["n ← 15", "n ← 1", "n ← 3"]);
   await expect(chips.getByRole("img", { name: "Passed" })).toHaveCount(3);
-  await expect(page.getByTestId("events-loops")).toHaveText(
-    /^Events \d+ · Loops 15 \(first case\)$/,
-  );
+  // The run of n ← 15 visits 85 chart nodes, the steps its position bar shows.
+  await expect(page.getByTestId("steps")).toHaveText("Steps 85 (first case)");
   await expect(page.getByTestId("submission")).toContainText("What you used");
   await expect(page.getByTestId("output-row")).toHaveCount(0);
 

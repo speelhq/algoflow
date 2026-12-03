@@ -126,6 +126,5 @@ export type {
   Param,
   PyLine,
   RunContext,
-  Signal,
   Slot,
 } from "./types";

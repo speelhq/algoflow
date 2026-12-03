@@ -252,22 +252,6 @@ export function diamondExprs(program: Program): Map<NodeId, DiamondExpr> {
   return found;
 }
 
-/**
- * For each statement with body regions, the ids of every statement inside them,
- * at any depth. A loop's `loop` event clears the marks of these statements.
- */
-export function bodyStmts(program: Program): Map<NodeId, NodeId[]> {
-  const bodies = new Map<NodeId, NodeId[]>();
-  for (const stmt of programStmts(program)) {
-    const regions = bodyRegions(stmt);
-    if (regions.length === 0) continue;
-    const ids: NodeId[] = [];
-    for (const region of regions) for (const inner of allStmts(region.stmts)) ids.push(inner.id);
-    bodies.set(stmt.id, ids);
-  }
-  return bodies;
-}
-
 /** Every NodeId in the program: functions, statements, expressions. */
 export function* programIds(program: Program): Generator<NodeId, void, void> {
   for (const fn of program.functions) {

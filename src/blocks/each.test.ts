@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { emit } from "@/python/emit";
 import { each as eachDef } from "./each";
-import { ast, eventTypes, runAll, varData, createProgramWithInputs, hints } from "./testing";
+import {
+  ast,
+  eventTypes,
+  runAll,
+  varData,
+  createProgramWithInputs,
+  hints,
+  countPasses,
+} from "./testing";
 import { blockNotation } from "./registry";
 
 const {
@@ -77,26 +85,34 @@ describe("each (blocks.md)", () => {
     ]);
   });
 
-  it("one loop event per pass carrying the variable's place and the value", () => {
+  it("each visit of the check emits next, and each take writes the value at the target", () => {
     const stmt = each("i", range(num(2)), [assign("x", v("i"))]);
     const result = runAll(program([stmt]));
     expect(eventTypes(result.events)).toEqual([
-      "enter",
-      "loop",
-      "enter",
+      "visit",
+      "next",
+      "visit",
       "write",
-      "loop",
-      "enter",
+      "visit",
       "write",
+      "visit",
+      "next",
+      "visit",
+      "write",
+      "visit",
+      "write",
+      "visit",
+      "next",
     ]);
-    expect(result.events[1]).toEqual({
-      type: "loop",
-      nodeId: stmt.id,
-      ref: { var: "i" },
-      value: { t: "int", v: 0 },
-    });
+    expect(result.events.slice(0, 4)).toEqual([
+      { type: "visit", node: 2, nodeId: stmt.id },
+      { type: "next", nodeId: stmt.id, value: { t: "int", v: 0 } },
+      { type: "visit", node: 3, nodeId: stmt.id },
+      { type: "write", nodeId: stmt.id, ref: { var: "i" }, value: { t: "int", v: 0 } },
+    ]);
+    expect(result.events.at(-1)).toEqual({ type: "next", nodeId: stmt.id });
     expect(varData(result, "x")).toBe(1);
-    expect(result.done).toEqual({ type: "done", events: 7, loops: 2 });
+    expect(result.done).toEqual({ type: "done", events: 14, visits: 7 });
   });
 
   it("break stops and continue skips the rest of the body", () => {
@@ -134,7 +150,7 @@ describe("Loops (language.md, Semantics)", () => {
     const made = createProgramWithInputs({ n: 3 }, [
       each("i", range(v("n")), [assign("n", bin("+", v("n"), num(1)))]),
     ]);
-    expect(runAll(made.program, made.inputs).done).toMatchObject({ loops: 3 });
+    expect(countPasses(runAll(made.program, made.inputs).events)).toBe(3);
   });
 
   it("values that aren't a list, a text, or a range call → E_VALUE naming the loop", () => {
@@ -169,7 +185,8 @@ describe("Loops (language.md, Semantics)", () => {
     const result = runAll(
       program([each("i", range(num(1_000_000_000)), [if_(bin("==", v("i"), num(2)), [brk()])])]),
     );
-    expect(result.done).toMatchObject({ type: "done", loops: 3 });
+    expect(result.done.type).toBe("done");
+    expect(countPasses(result.events)).toBe(3);
   });
 
   it("each take finds its target's place again and stores the check's value there", () => {
@@ -179,9 +196,11 @@ describe("Loops (language.md, Semantics)", () => {
     ]);
     const result = runAll(made.program, made.inputs);
     expect(varData(result, "nums")).toEqual([0, 2]);
-    // The place is found before each pass's loop event, which carries it.
-    const loops = result.events.filter((event) => event.type === "loop");
-    expect(loops.map((event) => event.ref)).toEqual([
+    // Each take finds the place before its write, which carries it.
+    const writes = result.events.filter(
+      (event) => event.type === "write" && event.nodeId === made.program.main[0]?.id,
+    );
+    expect(writes.map((event) => (event.type === "write" ? event.ref : undefined))).toEqual([
       { heap: expect.any(Number), index: 0 },
       { heap: expect.any(Number), index: 1 },
       { heap: expect.any(Number), index: 1 },

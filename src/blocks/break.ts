@@ -9,9 +9,6 @@ export const breakStmt = defineStmt<"break">({
   flow: { jump: "exit" },
   slots: [],
   create: () => ({ id: createNodeId(), type: "break" }),
-  *run() {
-    return { type: "break" };
-  },
   python: () => ["break"],
   notation: () => "break",
   // No slot to fill, so no line (`blocks.md`, Editor lines).

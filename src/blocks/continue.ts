@@ -9,9 +9,6 @@ export const continueStmt = defineStmt<"continue">({
   flow: { jump: "next" },
   slots: [],
   create: () => ({ id: createNodeId(), type: "continue" }),
-  *run() {
-    return { type: "continue" };
-  },
   python: () => ["continue"],
   notation: () => "continue",
   // No slot to fill, so no line (`blocks.md`, Editor lines).

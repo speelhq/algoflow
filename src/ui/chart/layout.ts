@@ -299,6 +299,18 @@ function anchorPoint(points: Point[], end: number, arrow: boolean): Point {
 }
 
 /**
+ * The chart node that stands for a block: a loop over values' check, else a statement's box or
+ * diamond, or a function's `Start`; undefined for a block that no chart node of `nodes` draws.
+ */
+export function findBlockNode(nodes: readonly PlacedNode[], block: NodeId): PlacedNode | undefined {
+  const own = nodes.filter((node) => node.block === block);
+  return (
+    own.find((node) => node.part === "check") ??
+    own.find((node) => node.part === "stmt" || node.part === "cond" || node.part === "start")
+  );
+}
+
+/**
  * A chart node's key, the same in every layout while its block stays: its block and part, its
  * part alone for `main`'s `Start` and `End`, or its place for an Input chart node. An edge's id and
  * React key on it, because a chart node's id is its place in the graph, which an edit before it

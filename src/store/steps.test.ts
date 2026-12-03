@@ -1,101 +1,101 @@
-// Visible steps (`interpreter.md`, Steps and batches): two writes that exchange their places are
-// one `swap`; any other write is its own step, shown with the state from before the event read
-// past it.
+// Visible steps (`interpreter.md`, Steps and batches): one visit of a chart node with every event
+// of it, a visit that a call splits taking one step up to its `call` and one after the `return`.
 import { describe, expect, it } from "vitest";
-import { ast, runAll, createTestId, createProgramWithInputs } from "@/blocks/testing";
-import type { Data, Program, Stmt } from "@/lang/types";
+import { ast, createTestId, createProgramWithInputs, runAll } from "@/blocks/testing";
+import { toFlowGraph } from "@/lang/flow";
+import type { Data, Program } from "@/lang/types";
+import { isDone } from "@/runtime/outcome";
 import { run } from "@/runtime/run";
 import type { Done } from "@/runtime/types";
 import { createSteps, type Step } from "./steps";
 
-const { assign, call, item, num, ret, swap, v, program } = ast;
+const { assign, bin, call, each, exprStmt, item, num, print, range, ret, swap, v, program } = ast;
 
-/** Every step of the run, each read as a step to be shown. */
-function stepsThrough(p: Program, inputs: Record<string, Data> = {}): Array<Step | Done> {
-  const steps = createSteps(run(p, inputs, 1));
-  const all: Array<Step | Done> = [];
+/** Every step of the run, then its end. */
+function stepsThrough(p: Program, inputs: Record<string, Data> = {}): { all: Step[]; end: Done } {
+  const steps = createSteps(run(p, inputs, 1), p);
+  const all: Step[] = [];
   for (;;) {
-    const next = steps.next(true);
+    const next = steps.next();
+    if (isDone(next)) return { all, end: next };
     all.push(next);
-    if (!("event" in next)) return all;
   }
 }
 
-const types = (all: Array<Step | Done>) =>
-  all.map((step) => ("event" in step ? step.event.type : step.type));
-
-const runWith = (values: Record<string, Data>, main: Stmt[]) => {
-  const made = createProgramWithInputs(values, main);
-  return stepsThrough(made.program, made.inputs);
-};
+const types = (step: Step | undefined) => step?.events.map((event) => event.type);
 
 describe("steps (interpreter.md, Steps and batches)", () => {
-  it("two writes that exchange their places are one swap step", () => {
+  it("a step is one visit with every event of it, its reads and both writes of a swap included", () => {
     const stmt = swap(item(v("nums"), num(0)), item(v("nums"), num(2)));
-    const all = runWith({ nums: [1, 2, 3] }, [stmt]);
-    expect(types(all)).toEqual(["enter", "read", "read", "swap", "done"]);
-    expect(all[3]).toEqual({
-      event: { type: "swap", nodeId: stmt.id, a: { heap: 1, index: 0 }, b: { heap: 1, index: 2 } },
-      state: undefined,
-    });
+    const made = createProgramWithInputs({ nums: [1, 2, 3] }, [stmt]);
+    const { all, end } = stepsThrough(made.program, made.inputs);
+    expect(all.map(types)).toEqual([["visit", "read", "read", "write", "write"]]);
+    expect(all[0]).toMatchObject({ node: 2, visit: true });
+    expect(end.type).toBe("done");
   });
 
-  it("a swap of two variables is one step after its enter", () => {
-    const all = stepsThrough(
-      program([assign("x", num(1)), assign("y", num(2)), swap(v("x"), v("y"))]),
-    );
-    expect(types(all)).toEqual(["enter", "write", "enter", "write", "enter", "swap", "done"]);
-  });
-
-  it("writes whose places are not each other's are each a step", () => {
-    const all = runWith({ i: 0, nums: [1, 9] }, [swap(v("i"), item(v("nums"), v("i")))]);
-    expect(types(all)).toEqual(["enter", "read", "write", "write", "done"]);
-  });
-
-  it("an event between the writes leaves each write a step", () => {
-    const places = [
-      item(v("nums"), item(v("perm"), num(0))),
-      item(v("nums"), item(v("perm"), num(1))),
-    ] as const;
-    const all = runWith({ nums: [5, 6], perm: [1, 0] }, [swap(...places)]);
-    expect(types(all).slice(-4)).toEqual(["write", "read", "write", "done"]);
-  });
-
-  it("a write before a call shows the state from before the call pushed its frame", () => {
-    const f = { id: createTestId(), name: "f", params: [], body: [ret(num(2))] };
-    const stmt = swap(item(v("nums"), num(0)), item(v("nums"), call("f")));
-    const made = createProgramWithInputs({ nums: [1, 2, 3] }, [stmt], { functions: [f] });
-    const all = stepsThrough(made.program, made.inputs);
-    const at = types(all).indexOf("write");
-    expect(types(all).slice(at)).toEqual(["write", "call", "enter", "return", "write", "done"]);
-    const write = all[at] as Step;
-    expect(write.state?.frames.map((frame) => frame.routine)).toEqual(["main"]);
-    // Every other step is shown with the runner's own state.
-    expect(all.filter((step) => "event" in step && step.state !== undefined)).toEqual([write]);
-  });
-
-  it("a step not to be shown copies no state, though it reads past the write", () => {
-    const made = createProgramWithInputs({ i: 0, nums: [1, 9] }, [
-      swap(v("i"), item(v("nums"), v("i"))),
+  it("each visit of a loop's check and take is a step of its own", () => {
+    const p = program([each("i", range(num(2)), [print(v("i"))])]);
+    const parts = toFlowGraph(p, "main").nodes;
+    const { all } = stepsThrough(p);
+    expect(all.map((step) => parts[step.node]?.part)).toEqual([
+      "check",
+      "take",
+      "stmt",
+      "check",
+      "take",
+      "stmt",
+      "check",
     ]);
-    const steps = createSteps(run(made.program, made.inputs, 1));
-    const shown: Array<Step | Done> = [];
-    for (let next = steps.next(false); ; next = steps.next(false)) {
-      shown.push(next);
-      if (!("event" in next)) break;
-    }
-    expect(types(shown)).toEqual(["enter", "read", "write", "write", "done"]);
-    expect(shown.every((step) => !("state" in step) || step.state === undefined)).toBe(true);
+    expect(all.map(types)).toEqual([
+      ["visit", "next"],
+      ["visit", "write"],
+      ["visit", "print"],
+      ["visit", "next"],
+      ["visit", "write"],
+      ["visit", "print"],
+      ["visit", "next"],
+    ]);
+  });
+
+  it("a call splits its visit: a step up to the call, the body's steps, and a step after the return", () => {
+    const f = { id: createTestId(), name: "f", params: [], body: [ret(num(2))] };
+    const stmt = assign("x", bin("+", call("f"), num(1)));
+    const p = program([stmt], { functions: [f] });
+    const { all } = stepsThrough(p);
+    expect(all.map(types)).toEqual([["visit", "call"], ["visit", "return"], ["write"]]);
+    // The return box is chart node 1 of `f`; the step after the return goes on with the visit
+    // that made the call, chart node 1 of `main`.
+    expect(all.map((step) => [step.node, step.visit])).toEqual([
+      [1, true],
+      [1, true],
+      [1, false],
+    ]);
+  });
+
+  it("a step after a call to an empty body is at the called routine's End", () => {
+    const f = { id: createTestId(), name: "f", params: [], body: [] };
+    const p = program([exprStmt(call("f"))], { functions: [f] });
+    const { all } = stepsThrough(p);
+    expect(all.map(types)).toEqual([["visit", "call"], ["return"]]);
+    expect(all[1]?.node).toBe(toFlowGraph(p, f.id).nodes.length - 1);
+  });
+
+  it("the failing visit's step ends with the error, which ends the run", () => {
+    const p = program([print(num(1)), print(item(v("nums"), num(5)))]);
+    const made = createProgramWithInputs({ nums: [1] }, p.main);
+    const { all, end } = stepsThrough(made.program, made.inputs);
+    expect(all.map(types)).toEqual([["visit", "print"], ["visit"]]);
+    expect(end).toMatchObject({ type: "error", error: { code: "E_INDEX" } });
   });
 
   it("the steps hold every event of the run once, in order", () => {
     const made = createProgramWithInputs({ i: 0, nums: [1, 9] }, [
       swap(v("i"), item(v("nums"), v("i"))),
+      each("k", range(num(2)), [print(v("k"))]),
     ]);
     const events = runAll(made.program, made.inputs).events;
-    const shown = stepsThrough(made.program, made.inputs).flatMap((step) =>
-      "event" in step && step.event.type !== "swap" ? [step.event] : [],
-    );
-    expect(shown).toEqual(events);
+    const { all } = stepsThrough(made.program, made.inputs);
+    expect(all.flatMap((step) => step.events)).toEqual(events);
   });
 });

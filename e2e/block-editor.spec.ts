@@ -432,11 +432,8 @@ test("a swap of two items and one of two variables are typed as the chart writes
   await expect(variables).toContainText("nums ← [3, 2, 1]");
   await expect(variables).toContainText("x ← 2");
   await expect(variables).toContainText("y ← 1");
-  // The last step is the end of the run; two before it, the exchange of the items.
-  const back = page.getByRole("button", { name: "Back", exact: true });
-  await back.click();
-  await expect(page.getByTestId("narration")).toHaveText("Running x ↔ y");
-  await back.click();
+  // The last step, the visit of x ↔ y, ends the run; one before it, the exchange of the items.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[2]");
 });
 

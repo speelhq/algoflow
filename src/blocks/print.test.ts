@@ -16,7 +16,7 @@ describe("print (blocks.md)", () => {
   it("joins str() forms with one space, emits a print event, appends to stdout", () => {
     const stmt = print(bool(true), none(), float(2), str("a b"), bin("/", num(1), num(4)));
     const result = runAll(program([stmt]));
-    expect(eventTypes(result.events)).toEqual(["enter", "print"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "print"]);
     expect(result.events[1]).toEqual({
       type: "print",
       nodeId: stmt.id,

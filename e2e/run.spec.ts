@@ -30,7 +30,7 @@ test.describe("running FizzBuzz", () => {
     await expect(page.getByTestId("tab-result")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
     await expect.poll(async () => (await position(page)).k).toBeGreaterThan(0);
-    expect((await position(page)).n).toBeGreaterThan(100);
+    expect((await position(page)).n).toBeGreaterThan(50);
     await expect(page.getByTestId("narration")).toBeVisible();
     // The play button takes Run's place: Pause, then Play.
     await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -78,7 +78,7 @@ test.describe("running FizzBuzz", () => {
     await expect(page.getByTestId("breakpoint")).toBeVisible();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await expect(fizz).toHaveAttribute("data-current", "running");
-    await expect(page.getByTestId("narration")).toHaveText('Running print("Fizz")');
+    await expect(page.getByTestId("narration")).toHaveText('Printed "Fizz"');
     await expect(page.getByTestId("variables")).toContainText("i ← 3");
     await fizz.click();
     await expect(page.getByTestId("breakpoint")).toHaveCount(0);
