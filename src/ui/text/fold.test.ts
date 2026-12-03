@@ -1,4 +1,4 @@
-// More than eight lines fold to the first five and `… n more`.
+// More than eight lines fold to the first five; the `Example` gives the count of the others.
 import { describe, expect, it } from "vitest";
 import { foldLines } from "./fold";
 
