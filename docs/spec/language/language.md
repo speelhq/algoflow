@@ -512,8 +512,11 @@ values, Int range), is stricter and ends in an error:
 
 - A `bool` isn't a number.
 - Recursion stops at 200.
-- A name that is first assigned inside a compound statement and read
-  after it gives `E_DECLARE_FIRST` (Scope).
+- A name that isn't visible before a compound statement, that the
+  statement assigns on some paths and not on every path, and that is read
+  after it, gives `E_DECLARE_FIRST` (Scope, Declaring a name before a
+  compound statement), where Python fails only on a run that takes a path
+  without the assignment.
 - A loop's variable read outside its loop gives
   `E_LOOP_VARIABLE_OUTSIDE` (Scope, Visibility).
 - A variable that shares its name with a loop's variable of its routine
@@ -592,14 +595,47 @@ second operand where there is none.
 
 ## Scope
 
-Scope states where a name becomes visible, which names a definition can't
-take, and how a call finds what it names.
+Scope states what one variable is, where a name becomes visible, which
+names a definition can't take, and how a call finds what it names.
+
+### Variables
+
+A variable is one of four things:
+
+- an input of `main`
+- a parameter of a function
+- a loop's variable
+- a name that an assignment of a routine declares
+
+Each loop over values has its own variable, even when two loops of one
+routine give it the same name (Edits, Loop variables). Every other
+binding of a name in a routine is one variable: the routine's input or
+parameter of that name, or else the variable that the routine's
+assignments of the name declare. For example: two assignments of `total`
+in `main` set one variable, and two loops one after another, each with a
+variable `i`, have two.
+
+A program stores a variable as its name, and no id of the variable,
+because a value line holds Python text (`editor.md`, Value line), and a
+text must parse the same whatever the program holds. Two alternatives
+were rejected:
+
+- a `var` that holds the id of a variable that its routine holds, because
+  a text would then parse to different ids in different programs, or
+  every expression would keep its text beside it, which Expressions,
+  Drafts, rejects
+- a list of declared variables in each routine, each with a kind and a
+  first value, because the emitted Python declares no variable, so the
+  learner would take a step for every variable that the `Python` tab
+  doesn't show, and a parameter and a loop's variable over a list would
+  still have no kind (Kinds)
 
 ### Visibility
 
 A name becomes visible at one of three places:
 
-- its first `assign`
+- its first `assign`, or the first compound statement that assigns it on
+  every path (Declaring a name before a compound statement)
 - the loop over values that introduces it as its variable
 - the function that takes it as a parameter
 
@@ -629,8 +665,38 @@ An attribute default sees nothing.
 
 ### Declaring a name before a compound statement
 
-A name that is first assigned inside `then`, `else`, or a loop body, and
-read after that compound statement, gives `E_DECLARE_FIRST`.
+A name that a compound statement assigns becomes visible after the
+statement, in the region that holds it, when the statement assigns the
+name on every path:
+
+- An `if` assigns a name on every path when each of its two regions
+  either assigns the name or ends in a jump (Flow graph, Edges). A region
+  assigns a name when one of its statements does: an `assign` of the
+  name, or a compound statement that assigns it on every path.
+- An `if` with an empty `else` assigns a name on no path through its
+  `else`.
+- A loop never assigns a name on every path, because its body can run
+  zero times.
+
+A region that ends in a jump never runs the statement after the `if`,
+because the run leaves the function or the loop there, so it needn't
+assign the name. For example: in a function, an `if` whose `then` sets
+`result` and whose `else` holds only `return` lets `print(result)` follow
+it.
+
+A name that isn't visible before a compound statement, that the statement
+assigns on some paths and not on every path, and that is read after it,
+gives `E_DECLARE_FIRST`, because the emitted Python fails with `NameError` on a run that takes a
+path without the assignment. For example: `for i in range(n)` with the
+body `last = i`, and then `print(last)`, fails so when `n` is 0. A name
+that is visible before the statement stays visible after it, so
+`total = 0`, a loop whose body assigns `total`, and then `print(total)`
+give no diagnostic.
+
+The `compound` of `E_DECLARE_FIRST` is the first statement before the
+read, in the read's region or a region around it, that assigns the name
+on some paths while the name isn't visible, so the assignment that `hoistAssign` inserts comes before
+every one of them.
 
 `hoistAssign` fixes it by inserting `name = <default of the same type>`
 before the compound statement, and it takes the default from the first
@@ -706,7 +772,7 @@ run. A `Diagnostic` is `{ nodeId, code, params, fix?: "hoistAssign" }`.
 | Code               | Condition                                                   | params                    |
 | ------------------ | ----------------------------------------------------------- | ------------------------- |
 | `E_UNDEFINED`      | a name not visible (Scope)                                  | `name`                    |
-| `E_DECLARE_FIRST`  | a name first assigned in a compound statement and read after it (Scope) | `name`, `compound` |
+| `E_DECLARE_FIRST`  | a name not visible before a compound statement that assigns it on some paths and not on every path, read after it (Scope) | `name`, `compound` |
 | `E_LOOP_VARIABLE_OUTSIDE` | a name not visible that a loop of its routine has (Scope, Visibility) | `name` |
 | `E_BAD_NAME`       | a name that breaks Identifiers                              | `name`                    |
 | `E_DUPLICATE_NAME` | a name taken twice (Program; Scope)                         | `name`                    |
@@ -741,6 +807,47 @@ name.
 `removeClass`, `setAttributes`, `setParams`, and `hoistAssign`.
 
 Every edit keeps node ids unique.
+
+### Renaming
+
+`renameName` renames one variable or one function, as one edit:
+
+- A variable of `main` changes at every expression that names it in
+  `main`, and nowhere else: each read, each assignment's target, and each
+  `swap`'s target.
+- A parameter or a variable of a function changes at every expression
+  that names it in that function, and in the function's parameters for a
+  parameter.
+- A function changes at its definition and at every call of it, in every
+  routine.
+
+Which expressions name one variable follows Scope, Variables, so
+a variable of `main` and a parameter of the same name in a function stay
+apart. For example: renaming `main`'s `x` to `total` leaves a function
+`f(x)` as it is.
+
+A rename to a name that another variable of the routine holds makes the
+two one variable, because a routine has one variable per name (Scope,
+Variables).
+
+One undo restores the names that a rename changed (History).
+
+A rename of a variable refuses a new name that breaks Identifiers, or
+that Scope, Names a definition can't take, refuses to a variable. For
+example: a builtin's name, or the name of a loop's variable of the
+routine.
+
+A rename of a function refuses a new name that breaks Identifiers, or
+that another function, a class, an input, or a builtin holds (Program;
+Scope, Names a definition can't take). It also refuses the name of a
+function or class of a module that the program uses, because a program definition shadows every module (Resolving a call), so
+each call of the module's function would then call the renamed one.
+
+An input keeps its name, because the chosen case gives its value by that
+name (`challenges.md`, Schema).
+
+A loop's variable keeps the name that its loop gives it (Loop
+variables).
 
 ### Statement positions
 
@@ -935,17 +1042,44 @@ A block definition's `yields` (`blocks.md`, The block definition) gives an
 expression's kind from the kinds of the expressions inside it. An expression
 whose kind can't be determined has none.
 
-A variable's kind is found in this order:
+A variable's kind comes from every value that the program puts into it:
 
-1. the kind its input declares
-2. the kind of the value that its first assignment stores, in program
-   order (`stores`; `blocks.md`, The block definition)
-3. for a loop's variable, the kind of each value that its `values` give:
-   the `items` of a builtin's block definition, such as a number for
-   `range(...)` (`blocks.md`, The block definition), or a text for a
-   text
+- for an input, the kind it declares
+- for an assignment of it, the kind of the value that it stores (`stores`;
+  `blocks.md`, The block definition)
+- for a `swap` with the variable as one target, the kind of the other
+  target
+- for a loop's variable, the kind of each value that its `values` give:
+  the `items` of a builtin's block definition, such as a number for
+  `range(...)` (`blocks.md`, The block definition), or a text for a text
+- for a parameter, the value of each call, which has no kind
 
-A parameter, and a loop's variable over a list, have no kind.
+A variable has a kind when every one of those values has one kind, and
+that kind is the variable's. Otherwise the variable has none, because a
+kind that one value has and another doesn't would offer the value list's
+entries for a value the variable may not hold. Taking the kind of the
+first assignment in program order was rejected for the same reason. For
+example:
+
+- `x = 0` and then `x = "a"` give `x` no kind.
+- `best = None` and then `best = 5` give `best` no kind.
+- a loop's variable over a list has no kind, because a list's items have
+  none.
+
+A variable whose values have two kinds other than `none` has a mismatch
+of kinds. For example: `x = 0` and then `x = "a"`.
+
+`None` beside values of one other kind is no mismatch, because a program
+often holds `None` in a variable until it has a value. For example:
+`best = None` and then `best = 5`.
+
+A value can read variables, so the kinds of a routine's variables are
+found together, in rounds. Each round decides each variable's kind, or
+that it has none, from its values, by what the round before decided. A
+value that reads a variable that no round has decided yet is left out of
+that round. The rounds stop when a round changes no decision, and a
+variable still undecided then has no kind. For example: `x = 0` and
+then `x = x + 1` give `x` the kind of a number.
 
 ## Verification
 
