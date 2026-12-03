@@ -21,6 +21,7 @@ import {
 import { errorText, t, type MessageKey } from "@/i18n/t";
 import { SPEED_NAMES, SPEEDS, useLayout, type SpeedName } from "@/store/layout";
 import { isRunMode, useMode } from "@/store/mode";
+import { Tip } from "@/ui/app/touch";
 import { useRun, type RunState } from "@/store/run";
 import { Button } from "@/ui/primitives/button";
 import {
@@ -72,7 +73,13 @@ function Control(props: {
 }) {
   const { tooltip, disabled, size, children, label, className, variant = "ghost", onClick } = props;
   return (
-    <span title={tooltip} className="inline-flex">
+    <Tip
+      content={tooltip}
+      side="bottom"
+      sideOffset={4}
+      longPress={!disabled}
+      trigger={<span className="inline-flex" data-testid="run-control" />}
+    >
       <Button
         variant={variant}
         size={size}
@@ -83,7 +90,7 @@ function Control(props: {
       >
         {children}
       </Button>
-    </span>
+    </Tip>
   );
 }
 
@@ -137,14 +144,18 @@ function Speed() {
   const current = SPEED_NAMES.find((name) => SPEEDS[name] === speed) ?? "normal";
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" title={t("run.speed")} data-testid="speed" />}
+      <Tip
+        content={t("run.speed")}
+        side="bottom"
+        sideOffset={4}
+        longPress
+        trigger={<DropdownMenuTrigger render={<Button variant="ghost" data-testid="speed" />} />}
       >
         <GaugeIcon />
         <span className="sr-only">{t("run.speed")}</span>
         <span className="@max-canvas-narrow:sr-only">{t(`run.speeds.${current}`)}</span>
         <ChevronDownIcon />
-      </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent align="end" className="w-auto">
         <DropdownMenuRadioGroup
           value={current}

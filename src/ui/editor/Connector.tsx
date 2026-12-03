@@ -6,6 +6,7 @@ import { t } from "@/i18n/t";
 import type { Place } from "@/lang/types";
 import { cn } from "@/lib/utils";
 import { useProgram } from "@/store/program";
+import { Tip } from "@/ui/app/touch";
 import { Input } from "@/ui/primitives/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/primitives/popover";
 import { insertBlock } from "./edits";
@@ -45,34 +46,43 @@ function Entries({ place, done }: { place: Place; done: () => void }) {
               {group.title}
             </h3>
             {group.entries.map((entry) => (
-              <button
+              <Tip
                 key={entry.id}
-                type="button"
-                disabled={entry.disabled !== undefined}
-                title={entry.help}
-                data-entry={entry.id}
-                className={cn(
-                  "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1 text-left",
-                  entry.disabled ? "text-muted-foreground" : "hover:bg-accent",
-                )}
-                onClick={() => choose(entry)}
+                content={entry.help}
+                side="right"
+                // Past the menu's padding of 10 px, so the help stands beside the menu.
+                sideOffset={14}
+                longPress
+                // The tip is on a wrapper, because a disabled entry takes no pointer.
+                trigger={<div />}
               >
-                <span>
-                  {/* A call's label is its code (`BlockMenuEntry`). */}
-                  <span className={cn(entry.notation === undefined && "font-mono")}>
-                    <Spans spans={entry.label} />
-                  </span>
-                  {entry.notation !== undefined && (
-                    <>
-                      {" "}
-                      <span className="ml-1 font-mono">
-                        <Spans spans={entry.notation} />
-                      </span>
-                    </>
+                <button
+                  type="button"
+                  disabled={entry.disabled !== undefined}
+                  data-entry={entry.id}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1 text-left",
+                    entry.disabled ? "text-muted-foreground" : "hover:bg-accent",
                   )}
-                </span>
-                {entry.disabled && <span className="text-xs">{entry.disabled}</span>}
-              </button>
+                  onClick={() => choose(entry)}
+                >
+                  <span>
+                    {/* A call's label is its code (`BlockMenuEntry`). */}
+                    <span className={cn(entry.notation === undefined && "font-mono")}>
+                      <Spans spans={entry.label} />
+                    </span>
+                    {entry.notation !== undefined && (
+                      <>
+                        {" "}
+                        <span className="ml-1 font-mono">
+                          <Spans spans={entry.notation} />
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  {entry.disabled && <span className="text-xs">{entry.disabled}</span>}
+                </button>
+              </Tip>
             ))}
           </section>
         ))}
