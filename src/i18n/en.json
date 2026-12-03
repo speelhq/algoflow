@@ -2,7 +2,7 @@
   "app": {
     "name": "AlgoFlow",
     "title": "{title} — AlgoFlow",
-    "desktopOnly": "AlgoFlow needs a window at least 1280 px wide. Please open it in a desktop browser.",
+    "tooNarrow": "AlgoFlow needs a window at least 1024 px wide. Please open it on a computer, or on an iPad in landscape.",
     "nav": {
       "label": "Pages",
       "problems": "Problems",

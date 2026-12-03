@@ -2,9 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 const port = 4173;
 const url = `http://localhost:${port}/`;
-// Chromium alone at 1440 × 900: one browser keeps CI under a minute and matches the desktop-only
-// scope, and the viewport exceeds the 1280 px gate with room for the default panel sizes. The
-// screenshot suite draws at 1280 × 800 instead, the size that docs/design/README.md gives a design.
+// Chromium alone at 1440 × 900: one browser keeps CI under a minute, its emulation stands in for a
+// touch screen where a spec needs one, and the viewport exceeds the 1024 px gate with room for the
+// default panel sizes. The screenshot suite draws at 1280 × 800 instead, the size that
+// docs/design/README.md gives a design.
 const desktop = { width: 1440, height: 900 };
 
 // `test:e2e` runs Playwright against `dist/` (build first).
