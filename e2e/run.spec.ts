@@ -1,7 +1,13 @@
 // Run mode on the pre-running driver.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createStoredProgram, seedProgram, seedProgress, readSolution } from "./seed";
+import {
+  createStoredProgram,
+  seedPlayground,
+  seedProgram,
+  seedProgress,
+  readSolution,
+} from "./seed";
 
 /** `step k of N` as numbers. */
 async function position(page: Page): Promise<{ k: number; n: number }> {
@@ -196,6 +202,148 @@ test("while running, the case and the solution stay put", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Show solution" })).toBeDisabled();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByRole("button", { name: "Show solution" })).toBeEnabled();
+});
+
+/** A bubble sort of `nums ← [3, 1, 2]`: two passes, the inner loop re-entered on each. */
+function createSortProgram(): Record<string, unknown> {
+  // A part of a node takes the node's id with its last character replaced, so both ids are 12 long.
+  const part = (id: string, mark: string) => `${id.slice(0, -1)}${mark}`;
+  const num = (id: string, value: number) => ({
+    id,
+    type: "num",
+    value,
+    float: false,
+    raw: String(value),
+  });
+  const nums = (id: string) => ({ id, type: "var", name: "nums" });
+  const j = (id: string) => ({ id, type: "var", name: "j" });
+  const at = (id: string, index: unknown) => ({
+    id,
+    type: "index",
+    list: nums(part(id, "l")),
+    index,
+  });
+  const next = (id: string) => ({
+    id,
+    type: "binop",
+    op: "+",
+    left: j(part(id, "j")),
+    right: num(part(id, "n"), 1),
+  });
+  const swap = {
+    id: "srt-swap-001",
+    type: "swap",
+    a: at("srt-swpa-001", j("srt-swpj-001")),
+    b: at("srt-swpb-001", next("srt-swpn-001")),
+  };
+  const check = {
+    id: "srt-ifgt-001",
+    type: "if",
+    cond: {
+      id: "srt-gt00-001",
+      type: "binop",
+      op: ">",
+      left: at("srt-left-001", j("srt-lftj-001")),
+      right: at("srt-rght-001", next("srt-rgtn-001")),
+    },
+    then: [swap],
+    else: [],
+  };
+  const inner = {
+    id: "srt-innr-001",
+    type: "each",
+    var: { id: "srt-jvar-001", type: "var", name: "j" },
+    values: {
+      id: "srt-jrng-001",
+      type: "call",
+      fn: "range",
+      args: [
+        {
+          id: "srt-jstp-001",
+          type: "binop",
+          op: "-",
+          left: num("srt-two0-001", 2),
+          right: { id: "srt-ivar-002", type: "var", name: "i" },
+        },
+      ],
+    },
+    body: [check],
+  };
+  const outer = {
+    id: "srt-outr-001",
+    type: "each",
+    var: { id: "srt-ivar-001", type: "var", name: "i" },
+    values: { id: "srt-irng-001", type: "call", fn: "range", args: [num("srt-two0-002", 2)] },
+    body: [inner],
+  };
+  const start = {
+    id: "srt-nums-001",
+    type: "assign",
+    target: nums("srt-tgt0-001"),
+    value: {
+      id: "srt-list-001",
+      type: "list",
+      items: [num("srt-itm0-001", 3), num("srt-itm1-001", 1), num("srt-itm2-001", 2)],
+    },
+  };
+  return { ...createStoredProgram([start, outer]), title: "Sort" };
+}
+
+test("a sort steps one chart node at a time, through both passes of its inner loop", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  const id = "play-sort00001";
+  await seedProgram(page, id, createSortProgram());
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await runPaused(page);
+  const slider = page.getByTestId("position").getByRole("slider");
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(page.getByTestId("position-text")).toHaveText("step 0 of 19");
+
+  const nodes = [
+    ["srt-nums-001", "stmt"],
+    ["srt-outr-001", "check"],
+    ["srt-outr-001", "take"],
+    ["srt-innr-001", "check"],
+    ["srt-innr-001", "take"],
+    ["srt-ifgt-001", "cond"],
+    ["srt-swap-001", "stmt"],
+    ["srt-innr-001", "check"],
+    ["srt-innr-001", "take"],
+    ["srt-ifgt-001", "cond"],
+    ["srt-swap-001", "stmt"],
+    ["srt-innr-001", "check"],
+    ["srt-outr-001", "check"],
+    ["srt-outr-001", "take"],
+    ["srt-innr-001", "check"],
+    ["srt-innr-001", "take"],
+    ["srt-ifgt-001", "cond"],
+    ["srt-innr-001", "check"],
+  ] as const;
+  const narration: Record<number, string> = {
+    3: "Pass 1: i is 0",
+    6: "3 > 1 ? Yes",
+    7: "Swapped nums[0] and nums[1]",
+    14: "Pass 2: i is 1",
+    17: "1 > 2 ? No",
+  };
+  const step = page.getByRole("button", { name: "Step", exact: true });
+  const current = page.locator("[data-current]");
+  for (const [index, [block, part]] of nodes.entries()) {
+    await step.click();
+    await expect(page.getByTestId("position-text")).toHaveText(`step ${index + 1} of 19`);
+    await expect(current).toHaveAttribute("data-block", block);
+    await expect(current).toHaveAttribute("data-part", part);
+    const sentence = narration[index + 1];
+    if (sentence !== undefined) await expect(page.getByTestId("narration")).toHaveText(sentence);
+  }
+  // The last visit, the outer check that answers No, ends the run.
+  await step.click();
+  await expect(page.getByTestId("narration")).toHaveText("Finished in 19 steps");
+  await expect(page.getByTestId("variables")).toContainText("nums ← [1, 2, 3]");
 });
 
 test("reopening a problem selects its first case again", async ({ page }) => {
