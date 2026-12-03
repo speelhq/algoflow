@@ -125,7 +125,7 @@ describe("each (blocks.md)", () => {
   });
 
   it("a loop over values' check and take over `body` (blocks.md, Flow)", () => {
-    expect(eachDef.chart).toEqual({ each: { var: "var", values: "values", body: "body" } });
+    expect(eachDef.flow).toEqual({ each: { var: "var", values: "values", body: "body" } });
   });
 });
 

@@ -84,7 +84,7 @@ describe("if (blocks.md)", () => {
   });
 
   it("a branch with `then` as Yes and `else` as No", () => {
-    expect(ifStmt.chart).toEqual({ branch: { cond: "cond", yes: "then", no: "else" } });
+    expect(ifStmt.flow).toEqual({ branch: { cond: "cond", yes: "then", no: "else" } });
   });
 });
 

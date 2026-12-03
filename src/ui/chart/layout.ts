@@ -7,7 +7,7 @@
 // right, above its No edge, inside the fragment's right extent.
 // A `Return` and a jump leave by the right: a `Return` for `End`, a jump for its loop, whose
 // `next` lane and `No` lane take it to the next pass or past the loop.
-// Reads `def.chart`, `def.requires`, and the regions of a statement, never a type.
+// Reads `def.flow` and the regions of a statement, never a type.
 import { inputValue } from "@/lang/data";
 import type { Data, Name, NodeId, Place, Program, RegionParent, Routine, Stmt } from "@/lang/types";
 import { findRoutineDef, bodyRegions, routineStmts } from "@/lang/walk";
@@ -324,8 +324,8 @@ function edge(
   return made;
 }
 
-/** The `chart` form of a loop's block definition (`chart.md`, Shapes). */
-type LoopForm = "checked" | "each";
+/** The `flow` of a loop's block definition (`chart.md`, Shapes). */
+type LoopForm = "loop" | "each";
 /** A loop's body as placed below its check: its region, what falls out of it, and its `y`. */
 type LoopBody = { region: Frag; out: Stub | null; y: number };
 /**
@@ -517,14 +517,15 @@ class Builder {
   }
 
   statement(stmt: Stmt): Frag {
-    const def = getBlockDef(registryKey(stmt));
-    const chart = def.chart;
-    if (!chart) return this.box(stmt, def.requires === "function" ? "end" : null);
-    if ("jump" in chart) return this.box(stmt, this.depth > 0 ? chart.jump : null);
-    if ("branch" in chart) return this.branch(stmt, chart.branch);
-    return "checked" in chart
-      ? this.loop(stmt, chart.checked.body, "checked")
-      : this.loop(stmt, chart.each.body, "each");
+    const { flow } = getBlockDef(registryKey(stmt));
+    if (!flow) return this.box(stmt, null);
+    if ("jump" in flow) {
+      return this.box(stmt, flow.jump === "end" || this.depth > 0 ? flow.jump : null);
+    }
+    if ("branch" in flow) return this.branch(stmt, flow.branch);
+    return "loop" in flow
+      ? this.loop(stmt, flow.loop.body, "loop")
+      : this.loop(stmt, flow.each.body, "each");
   }
 
   /**
@@ -640,7 +641,7 @@ class Builder {
   }
 
   /**
-   * `checked` and `each`: the loop's top, a junction above the diamond, Yes down into the body, a
+   * `loop` and `each`: the loop's top, a junction above the diamond, Yes down into the body, a
    * back edge up the left lane, No down the right lane and on past the loop. A loop over values
    * asks its check in the diamond and adds its take between the check and the body.
    */
@@ -669,7 +670,7 @@ class Builder {
 
   /**
    * Places the diamond where the loop is entered: a loop over values' check, which shows the
-   * loop's caption, or a checked loop's own diamond.
+   * loop's caption, or a `loop`'s own diamond.
    */
   private placeLoopCheck(stmt: Stmt, form: LoopForm, frag: Frag): ChartNode {
     const check =
@@ -748,7 +749,7 @@ class Builder {
   }
 
   /**
-   * Routes every `next` jump of a checked loop down its lane to a `next` junction where the back
+   * Routes every `next` jump of a loop down its lane to a `next` junction where the back
    * edge starts, when the body has one. Returns the flow that goes up the back edge.
    */
   private routeNextToBackEdge(

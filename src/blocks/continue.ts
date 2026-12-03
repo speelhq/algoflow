@@ -6,7 +6,7 @@ export const continueStmt = defineStmt<"continue">({
   key: "continue",
   category: "control",
   requires: "loop",
-  chart: { jump: "next" },
+  flow: { jump: "next" },
   slots: [],
   create: () => ({ id: createNodeId(), type: "continue" }),
   *run() {

@@ -171,13 +171,13 @@ const lay = (c: Case, measure: Measure): ChartLayout =>
 
 /** A Return, or a jump (every jump of these cases is inside a loop): no edge to the next chart node. */
 const leaves = (stmt: Stmt): boolean => {
-  const def = getBlockDef(registryKey(stmt));
-  return def.requires === "function" || (def.chart !== undefined && "jump" in def.chart);
+  const { flow } = getBlockDef(registryKey(stmt));
+  return flow !== undefined && "jump" in flow;
 };
 
 /** Something flows out of the bottom of the statement: not a Return or jump, nor a branch whose regions all leave. */
 function flows(stmt: Stmt): boolean {
-  const form = getBlockDef(registryKey(stmt)).chart;
+  const form = getBlockDef(registryKey(stmt)).flow;
   if (!form || "jump" in form) return !leaves(stmt);
   if (!("branch" in form)) return true; // a loop's No edge
   return bodyRegions(stmt).some((region) => {
@@ -270,7 +270,7 @@ describe.each([
       expect(chart.nodes[0]?.role).toBe("start");
       expect(chart.nodes.at(-1)?.role).toBe("end");
       for (const stmt of allStmts(caseBody(c))) {
-        const form = getBlockDef(registryKey(stmt)).chart;
+        const form = getBlockDef(registryKey(stmt)).flow;
         const ids =
           form && "each" in form ? ["check", "take"].map((r) => `${stmt.id}:${r}`) : [stmt.id];
         for (const id of ids) expect(nodes.get(id)?.owner, id).toBe(stmt.id);
@@ -367,7 +367,7 @@ describe.each([
       const labeledEdges = (id: string, label: "yes" | "no") =>
         chart.edges.filter((edge) => edge.from === id && edge.label === label);
       for (const stmt of allStmts(caseBody(c))) {
-        const form = getBlockDef(registryKey(stmt)).chart;
+        const form = getBlockDef(registryKey(stmt)).flow;
         if (!form || "jump" in form) {
           expect(nodes.get(stmt.id)?.shape).toBe("box");
           continue;
@@ -516,7 +516,7 @@ describe.each([
       // A branch's connectors stand on one row, which the shapes test checks.
       const branches = new Set(
         [...allStmts(caseBody(c))]
-          .filter((stmt) => "branch" in (getBlockDef(registryKey(stmt)).chart ?? {}))
+          .filter((stmt) => "branch" in (getBlockDef(registryKey(stmt)).flow ?? {}))
           .map((stmt) => stmt.id),
       );
       for (const edge of lay(c, measure).edges) {
@@ -630,7 +630,7 @@ describe("layout of jumps", () => {
 });
 
 describe("layout of connectors and lanes", () => {
-  it("a checked loop's back edge carries the connector after a body that ends in a loop, below that loop", () => {
+  it("a `while`'s back edge carries the connector after a body that ends in a loop, below that loop", () => {
     const inner = while_(createLessThan("x", 2), [assign("x", bin("+", v("x"), num(1)))]);
     const outer = while_(createLessThan("x", 9), [inner]);
     const chart = getLayout(program([assign("x", num(0)), outer]), {
