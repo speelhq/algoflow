@@ -368,10 +368,19 @@ A module function's frame is never a segment, because its call is one
 step (`interpreter.md`, Steps and batches).
 
 A segment reads `name(args)`, with numbers, texts, and booleans shown and
-any other argument written as `…`. Adjacent `…` are merged into one.
+any other argument written as `…`. Adjacent `…` are merged into one. For
+example: `hanoi(4, …)`. Writing the word of such an argument's kind was
+rejected, because a click on the segment shows the frame's variables in
+`Result`, so the segment keeps only what a learner reads in one word.
 
-Beyond `main` and the last three segments, the middle segments collapse
-to `… n`. A click on `… n` lists them.
+The middle segments fold only when the segments don't fit the path bar.
+`main` and as many of the newest segments as fit stay, and the others fold
+into one segment that gives their count, such as `3 more`. Folding beyond
+`main` and the last three segments was rejected, because a recursion's
+chain of calls is what the learner reads in the call stack, and folding by
+count hides segments that fit.
+
+A click on the folded segment lists the segments it holds.
 
 While paused, clicking a segment shows that frame:
 

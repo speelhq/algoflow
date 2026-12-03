@@ -296,7 +296,9 @@ line per value. It writes each input as its Input chart node does
 (`chart.md`, Input chart nodes). For example: `Input n ← 15`.
 
 An output of more than eight lines in `Example` folds to its first five
-and `… n more`.
+and a line that gives the count of the others, such as `12 more lines`.
+The line gives the count in words, as the call stack's folded segment does
+(`run.md`, Call stack).
 
 `Cases used by Submit` shows the inputs of every test.
 
