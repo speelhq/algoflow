@@ -1,5 +1,5 @@
 // No third-party imports.
-import type { Heap, HeapId, Name, NodeId, Routine, Value } from "@/lang/types";
+import type { ChartNodeId, Heap, HeapId, Name, NodeId, Routine, Value } from "@/lang/types";
 
 export type Runner = {
   next(): Event | Done;
@@ -9,7 +9,8 @@ export type Runner = {
 };
 
 export type Done =
-  | { type: "done"; events: number; loops: number }
+  /** `visits`: the `visit` events (`run.md`, Submission, Accepted). */
+  | { type: "done"; events: number; visits: number }
   | { type: "error"; error: RuntimeError; events: number };
 
 export type State = { frames: Frame[]; heap: Heap };
@@ -40,13 +41,14 @@ export type RuntimeError = {
 };
 
 export type Event =
-  | { type: "enter"; nodeId: NodeId }
+  /** `nodeId`: the chart node's block (`interpreter.md`, Runner, Walking the flow graph). */
+  | { type: "visit"; node: ChartNodeId; nodeId: NodeId }
   | { type: "read"; nodeId: NodeId; refs: Ref[] }
   /** `from`: where a `swap` read the value it writes (`interpreter.md`, Events). */
   | { type: "write"; nodeId: NodeId; ref: Ref; value: Value; from?: Ref }
   | { type: "compare"; nodeId: NodeId; result: boolean }
-  /** `ref`: the place of a loop's target, where it stored `value` (`interpreter.md`, Events). */
-  | { type: "loop"; nodeId: NodeId; ref?: Ref; value?: Value }
+  /** A loop's check: `value`, the value it takes; absent when none is left (`interpreter.md`, Events). */
+  | { type: "next"; nodeId: NodeId; value?: Value }
   | { type: "call"; nodeId: NodeId; fn: Name; args: Value[] }
   | { type: "return"; nodeId: NodeId; fn: Name; value: Value }
   | { type: "print"; nodeId: NodeId; text: string };

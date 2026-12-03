@@ -37,7 +37,7 @@ describe("Run with diagnostics", () => {
     expect(useEditor.getState()).toMatchObject({ selectedId: null, editing: false });
     expect(useEditor.getState().ledDiagnostic?.code).toBe("E_DUPLICATE_NAME");
     expect(useRun.getState().status).toBe("idle");
-    clickChartNode(twice.id);
+    clickChartNode(twice.id, { routine: twice.id, node: 0 });
     expect(useEditor.getState().selectedId).toBeNull();
   });
 });

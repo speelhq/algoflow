@@ -9,7 +9,7 @@ import { canRun } from "@/lang/validate";
 import { isDone, collectOutcome, type Outcome } from "@/runtime/outcome";
 import { run } from "@/runtime/run";
 import type { Done } from "@/runtime/types";
-import { runInBatches } from "./batches";
+import { runInBatches, type Work } from "./batches";
 import { useProgress } from "./progress";
 import { useProgram } from "./program";
 
@@ -34,11 +34,11 @@ let generation = 0;
 async function evaluate(program: Program, test: Test, mine: number): Promise<Outcome | undefined> {
   const runner = run(program, test.inputs, testSeed(test));
   let done: Done | undefined;
-  const step = (): boolean => {
+  const step = (): Work => {
     const next = runner.next();
-    if (!isDone(next)) return false;
+    if (!isDone(next)) return 1;
     done = next;
-    return true;
+    return "finished";
   };
   const finished = await runInBatches(
     step,

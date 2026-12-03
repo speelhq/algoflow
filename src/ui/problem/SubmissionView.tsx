@@ -128,8 +128,8 @@ function AcceptedSubmission({ challenge }: { challenge: Challenge }) {
   return (
     <>
       {first?.done.type === "done" && (
-        <p className="text-xs" data-testid="events-loops">
-          {t("result.eventsLoops", { events: first.done.events, loops: first.done.loops })}
+        <p className="text-xs" data-testid="steps">
+          {t("result.steps", { steps: first.done.visits })}
         </p>
       )}
       {challenge.takeaway && (

@@ -8,21 +8,32 @@ import { caseInputs, findCase } from "@/challenges/cases";
 import { judge, type TestResult } from "@/challenges/judge";
 import { firstDifferingRow, watchStep, type WatchStep } from "@/challenges/rows";
 import { testSeed, type Test } from "@/challenges/types";
-import type { Data, Name, NodeId, Program } from "@/lang/types";
+import { toFlowGraph } from "@/lang/flow";
+import type {
+  ChartNodeId,
+  Data,
+  FlowGraph,
+  FlowRegion,
+  Name,
+  NodeId,
+  Program,
+  Routine,
+} from "@/lang/types";
 import { canRun } from "@/lang/validate";
-import { blocksById, isStatement, getOwner } from "@/lang/scope";
-import { bodyStmts, diamondExprs, type DiamondExpr } from "@/lang/walk";
+import { diamondExprs } from "@/lang/walk";
 import { clamp } from "@/lib/utils";
-import { getBlockDef, isLoopDef, registryKey } from "@/blocks/registry";
-import { collectOutcome } from "@/runtime/outcome";
-import { run as startRunner } from "@/runtime/run";
-import type { Done, Runner, State } from "@/runtime/types";
-import { runInBatches } from "./batches";
+import { collectOutcome, isDone } from "@/runtime/outcome";
+import { isVisited, run as startRunner } from "@/runtime/run";
+import type { Done, Event, Runner, State } from "@/runtime/types";
+import { runInBatches, type Work } from "./batches";
 import { useLayout } from "./layout";
 import { useProgram } from "./program";
-import { copyState, createSteps, type StepEvent, type Steps } from "./steps";
+import { copyState, createSteps, type Step, type Steps } from "./steps";
 
 export type Status = "idle" | "paused" | "playing" | "done" | "error";
+
+/** A chart node of a routine, where the run pauses (`interpreter.md`, Controls). */
+export type Breakpoint = { routine: Routine; node: ChartNodeId };
 
 export type RunState = {
   status: Status;
@@ -35,27 +46,29 @@ export type RunState = {
   outcome: Done | null;
   /** The visible step of each `print`; `prints[i]` produced line `i` of the output. */
   prints: number[];
-  lastEvent: StepEvent | null;
-  /** Which pass a `loop` event starts, counted since its loop was entered; else null. */
+  /** The events of the current visible step; none at step 0. */
+  stepEvents: Event[];
+  /** For a step of a loop's take, the loop's passes since the visit that entered it; else null. */
   pass: number | null;
-  /** The statement to highlight (owner of `lastEvent`, or of the error). */
-  activeId: NodeId | null;
+  /** The chart node of the current step, or of the failing step, in the shown frame's routine. */
+  activeNode: ChartNodeId | null;
   state: State | null;
   /** The index of the frame shown; it follows the running frame. */
   frame: number;
   stdout: string[];
-  /** The last check result per diamond, by node id (✓ / ✗). */
-  marks: Record<NodeId, boolean>;
+  /** The last answer of each diamond and check in the shown frame's current pass (✓ / ✗). */
+  marks: Record<ChartNodeId, boolean>;
   /**
    * Per diamond, the result of each comparison inside its condition by the comparison's node id,
    * cleared with the diamond's mark.
    */
-  comparisons: Record<NodeId, Record<NodeId, boolean>>;
-  /** The statements entered in the current pass (the taken path). */
-  taken: Record<NodeId, true>;
-  /** The loops with a pass since they were last entered, whose take is on the taken path. */
-  passed: Record<NodeId, true>;
-  breakpoint: NodeId | null;
+  comparisons: Record<ChartNodeId, Record<NodeId, boolean>>;
+  /**
+   * The chart nodes visited in the shown frame's current pass, each with the order of its last
+   * visit, so an edge to a chart node visited earlier isn't on the path yet (`run.md`, The path).
+   */
+  taken: Record<ChartNodeId, number>;
+  breakpoint: Breakpoint | null;
   /** The chosen case, an index into the challenge's tests. */
   caseIndex: number;
   /** The chosen case's verdict, once the shown run is at its end. */
@@ -71,7 +84,7 @@ export type RunState = {
   back: () => Promise<void>;
   skip: () => Promise<void>;
   stop: () => void;
-  setBreakpoint: (id: NodeId | null) => void;
+  setBreakpoint: (breakpoint: Breakpoint | null) => void;
   selectCase: (index: number) => void;
 };
 
@@ -91,30 +104,41 @@ type Findings = {
   verdict: TestResult | null;
   difference: WatchStep;
 };
+/** A frame's path and marks in its current pass (`run.md`, Path and marks). */
+type FramePath = {
+  routine: Routine;
+  /** The chart node of the frame's last visit. */
+  at: ChartNodeId | null;
+  marks: Record<ChartNodeId, boolean>;
+  comparisons: Record<ChartNodeId, Record<NodeId, boolean>>;
+  taken: Record<ChartNodeId, number>;
+  /** Each loop's passes since the visit that entered it, by its diamond or check. */
+  passes: Map<ChartNodeId, number>;
+};
 type Projection = {
   step: number;
-  lastEvent: StepEvent | null;
-  /** The state of the step when the reader read past its end (`Step`), else the runner's. */
-  held: State | undefined;
-  marks: Record<NodeId, boolean>;
-  comparisons: Record<NodeId, Record<NodeId, boolean>>;
-  taken: Record<NodeId, true>;
-  /** `loop` events per loop since its last `enter`. */
-  passes: Map<NodeId, number>;
+  /** The current step; null at step 0 and at the end of a run that failed with no step. */
+  current: Step | null;
+  /** One path per frame, the running frame's last. */
+  paths: FramePath[];
+  /** The order of the last visit, which `taken` records. */
+  visits: number;
+  /**
+   * A frame that the current step's `call` pushes, or a `return` pops, from the next step on, so
+   * the step that ends at either shows the frame it holds on top (`interpreter.md`, Runner, Calls).
+   */
+  pending: { push: Routine } | "pop" | null;
 };
+/** A routine's loops: each loop's chart nodes inside its body, the take included, by its diamond or check. */
+type Loops = { bodies: Map<ChartNodeId, Set<ChartNodeId>>; checks: Map<ChartNodeId, ChartNodeId> };
 
 let runner: Runner | null = null;
 /** The shown runner read a visible step at a time. */
 let steps: Steps | null = null;
 let origin: Origin | null = null;
 let findings: Findings | null = null;
-/** Every expression of each diamond's condition: a `compare` of its check, and the mark it gives. */
-let exprMarks = new Map<NodeId, DiamondExpr>();
-let bodies = new Map<NodeId, NodeId[]>();
-/** Each loop with the statements inside it; leaving the loop clears its own mark. */
-let loops = new Map<NodeId, Set<NodeId>>();
 let projection: Projection = freshProjection();
-let breakpoint: NodeId | null = null;
+let breakpoint: Breakpoint | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 /** Bumped by every action; an async action that finds it changed after an `await` gives up. */
 let generation = 0;
@@ -123,17 +147,14 @@ let target: number | null = null;
 /** The run was started by `Watch this case`. */
 let watching = false;
 const NO_PRINTS: number[] = [];
+const NO_EVENTS: Event[] = [];
+
+function freshPath(routine: Routine): FramePath {
+  return { routine, at: null, marks: {}, comparisons: {}, taken: {}, passes: new Map() };
+}
 
 function freshProjection(): Projection {
-  return {
-    step: 0,
-    lastEvent: null,
-    held: undefined,
-    marks: {},
-    comparisons: {},
-    taken: {},
-    passes: new Map(),
-  };
+  return { step: 0, current: null, paths: [freshPath("main")], visits: 0, pending: null };
 }
 
 function clearTimer(): void {
@@ -151,89 +172,175 @@ function snapshot(): State | null {
   return runner ? copyState(runner.state()) : null;
 }
 
-/** Clears a diamond's mark, and its comparisons' marks with it (`run.md`, Path and marks). */
-function clearMark(p: Projection, id: NodeId): void {
-  delete p.marks[id];
-  delete p.comparisons[id];
+/** Every chart node of `region`, at any depth. */
+function regionNodes(region: FlowRegion): ChartNodeId[] {
+  return region.flatMap((part) => {
+    if ("node" in part) return [part.node];
+    if ("branch" in part) {
+      const { cond, yes, no, merge } = part.branch;
+      return [
+        cond,
+        ...regionNodes(yes),
+        ...regionNodes(no),
+        ...(merge === undefined ? [] : [merge]),
+      ];
+    }
+    const { top, check, take, body, exit } = part.loop;
+    return [top, check, ...(take === undefined ? [] : [take]), ...regionNodes(body), exit];
+  });
 }
 
-/** Feeds one visible step's event into the projection (no store update). */
-function updateProjection(event: StepEvent): void {
-  const p = projection;
-  p.step += 1;
-  p.lastEvent = event;
-  if (event.type === "enter") {
-    clearMark(p, event.nodeId);
-    p.taken[event.nodeId] = true;
-    p.passes.delete(event.nodeId);
-    for (const [loop, inside] of loops) {
-      if (loop !== event.nodeId && !inside.has(event.nodeId)) clearMark(p, loop);
-    }
-  } else if (event.type === "compare") {
-    const found = exprMarks.get(event.nodeId);
-    if (found) {
-      const { stmt, mark } = found;
-      // A compare while the diamond has its mark starts a new check, as a `while`'s next pass does.
-      if (stmt in p.marks) clearMark(p, stmt);
-      if (mark === "diamond") p.marks[stmt] = event.result;
-      if (mark === "comparison") {
-        p.comparisons[stmt] = { ...p.comparisons[stmt], [event.nodeId]: event.result };
+const loopsCache = new WeakMap<FlowGraph, Loops>();
+
+/** The loops of `graph`, found once per graph. */
+function getLoops(graph: FlowGraph): Loops {
+  const found = loopsCache.get(graph);
+  if (found) return found;
+  const loops: Loops = { bodies: new Map(), checks: new Map() };
+  const visit = (region: FlowRegion): void => {
+    for (const part of region) {
+      if ("branch" in part) {
+        visit(part.branch.yes);
+        visit(part.branch.no);
+      } else if ("loop" in part) {
+        const { check, take, body } = part.loop;
+        const inside = regionNodes(body);
+        if (take !== undefined) {
+          inside.push(take);
+          loops.checks.set(take, check);
+        }
+        loops.bodies.set(check, new Set(inside));
+        visit(body);
       }
     }
-  } else if (event.type === "loop") {
-    // A new pass clears every mark in the loop's body; the loop's own check passed.
-    for (const id of bodies.get(event.nodeId) ?? []) {
-      clearMark(p, id);
-      delete p.taken[id];
-    }
-    p.marks[event.nodeId] = true;
-    p.passes.set(event.nodeId, (p.passes.get(event.nodeId) ?? 0) + 1);
-  }
+  };
+  visit(graph.region);
+  loopsCache.set(graph, loops);
+  return loops;
 }
 
-/** The loops among the statements with bodies, found by their block definitions (`isLoopDef`). */
-function loopBodies(program: Program, all: Map<NodeId, NodeId[]>): Map<NodeId, Set<NodeId>> {
-  const blocks = blocksById(program);
-  const found = new Map<NodeId, Set<NodeId>>();
-  for (const [id, inside] of all) {
-    const block = blocks.get(id);
-    if (block && isLoopDef(getBlockDef(registryKey(block)))) found.set(id, new Set(inside));
+/** Clears a diamond's mark, and its comparisons' marks with it (`run.md`, Path and marks). */
+function clearMark(path: FramePath, node: ChartNodeId): void {
+  delete path.marks[node];
+  delete path.comparisons[node];
+}
+
+function getPath(): FramePath {
+  const path = projection.paths.at(-1);
+  if (!path) throw new Error("no frame's path");
+  return path;
+}
+
+/**
+ * Records the answer of the running frame's diamond or check: its mark, and for a loop's `Yes` a
+ * new pass, which takes the loop's body off the path and clears its marks.
+ */
+function answer(program: Program, path: FramePath, node: ChartNodeId, yes: boolean): void {
+  path.marks[node] = yes;
+  const body = getLoops(toFlowGraph(program, path.routine)).bodies.get(node);
+  if (!yes || !body) return;
+  for (const inside of body) {
+    clearMark(path, inside);
+    delete path.taken[inside];
   }
-  return found;
+  path.passes.set(node, (path.passes.get(node) ?? 0) + 1);
+}
+
+/** Feeds one event of a step into the projection (no store update). */
+function project(program: Program, event: Event): void {
+  const p = projection;
+  const path = getPath();
+  switch (event.type) {
+    case "visit": {
+      const node = event.node;
+      clearMark(path, node);
+      const body = getLoops(toFlowGraph(program, path.routine)).bodies.get(node);
+      // A visit from outside a loop's body enters the loop; one from its body goes on with it.
+      if (body && path.at !== node && (path.at === null || !body.has(path.at))) {
+        path.passes.set(node, 0);
+      }
+      p.visits += 1;
+      path.taken[node] = p.visits;
+      path.at = node;
+      return;
+    }
+    case "compare": {
+      const found = diamondExprs(program).get(event.nodeId);
+      const at = path.at;
+      const block = at === null ? undefined : toFlowGraph(program, path.routine).nodes[at]?.block;
+      if (!found || at === null || found.stmt !== block) return;
+      if (found.mark === "diamond") answer(program, path, at, event.result);
+      if (found.mark === "comparison") {
+        path.comparisons[at] = { ...path.comparisons[at], [event.nodeId]: event.result };
+      }
+      return;
+    }
+    case "next":
+      if (path.at !== null) answer(program, path, path.at, event.value !== undefined);
+      return;
+    case "call": {
+      const fn = program.functions.find((each) => each.name === event.fn);
+      if (!fn) throw new Error(`unknown function ${event.fn}`);
+      p.pending = { push: fn.id };
+      return;
+    }
+    case "return":
+      p.pending = "pop";
+      return;
+    default:
+      return;
+  }
 }
 
 function isAtEnd(): boolean {
   return findings !== null && projection.step >= findings.total;
 }
 
-/**
- * One visible step (`steps.ts`); call only before the end. `shown`: the step is published, so a
- * write read past keeps the state from before. Module frames will be passed over here too.
- */
-function advance(shown: boolean): void {
-  if (!runner || !steps || !findings) return;
-  const next = steps.next(shown);
-  if (!("event" in next)) {
-    // The failing `next()` is itself step `total`; it has no event.
+/** One visible step (`steps.ts`), giving the number of its events; call only before the end. */
+function advance(): number {
+  if (!runner || !steps || !findings || !origin) return 0;
+  const next = steps.next();
+  if (isDone(next)) {
     projection.step = findings.total;
-    projection.lastEvent = null;
-    projection.held = undefined;
-    return;
+    return 0;
   }
-  updateProjection(next.event);
-  projection.held = next.state;
-  // The last event of a finished run: one more `next()` lets the frames unwind.
-  if (projection.step === findings.total) runner.next();
+  projection.step += 1;
+  projection.current = next;
+  applyPending();
+  for (const event of next.events) project(origin.program, event);
+  if (projection.step < findings.total) return next.events.length;
+  // The last step of the run: one more `next()` lets the frames unwind. A `return` that ends the
+  // run, or that its caller fails right after, gives back the caller's path at once, and the step
+  // shows the caller's visit, because no later step will.
+  runner.next();
+  if (projection.pending === "pop") {
+    applyPending();
+    const at = getPath().at;
+    if (at !== null) projection.current = { ...next, node: at };
+  }
+  return next.events.length;
 }
 
-/** The step just taken arrived at the breakpoint (its `enter`, or a pass of that loop). */
+/**
+ * Pushes the frame that the last step's `call` started, with no path and no marks, or pops the
+ * one that its `return` ended, giving back the caller's path and marks as they were.
+ */
+function applyPending(): void {
+  const { pending } = projection;
+  if (pending === "pop") projection.paths.pop();
+  else if (pending) projection.paths.push(freshPath(pending.push));
+  projection.pending = null;
+}
+
+/** The step just taken is a visit of the breakpoint's chart node, from its start. */
 function isAtBreakpoint(): boolean {
-  const event = projection.lastEvent;
+  const current = projection.current;
   return (
     breakpoint !== null &&
-    event !== null &&
-    (event.type === "enter" || event.type === "loop") &&
-    event.nodeId === breakpoint
+    current !== null &&
+    current.visit &&
+    current.node === breakpoint.node &&
+    getPath().routine === breakpoint.routine
   );
 }
 
@@ -252,22 +359,23 @@ function originFor(caseIndex: number): Origin | null {
 
 function reset(from: Origin): void {
   runner = startRunner(from.program, from.inputs, from.seed);
-  steps = createSteps(runner);
+  steps = createSteps(runner, from.program);
   projection = freshProjection();
 }
 
 /** The whole run on a throwaway runner, in batches; undefined when another action took over. */
 async function prerun(from: Origin, mine: number): Promise<Findings | undefined> {
   const probe = startRunner(from.program, from.inputs, from.seed);
-  const visible = createSteps(probe);
+  const visible = createSteps(probe, from.program);
   const prints: number[] = [];
   let count = 0;
   let found: Findings | undefined;
-  const step = (): boolean => {
+  const step = (): Work => {
     // The pre-run shows no step.
-    const next = visible.next(false);
-    if (!("event" in next)) {
-      const total = next.type === "error" ? count + 1 : count;
+    const next = visible.next();
+    if (isDone(next)) {
+      // A failed run's last step is the failing visit's, which ends with the error.
+      const total = count;
       const verdict = from.test ? judge(from.test, collectOutcome(probe, next)) : null;
       found = {
         total,
@@ -276,11 +384,11 @@ async function prerun(from: Origin, mine: number): Promise<Findings | undefined>
         verdict,
         difference: differenceStep(verdict, prints, total),
       };
-      return true;
+      return "finished";
     }
     count += 1;
-    if (next.event.type === "print") prints.push(count);
-    return false;
+    for (const event of next.events) if (event.type === "print") prints.push(count);
+    return next.events.length;
   };
   const finished = await runInBatches(
     step,
@@ -300,8 +408,13 @@ export const useRun = create<RunState>()((set, get) => {
     const ended = runner !== null && isAtEnd();
     if (ended) clearTimer();
     const outcome = findings?.outcome ?? null;
-    const focus = ended && outcome?.type === "error" ? outcome.error.nodeId : p.lastEvent?.nodeId;
-    const state = p.held ?? snapshot();
+    const state = snapshot();
+    const path = getPath();
+    const current = p.current;
+    const check =
+      current && origin
+        ? getLoops(toFlowGraph(origin.program, path.routine)).checks.get(current.node)
+        : undefined;
     set({
       status: ended && outcome ? outcome.type : status,
       busy,
@@ -309,16 +422,15 @@ export const useRun = create<RunState>()((set, get) => {
       total: findings?.total ?? 0,
       outcome,
       prints: findings?.prints ?? NO_PRINTS,
-      lastEvent: p.lastEvent,
-      pass: p.lastEvent?.type === "loop" ? (p.passes.get(p.lastEvent.nodeId) ?? null) : null,
-      activeId: focus === undefined || !origin ? null : getOwner(origin.program, focus),
+      stepEvents: current?.events ?? NO_EVENTS,
+      pass: check === undefined ? null : (path.passes.get(check) ?? null),
+      activeNode: current?.node ?? null,
       state,
       frame: state ? state.frames.length - 1 : 0,
       stdout: runner?.stdout() ?? [],
-      marks: { ...p.marks },
-      comparisons: { ...p.comparisons },
-      taken: { ...p.taken },
-      passed: Object.fromEntries([...p.passes.keys()].map((id) => [id, true])),
+      marks: { ...path.marks },
+      comparisons: { ...path.comparisons },
+      taken: { ...path.taken },
       breakpoint,
       verdict: ended ? (findings?.verdict ?? null) : null,
       difference: watching ? (findings?.difference ?? null) : null,
@@ -334,11 +446,10 @@ export const useRun = create<RunState>()((set, get) => {
   const stepUntil = (until: number, breaks: boolean, status: Status): Promise<boolean> => {
     const mine = generation;
     return runInBatches(
-      (last) => {
-        if (projection.step >= until) return true;
-        // Published: the step reached, and the last of a batch (`between`).
-        advance(last || projection.step + 1 === until);
-        return breaks && !isAtEnd() && isAtBreakpoint();
+      () => {
+        if (projection.step >= until) return "finished";
+        const events = advance();
+        return breaks && !isAtEnd() && isAtBreakpoint() ? "finished" : events;
       },
       () => publish(status, true),
       () => mine !== generation,
@@ -351,7 +462,7 @@ export const useRun = create<RunState>()((set, get) => {
       clearTimer();
       return;
     }
-    advance(true);
+    advance();
     if (!isAtEnd() && isAtBreakpoint()) {
       clearTimer();
       publish("paused", false);
@@ -376,16 +487,15 @@ export const useRun = create<RunState>()((set, get) => {
     total: 0,
     outcome: null,
     prints: [],
-    lastEvent: null,
+    stepEvents: NO_EVENTS,
     pass: null,
-    activeId: null,
+    activeNode: null,
     state: null,
     frame: 0,
     stdout: [],
     marks: {},
     comparisons: {},
     taken: {},
-    passed: {},
     breakpoint: null,
     caseIndex: 0,
     verdict: null,
@@ -401,9 +511,6 @@ export const useRun = create<RunState>()((set, get) => {
       if (!made) return;
       origin = from;
       findings = made;
-      exprMarks = diamondExprs(from.program);
-      bodies = bodyStmts(from.program);
-      loops = loopBodies(from.program, bodies);
       reset(from);
       watching = opts?.watch === true;
       if (watching) {
@@ -417,7 +524,7 @@ export const useRun = create<RunState>()((set, get) => {
     stepOnce() {
       if (!isRunning() || get().busy) return;
       cancel();
-      advance(true);
+      advance();
       publish("paused", false);
     },
 
@@ -469,11 +576,15 @@ export const useRun = create<RunState>()((set, get) => {
       publish("idle", false);
     },
 
-    setBreakpoint(id) {
+    setBreakpoint(chosen) {
       if (!isRunning() || !origin) return;
-      // The breakpoint is a statement's `NodeId` (`interpreter.md`, Controls).
-      if (id !== null && !isStatement(origin.program, id)) throw new Error(`${id} is no statement`);
-      breakpoint = id;
+      // The run visits no junction, terminal, or Input chart node, so none holds a breakpoint.
+      if (chosen) {
+        const node = toFlowGraph(origin.program, chosen.routine).nodes[chosen.node];
+        if (!node || !isVisited(node))
+          throw new Error(`chart node ${chosen.node} is never visited`);
+      }
+      breakpoint = chosen;
       set({ breakpoint });
     },
 

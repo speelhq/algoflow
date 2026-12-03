@@ -7,9 +7,11 @@ import type { Challenge } from "@/challenges";
 import { caseInputs } from "@/challenges/cases";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
+import { toFlowGraph } from "@/lang/flow";
 import { isStatement } from "@/lang/scope";
 import { emit } from "@/python/emit";
 import { useEditor } from "@/store/editor";
+import { useProgram } from "@/store/program";
 import { isRunMode, useMode } from "@/store/mode";
 import { useRun } from "@/store/run";
 import { download } from "@/ui/app/download";
@@ -38,7 +40,14 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
   const { program, isSolution } = useShownProgram(challenge);
   const caseIndex = useRun((s) => s.caseIndex);
   const runMode = isRunMode(useMode());
-  const activeId = useRun((s) => s.activeId);
+  const running = useProgram((s) => s.program);
+  // The block of the current step's chart node, in the shown frame's routine.
+  const activeId = useRun((s) => {
+    const routine = s.state?.frames[s.frame]?.routine ?? "main";
+    return s.activeNode === null
+      ? null
+      : (toFlowGraph(running, routine).nodes[s.activeNode]?.block ?? null);
+  });
   const selectedId = useEditor((s) => s.selectedId);
   const setHovered = useEditor((s) => s.setHovered);
   const select = useEditor((s) => s.select);

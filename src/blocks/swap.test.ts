@@ -28,13 +28,13 @@ describe("swap (blocks.md)", () => {
     const first = { heap: 1, index: 0 };
     const third = { heap: 1, index: 2 };
     expect(result.events).toEqual([
-      { type: "enter", nodeId: stmt.id },
+      { type: "visit", node: 2, nodeId: stmt.id },
       { type: "read", nodeId: b.id, refs: [third] },
       { type: "read", nodeId: a.id, refs: [first] },
       { type: "write", nodeId: stmt.id, ref: first, value: { t: "int", v: 3 }, from: third },
       { type: "write", nodeId: stmt.id, ref: third, value: { t: "int", v: 1 }, from: first },
     ]);
-    expect(result.done).toEqual({ type: "done", events: 5, loops: 0 });
+    expect(result.done).toEqual({ type: "done", events: 5, visits: 1 });
   });
 
   it("exchanges two variables, whose reads emit nothing", () => {
@@ -42,7 +42,7 @@ describe("swap (blocks.md)", () => {
     const result = runAll(program([assign("x", num(1)), assign("y", num(2)), stmt]));
     expect([varData(result, "x"), varData(result, "y")]).toEqual([2, 1]);
     expect(result.events.slice(-3)).toEqual([
-      { type: "enter", nodeId: stmt.id },
+      { type: "visit", node: 3, nodeId: stmt.id },
       {
         type: "write",
         nodeId: stmt.id,
@@ -68,7 +68,7 @@ describe("swap, Semantics (language.md, Lists)", () => {
     const result = runWith({ i: 0, nums: [1, 9] }, [stmt]);
     expect([varData(result, "i"), varData(result, "nums")]).toEqual([1, [1, 0]]);
     expect(result.events).toEqual([
-      { type: "enter", nodeId: stmt.id },
+      { type: "visit", node: 3, nodeId: stmt.id },
       { type: "read", nodeId: b.id, refs: [{ heap: 1, index: 0 }] },
       {
         type: "write",
@@ -122,7 +122,7 @@ describe("swap, errors", () => {
   it("a place found again that fails comes after the first write", () => {
     const stmt = swap(v("i"), item(v("nums"), v("i")));
     const result = runWith({ i: 0, nums: [3, 9] }, [stmt]);
-    expect(eventTypes(result.events)).toEqual(["enter", "read", "write"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "read", "write"]);
     expect(result.done).toMatchObject({
       type: "error",
       error: { nodeId: stmt.id, code: "E_INDEX", params: { index: 3, length: 2 } },

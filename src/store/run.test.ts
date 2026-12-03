@@ -2,7 +2,8 @@
 // verdict; Seek replays identically.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findChallenge, type Challenge } from "@/challenges";
-import type { Expr } from "@/lang/types";
+import { toFlowGraph } from "@/lang/flow";
+import type { ChartNode, ChartNodeId, Expr, NodeId } from "@/lang/types";
 import { canRun } from "@/lang/validate";
 import { allExprs } from "@/lang/walk";
 import { isParseError, parse } from "@/python/parse";
@@ -41,6 +42,8 @@ const createCountingProgram = () => program([each("i", range(num(3)), [print(v("
 /** A loop of `BATCH` passes: `3 × BATCH + 1` visible steps, more than one batch. */
 const createLongProgram = () => program([each("i", range(num(BATCH)), [print(v("i"))])]);
 const LONG_TOTAL = 3 * BATCH + 1;
+/** Its steps per batch: each visit of the long loop makes two events, its `visit` and one more. */
+const LONG_BATCH = BATCH / 2;
 
 const run = () => useRun.getState();
 
@@ -49,6 +52,17 @@ function parseExpr(python: string): Expr {
   if (isParseError(parsed)) throw new Error(python);
   return parsed;
 }
+
+/** The id of the chart node of `block` that is its `part`, in the open program's `main`. */
+function getNodeId(block: NodeId | null, part: ChartNode["part"]): ChartNodeId {
+  const nodes = toFlowGraph(useProgram.getState().program, "main").nodes;
+  const found = nodes.find((node) => node.block === block && node.part === part);
+  if (!found) throw new Error(`no ${part} of ${String(block)}`);
+  return found.id;
+}
+
+/** The types of the current step's events. */
+const stepTypes = () => run().stepEvents.map((event) => event.type);
 
 /** Run, then Pause at step 0: where most cases start. */
 async function runAndPause(): Promise<void> {
@@ -60,9 +74,9 @@ function position(s: RunState) {
   return {
     status: s.status,
     step: s.step,
-    lastEvent: s.lastEvent,
+    stepEvents: s.stepEvents,
     pass: s.pass,
-    activeId: s.activeId,
+    activeNode: s.activeNode,
     stdout: s.stdout,
     marks: s.marks,
     comparisons: s.comparisons,
@@ -101,9 +115,9 @@ describe("run store", () => {
       total: 0,
       outcome: null,
       prints: [],
-      lastEvent: null,
+      stepEvents: [],
       pass: null,
-      activeId: null,
+      activeNode: null,
       state: null,
       frame: 0,
       stdout: [],
@@ -120,7 +134,7 @@ describe("run store", () => {
   it("no runner before Run: Step, Play, Seek, Skip, and a breakpoint do nothing while idle", async () => {
     run().stepOnce();
     run().play();
-    run().setBreakpoint("x");
+    run().setBreakpoint({ routine: "main", node: 2 });
     await run().seek(3);
     await run().skip();
     expect(run()).toMatchObject({ status: "idle", step: 0, breakpoint: null });
@@ -135,9 +149,9 @@ describe("run store", () => {
       busy: false,
       step: 0,
       total: 10,
-      outcome: { type: "done", events: 10, loops: 3 },
-      prints: [4, 7, 10],
-      lastEvent: null,
+      outcome: { type: "done", events: 20, visits: 10 },
+      prints: [3, 6, 9],
+      stepEvents: [],
       stdout: [],
     });
     expect(run().state?.frames).toHaveLength(1);
@@ -153,26 +167,31 @@ describe("run store", () => {
     await settle(action);
     expect(run()).toMatchObject({ status: "playing", busy: false, step: 0, total: LONG_TOTAL });
     expect(run().prints).toHaveLength(BATCH);
-    expect(run().prints[BATCH - 1]).toBe(LONG_TOTAL);
+    expect(run().prints[BATCH - 1]).toBe(LONG_TOTAL - 1);
   });
 
-  it("error run: the failing step is step total, with no event and the error's statement", async () => {
+  it("error run: the failing visit's step is step total, and its chart node is the active one", async () => {
     const div = bin("/", num(1), num(0));
     const stmt = assign("x", div);
-    useProgram.setState({ program: program([stmt]) });
+    useProgram.setState({ program: program([print(num(1)), stmt]) });
     await runAndPause();
     expect(run()).toMatchObject({
       total: 2,
       outcome: {
         type: "error",
         error: { nodeId: div.id, code: "E_DIV_ZERO", params: {} },
-        events: 1,
+        events: 3,
       },
     });
     run().stepOnce();
-    expect(run()).toMatchObject({ status: "paused", step: 1, lastEvent: { type: "enter" } });
+    expect(run()).toMatchObject({ status: "paused", step: 1 });
     run().stepOnce();
-    expect(run()).toMatchObject({ status: "error", step: 2, lastEvent: null, activeId: stmt.id });
+    expect(run()).toMatchObject({
+      status: "error",
+      step: 2,
+      activeNode: getNodeId(stmt.id, "stmt"),
+    });
+    expect(stepTypes()).toEqual(["visit"]);
     const stepped = position(run());
     await run().seek(1);
     expect(run().status).toBe("paused");
@@ -193,7 +212,8 @@ describe("run store", () => {
     await run().run();
     const { total, outcome } = run();
     run().stop();
-    expect(total).toBe(1_000_001);
+    // Each visit of the diamond is its visit and its compare: 500,000 visits make 1,000,000 events.
+    expect(total).toBe(500_000);
     expect(outcome).toMatchObject({ type: "error", error: { code: "E_EVENT_LIMIT" } });
   }, 60_000);
 
@@ -206,17 +226,19 @@ describe("run store", () => {
 
   // ------------------------------------------------------------ Step, Play
 
-  it("Step: one visible step per call, state refreshed each time", async () => {
+  it("Step: one visit per call, with its events and its chart node, state refreshed each time", async () => {
     await runAndPause();
-    run().stepOnce();
-    expect(run()).toMatchObject({ status: "paused", step: 1, lastEvent: { type: "enter" } });
+    const loop = useProgram.getState().program.main[0]?.id ?? "";
     run().stepOnce();
     expect(run()).toMatchObject({
-      step: 2,
-      lastEvent: { type: "loop", ref: { var: "i" } },
-      pass: 1,
+      status: "paused",
+      step: 1,
+      activeNode: getNodeId(loop, "check"),
     });
-    expect(run().activeId).toBe(useProgram.getState().program.main[0]?.id);
+    expect(stepTypes()).toEqual(["visit", "next"]);
+    run().stepOnce();
+    expect(run()).toMatchObject({ step: 2, activeNode: getNodeId(loop, "take"), pass: 1 });
+    expect(stepTypes()).toEqual(["visit", "write"]);
     expect(run().state?.frames[0]?.vars.get("i")).toEqual({ t: "int", v: 0 });
   });
 
@@ -252,55 +274,50 @@ describe("run store", () => {
     const fn = { id: createTestId(), name: "one", params: [], body: [ret(num(1))] };
     useProgram.setState({ program: program([exprStmt(call("one"))], { functions: [fn] }) });
     await runAndPause();
-    await run().seek(3);
-    expect(run()).toMatchObject({ status: "paused", frame: 1 });
+    expect(run().total).toBe(2);
+    // The step that ends at the call holds the caller's frame alone.
+    await run().seek(1);
+    expect(run()).toMatchObject({ status: "paused", frame: 0 });
+    expect(stepTypes()).toEqual(["visit", "call"]);
     run().stepOnce();
-    expect(run()).toMatchObject({
-      status: "done",
-      step: 4,
-      frame: 0,
-      lastEvent: { type: "return" },
-    });
+    expect(run()).toMatchObject({ status: "done", step: 2, frame: 0 });
+    expect(stepTypes()).toEqual(["visit", "return"]);
   });
 
-  it("an exchange is one visible step: the pre-run counts it once and Step shows it", async () => {
+  it("a swap is one visible step with both its writes", async () => {
     useProgram.setState({
       program: program([assign("x", num(1)), assign("y", num(2)), ast.swap(v("x"), v("y"))]),
     });
     await runAndPause();
-    expect(run().total).toBe(6);
-    await run().seek(5);
+    expect(run().total).toBe(3);
+    await run().seek(2);
     run().stepOnce();
-    expect(run()).toMatchObject({
-      status: "done",
-      step: 6,
-      lastEvent: { type: "swap", a: { var: "x" }, b: { var: "y" } },
-    });
+    expect(run()).toMatchObject({ status: "done", step: 3 });
+    expect(stepTypes()).toEqual(["visit", "write", "write"]);
     expect([...(run().state?.frames[0]?.vars ?? [])]).toEqual([
       ["x", { t: "int", v: 2 }],
       ["y", { t: "int", v: 1 }],
     ]);
   });
 
-  it("a write before a call is shown before the call's frame, by Seek and Step alike", async () => {
+  it("a visit that a call splits shows the caller's frame at each of its steps, by Seek and Step alike", async () => {
     const fn = { id: createTestId(), name: "f", params: [], body: [ret(num(1))] };
     const exchange = ast.swap(ast.item(v("nums"), num(0)), ast.item(v("nums"), call("f")));
     const nums = assign("nums", ast.list(num(1), num(2)));
     useProgram.setState({ program: program([nums, exchange], { functions: [fn] }) });
     await runAndPause();
-    // nums ←, then the swap: f's call, enter, return, two reads; the write; f again; the write.
-    expect(run().total).toBe(13);
-    await run().seek(9);
+    // nums ←; the swap up to f's call; f's return; the reads, the first write, and f's call
+    // again; f's return; the second write.
+    expect(run().total).toBe(6);
+    await run().seek(4);
     const seeked = position(run());
-    expect(seeked).toMatchObject({
-      frame: 0,
-      lastEvent: { type: "write", ref: { heap: 1, index: 0 } },
-    });
+    expect(seeked).toMatchObject({ frame: 0, activeNode: getNodeId(exchange.id, "stmt") });
+    expect(stepTypes()).toEqual(["read", "read", "write", "call"]);
     expect(seeked.vars).toHaveLength(1);
     run().stepOnce();
-    expect(run()).toMatchObject({ frame: 1, lastEvent: { type: "call" } });
+    expect(run()).toMatchObject({ frame: 1, activeNode: 1 });
     await run().seek(0);
-    for (let k = 1; k <= 9; k += 1) run().stepOnce();
+    for (let k = 1; k <= 4; k += 1) run().stepOnce();
     expect(position(run())).toEqual(seeked);
   });
 
@@ -311,15 +328,17 @@ describe("run store", () => {
     useProgram.setState({ program: program([each("i", range(num(3)), [hit])]) });
     const reference = runAll(useProgram.getState().program).events;
     await runAndPause();
+    // check, take, diamond; check, take, diamond, print: step 7 is the print of 1.
     await run().seek(7);
     const forward = position(run());
-    expect(forward.lastEvent).toEqual(reference[6]);
+    expect(forward.stepEvents).toEqual(reference.slice(12, 14));
+    expect(forward.stdout).toEqual(["1"]);
     await run().seek(12);
-    expect(run().status).toBe("done");
+    expect(run()).toMatchObject({ status: "done", step: 11 });
     await run().seek(7);
     expect(position(run())).toEqual(forward);
     await run().seek(0);
-    expect(position(run())).toMatchObject({ step: 0, lastEvent: null, stdout: [], taken: {} });
+    expect(position(run())).toMatchObject({ step: 0, stepEvents: [], stdout: [], taken: {} });
     for (let k = 1; k <= 7; k += 1) run().stepOnce();
     expect(position(run())).toEqual(forward);
   });
@@ -329,7 +348,7 @@ describe("run store", () => {
     await run().seek(99);
     expect(run()).toMatchObject({ status: "done", step: 10 });
     await run().back();
-    expect(run()).toMatchObject({ status: "paused", step: 9, stdout: ["0", "1"] });
+    expect(run()).toMatchObject({ status: "paused", step: 9, stdout: ["0", "1", "2"] });
     await run().seek(-4);
     expect(run()).toMatchObject({ status: "paused", step: 0 });
     await run().back();
@@ -340,7 +359,7 @@ describe("run store", () => {
     useProgram.setState({ program: createLongProgram() });
     await runAndPause();
     const seeking = run().seek(LONG_TOTAL - 100);
-    expect(run()).toMatchObject({ status: "paused", busy: true, step: BATCH });
+    expect(run()).toMatchObject({ status: "paused", busy: true, step: LONG_BATCH });
     const first = run().back();
     const second = run().back();
     await settle(Promise.all([seeking, first, second]).then(() => {}));
@@ -357,7 +376,7 @@ describe("run store", () => {
       total: 0,
       outcome: null,
       prints: [],
-      lastEvent: null,
+      stepEvents: [],
       state: null,
       stdout: [],
       marks: {},
@@ -415,7 +434,7 @@ describe("run store", () => {
       },
     });
     await runAndPause();
-    await run().seek(2); // enter, write x = 1
+    await run().seek(1); // x ← 1
     const kept = run().state;
     const list = kept?.frames[0]?.vars.get("nums");
     const items = () => (list && "ref" in list ? kept?.heap.get(list.ref) : undefined);
@@ -442,14 +461,17 @@ describe("run store", () => {
 
   // ------------------------------------------------------------ breakpoint, Skip
 
-  it("Play and Skip pause at each enter of the breakpoint; Play from it moves on", async () => {
+  it("Play and Skip pause at each visit of the breakpoint's chart node; Play from it moves on", async () => {
     await runAndPause();
     const loop = useProgram.getState().program.main[0];
-    const printer = loop?.type === "each" ? loop.body[0] : undefined;
-    const arg = printer?.type === "print" ? printer.args[0] : undefined;
-    expect(() => run().setBreakpoint(arg?.id ?? null)).toThrow(); // a statement's id only
-    run().setBreakpoint(printer?.id ?? null);
-    expect(run().breakpoint).toBe(printer?.id);
+    const printer = loop?.type === "each" ? (loop.body[0]?.id ?? "") : "";
+    // The run visits no junction, so none holds a breakpoint.
+    expect(() =>
+      run().setBreakpoint({ routine: "main", node: getNodeId(loop?.id ?? "", "top") }),
+    ).toThrow();
+    const at = { routine: "main", node: getNodeId(printer, "stmt") };
+    run().setBreakpoint(at);
+    expect(run().breakpoint).toEqual(at);
     run().play();
     vi.advanceTimersByTime(5000);
     expect(run()).toMatchObject({ status: "paused", step: 3 });
@@ -463,20 +485,35 @@ describe("run store", () => {
     expect(run()).toMatchObject({ status: "done", step: 10 });
   });
 
-  it("a breakpoint on a loop pauses at its enter and at each of its loop events", async () => {
+  it("a breakpoint on a loop's check pauses at each of its visits", async () => {
     await runAndPause();
-    run().setBreakpoint(useProgram.getState().program.main[0]?.id ?? null);
+    const loop = useProgram.getState().program.main[0]?.id ?? "";
+    run().setBreakpoint({ routine: "main", node: getNodeId(loop, "check") });
     const stops: number[] = [];
     while (run().status !== "done") {
       await run().skip();
       stops.push(run().step);
     }
-    expect(stops).toEqual([1, 2, 5, 8, 10]);
+    expect(stops).toEqual([1, 4, 7, 10]);
+  });
+
+  it("a breakpoint on a visit that a call splits pauses at its first step only", async () => {
+    const fn = { id: createTestId(), name: "f", params: [], body: [ret(num(1))] };
+    const stmt = assign("x", call("f"));
+    useProgram.setState({ program: program([stmt, print(v("x"))], { functions: [fn] }) });
+    await runAndPause();
+    run().setBreakpoint({ routine: "main", node: getNodeId(stmt.id, "stmt") });
+    // x ← f() up to the call; f's return box; the write after the return; the print.
+    await run().skip();
+    expect(run()).toMatchObject({ status: "paused", step: 1 });
+    await run().skip();
+    expect(run()).toMatchObject({ status: "done", step: 4 });
   });
 
   it("Step and Seek ignore the breakpoint; Stop clears it", async () => {
     await runAndPause();
-    run().setBreakpoint(useProgram.getState().program.main[0]?.id ?? null);
+    const loop = useProgram.getState().program.main[0]?.id ?? "";
+    run().setBreakpoint({ routine: "main", node: getNodeId(loop, "check") });
     await run().seek(6);
     expect(run().step).toBe(6);
     await run().seek(0);
@@ -502,10 +539,10 @@ describe("run store", () => {
     useProgram.setState({ program: createLongProgram() });
     await runAndPause();
     const skipping = run().skip();
-    expect(run()).toMatchObject({ status: "playing", busy: true, step: BATCH });
+    expect(run()).toMatchObject({ status: "playing", busy: true, step: LONG_BATCH });
     run().pause();
     await settle(skipping);
-    expect(run()).toMatchObject({ status: "paused", busy: false, step: BATCH });
+    expect(run()).toMatchObject({ status: "paused", busy: false, step: LONG_BATCH });
     const again = run().skip();
     const seeking = run().seek(10);
     await settle(Promise.all([again, seeking]).then(() => {}));
@@ -516,48 +553,54 @@ describe("run store", () => {
     const last = exprStmt(num(0));
     useProgram.setState({ program: program([print(str("a")), last]) });
     await runAndPause();
-    run().setBreakpoint(last.id);
+    run().setBreakpoint({ routine: "main", node: getNodeId(last.id, "stmt") });
     await run().skip();
-    expect(run()).toMatchObject({ status: "done", step: 3 });
+    expect(run()).toMatchObject({ status: "done", step: 2 });
   });
 
-  // ------------------------------------------------------------ marks
+  // ------------------------------------------------------------ path and marks
 
-  it("a compare marks its statement; a new pass clears every mark in the loop's body", async () => {
+  it("an answer marks its diamond; a loop's new pass takes its body off the path and clears its marks", async () => {
     const inner = if_(bin("==", v("i"), num(0)), [print(v("i"))]);
     const outer = if_(bin("<", v("i"), num(1)), [inner]);
     const loop = each("i", range(num(2)), [outer]);
     useProgram.setState({ program: program([loop]) });
     await runAndPause();
-    // enter for, loop, enter outer, compare, enter inner, compare, enter print, print, loop, enter outer, compare
-    await run().seek(8);
-    expect(run().marks).toEqual({ [loop.id]: true, [outer.id]: true, [inner.id]: true });
-    expect(Object.keys(run().taken)).toHaveLength(4);
-    await run().seek(9);
-    expect(run()).toMatchObject({
-      pass: 2,
-      marks: { [loop.id]: true },
-      taken: { [loop.id]: true },
+    const check = getNodeId(loop.id, "check");
+    const take = getNodeId(loop.id, "take");
+    const outerCond = getNodeId(outer.id, "cond");
+    // check, take, outer, inner, print; check, take, outer
+    await run().seek(5);
+    expect(run().marks).toEqual({
+      [check]: true,
+      [outerCond]: true,
+      [getNodeId(inner.id, "cond")]: true,
     });
-    expect(Object.keys(run().marks)).toHaveLength(1);
-    expect(Object.keys(run().taken)).toHaveLength(1);
-    await run().seek(11);
-    expect(run().marks).toEqual({ [loop.id]: true, [outer.id]: false });
-    expect(run().taken).toEqual({ [loop.id]: true, [outer.id]: true });
+    expect(Object.keys(run().taken)).toHaveLength(5);
+    await run().seek(6);
+    expect(run().marks).toEqual({ [check]: true });
+    expect(Object.keys(run().taken)).toEqual([String(check)]);
+    await run().seek(8);
+    expect(run().marks).toEqual({ [check]: true, [outerCond]: false });
+    expect(new Set(Object.keys(run().taken).map(Number))).toEqual(
+      new Set([check, take, outerCond]),
+    );
+    // `taken` holds the order of each chart node's last visit in the pass.
+    expect(run().taken[outerCond]).toBeGreaterThan(run().taken[take] ?? Infinity);
   });
 
-  it("a loop has passed once its first pass starts, until it is entered again", async () => {
-    const loop = each("i", range(num(2)), []);
-    const never = each("j", range(num(0)), []);
-    useProgram.setState({ program: program([loop, never]) });
+  it("pass counts a loop's passes since the visit that entered it, at a step of its take", async () => {
+    const inner = each("j", range(num(2)), []);
+    const outer = each("i", range(num(2)), [inner]);
+    useProgram.setState({ program: program([outer]) });
     await runAndPause();
-    // enter loop, loop, loop, enter never
-    await run().seek(1);
-    expect(run().passed).toEqual({});
-    await run().seek(2);
-    expect(run().passed).toEqual({ [loop.id]: true });
-    await run().seek(4);
-    expect(run().passed).toEqual({ [loop.id]: true });
+    const passes: Array<number | null> = [];
+    for (let k = 1; k <= 11; k += 1) {
+      run().stepOnce();
+      passes.push(run().pass);
+    }
+    // outer check, take; inner check, take, check, take, check; outer check, take; inner check, take
+    expect(passes).toEqual([null, 1, null, 1, null, 2, null, null, 2, null, 1]);
   });
 
   it("a diamond is marked by its whole condition, not by a comparison inside it", async () => {
@@ -567,16 +610,13 @@ describe("run store", () => {
       program: program([assign("i", num(0)), negated, assign("found", num(1)), found]),
     });
     await runAndPause();
-    // enter, write, enter negated, compare(i < 1: true), compare(not: false), enter, write,
-    // enter found, compare(found: true)
-    await run().seek(4);
-    expect(run().marks).toEqual({});
+    const negatedCond = getNodeId(negated.id, "cond");
+    await run().seek(2);
+    expect(run().marks).toEqual({ [negatedCond]: false });
     // `i < 1` is inside `not`, so its result is no comparison's mark.
     expect(run().comparisons).toEqual({});
-    await run().seek(5);
-    expect(run().marks).toEqual({ [negated.id]: false });
-    await run().seek(9);
-    expect(run().marks).toEqual({ [negated.id]: false, [found.id]: true });
+    await run().seek(4);
+    expect(run().marks).toEqual({ [negatedCond]: false, [getNodeId(found.id, "cond")]: true });
   });
 
   it("a comparison inside a condition keeps its own result beside its diamond", async () => {
@@ -588,101 +628,123 @@ describe("run store", () => {
       const [mod4 = "", mod100 = "", mod400 = ""] = [...allExprs(cond)]
         .filter((expr) => expr.type === "binop" && (expr.op === "==" || expr.op === "!="))
         .map((expr) => expr.id);
-      return { branch, mod4, mod100, mod400 };
+      return { diamond: getNodeId(branch.id, "cond"), mod4, mod100, mod400 };
     };
     const leap1900 = check(1900);
     await runAndPause();
-    // enter, write, enter if, compare ×3, compare(whole: false)
-    await run().seek(5);
-    expect(run()).toMatchObject({
-      marks: {},
-      comparisons: { [leap1900.branch.id]: { [leap1900.mod4]: true, [leap1900.mod100]: false } },
-    });
-    await run().seek(7);
-    expect(run().marks).toEqual({ [leap1900.branch.id]: false });
+    await run().seek(2);
+    expect(run().marks).toEqual({ [leap1900.diamond]: false });
     expect(run().comparisons).toEqual({
-      [leap1900.branch.id]: {
+      [leap1900.diamond]: {
         [leap1900.mod4]: true,
         [leap1900.mod100]: false,
         [leap1900.mod400]: false,
       },
     });
+    // `year % 400 == 0` is never checked in 2024.
     const leap2024 = check(2024);
     await runAndPause();
-    // enter, write, enter if, compare ×2, compare(whole: true): `year % 400 == 0` is never checked
-    await run().seek(6);
-    expect(run().marks).toEqual({ [leap2024.branch.id]: true });
+    await run().seek(2);
+    expect(run().marks).toEqual({ [leap2024.diamond]: true });
     expect(run().comparisons).toEqual({
-      [leap2024.branch.id]: { [leap2024.mod4]: true, [leap2024.mod100]: true },
+      [leap2024.diamond]: { [leap2024.mod4]: true, [leap2024.mod100]: true },
     });
   });
 
-  it("a comparison's mark is cleared with its diamond's: a new pass, and a while's next check", async () => {
+  it("a comparison's mark is cleared with its diamond's: a new pass, and a while's next visit", async () => {
     const inner = if_(parseExpr("i == 0 or i == 5"), []);
     const loop = each("i", range(num(2)), [inner]);
     useProgram.setState({ program: program([loop]) });
     await runAndPause();
-    // enter for, loop, enter if, compare(i == 0: true), compare(whole: true), loop
-    await run().seek(5);
-    expect(Object.keys(run().comparisons[inner.id] ?? {})).toHaveLength(1);
-    await run().seek(6);
+    const innerCond = getNodeId(inner.id, "cond");
+    // check, take, if; check
+    await run().seek(3);
+    expect(Object.keys(run().comparisons[innerCond] ?? {})).toHaveLength(1);
+    await run().seek(4);
     expect(run().comparisons).toEqual({});
 
     const cond = parseExpr("n > 0 and n < 9");
     const again = while_(cond, [assign("n", bin("-", v("n"), num(1)))]);
     useProgram.setState({ program: program([assign("n", num(1)), again]) });
     await runAndPause();
-    // enter, write, enter while, compare ×2, compare(whole: true), loop, enter, write,
-    // compare(n > 0: false), compare(whole: false)
-    await run().seek(9);
-    expect(Object.keys(run().comparisons[again.id] ?? {})).toHaveLength(2);
-    await run().seek(10);
-    expect(run()).toMatchObject({
-      marks: {},
-      comparisons: { [again.id]: { [cond.type === "binop" ? cond.left.id : ""]: false } },
-    });
-    expect(Object.keys(run().comparisons[again.id] ?? {})).toHaveLength(1);
-    await run().seek(11);
-    expect(run().marks).toEqual({ [again.id]: false });
-  });
-
-  it("entering a diamond again clears its mark; a while shows its last check when it exits", async () => {
-    const loop = while_(bin(">", v("n"), num(0)), [assign("n", bin("-", v("n"), num(1)))]);
-    useProgram.setState({ program: program([assign("n", num(1)), loop]) });
-    await runAndPause();
-    // enter assign, write, enter while, compare(true), loop, enter assign, write, compare(false)
+    const diamond = getNodeId(again.id, "cond");
+    // n ←; the diamond; n ← n - 1; the diamond, whose first comparison is now false
     await run().seek(3);
-    expect(run().marks).toEqual({});
-    await run().seek(5);
-    expect(run()).toMatchObject({ pass: 1, marks: { [loop.id]: true } });
-    await run().seek(8);
-    expect(run()).toMatchObject({ status: "done", marks: { [loop.id]: false } });
+    expect(run().marks).toEqual({ [diamond]: true });
+    expect(Object.keys(run().comparisons[diamond] ?? {})).toHaveLength(2);
+    await run().seek(4);
+    expect(run()).toMatchObject({
+      status: "done",
+      marks: { [diamond]: false },
+      comparisons: { [diamond]: { [cond.type === "binop" ? cond.left.id : ""]: false } },
+    });
+    expect(Object.keys(run().comparisons[diamond] ?? {})).toHaveLength(1);
   });
 
-  it("a for that ends loses its mark at the first statement after it", async () => {
+  it("a loop's check keeps its ✗ once the loop has ended, and a break leaves the marks as they were", async () => {
     const loop = each("i", range(num(2)), [print(v("i"))]);
     const after = print(str("x"));
     useProgram.setState({ program: program([loop, after]) });
     await runAndPause();
-    // enter for, loop, enter print, print, loop, enter print, print, enter after, print
-    await run().seek(7);
-    expect(run().marks).toEqual({ [loop.id]: true });
+    const check = getNodeId(loop.id, "check");
+    // check, take, print; check, take, print; check; after
     await run().seek(8);
-    expect(run()).toMatchObject({ activeId: after.id, marks: {} });
+    expect(run()).toMatchObject({
+      activeNode: getNodeId(after.id, "stmt"),
+      marks: { [check]: false },
+    });
+
+    const exit = if_(bin("==", v("i"), num(1)), [ast.brk()]);
+    const broken = each("i", range(num(5)), [exit]);
+    useProgram.setState({ program: program([broken, after]) });
+    await runAndPause();
+    // check, take, if; check, take, if, break; after
+    await run().seek(8);
+    expect(run().marks).toEqual({
+      [getNodeId(broken.id, "check")]: true,
+      [getNodeId(exit.id, "cond")]: true,
+    });
   });
 
-  it("a for left by break loses its mark too; a statement inside keeps it", async () => {
-    const exit = if_(bin("==", v("i"), num(1)), [ast.brk()]);
-    const loop = each("i", range(num(5)), [exit]);
-    const after = print(str("x"));
-    useProgram.setState({ program: program([loop, after]) });
+  it("a call starts the called frame's path empty from the step after it; its return gives back the caller's", async () => {
+    const fn = { id: createTestId(), name: "f", params: [], body: [print(num(1))] };
+    const branch = if_(ast.bool(true), []);
+    useProgram.setState({
+      program: program([branch, exprStmt(call("f")), print(num(2))], { functions: [fn] }),
+    });
     await runAndPause();
-    // enter for, loop, enter if, compare(false), loop, enter if, compare(true), enter break,
-    // enter after, print
-    await run().seek(8);
-    expect(run().marks).toEqual({ [loop.id]: true, [exit.id]: true });
-    await run().seek(9);
-    expect(run().marks).toEqual({ [exit.id]: true });
+    const marked = { [getNodeId(branch.id, "cond")]: true };
+    // the diamond; f() up to its call; f's print and return; the print after
+    await run().seek(2);
+    expect(run()).toMatchObject({ frame: 0, marks: marked });
+    await run().seek(3);
+    expect(run()).toMatchObject({ frame: 1, marks: {}, activeNode: 1 });
+    expect(Object.keys(run().taken)).toEqual(["1"]);
+    await run().seek(4);
+    expect(run()).toMatchObject({ frame: 0, marks: marked });
+  });
+
+  it("a run that ends at a return, or fails right after it, shows the caller's chart node and path", async () => {
+    const fn = { id: createTestId(), name: "f", params: [], body: [print(num(1))] };
+    const last = exprStmt(call("f"));
+    useProgram.setState({
+      program: program([print(num(0)), last], { functions: [fn] }),
+    });
+    await runAndPause();
+    await run().skip();
+    const caller = getNodeId(last.id, "stmt");
+    expect(run()).toMatchObject({ status: "done", frame: 0, activeNode: caller });
+    expect(new Set(Object.keys(run().taken).map(Number))).toEqual(new Set([1, caller]));
+
+    const failing = assign("x", bin("+", call("f"), str("a")));
+    useProgram.setState({ program: program([failing], { functions: [fn] }) });
+    await runAndPause();
+    await run().skip();
+    expect(run()).toMatchObject({
+      status: "error",
+      frame: 0,
+      activeNode: getNodeId(failing.id, "stmt"),
+    });
   });
 
   // ------------------------------------------------------------ verdict
@@ -744,17 +806,17 @@ describe("run store", () => {
     useProgram.setState({ program: { ...fizzbuzz().solution, main: [wrong] } });
     run().selectCase(1);
     await settle(run().run({ watch: true }));
-    // enter for, loop, enter print, print "0" against the expected "1"
+    // check, take, print "0" against the expected "1"
     expect(run()).toMatchObject({
       status: "paused",
       busy: false,
-      step: 4,
+      step: 3,
       stdout: ["0"],
-      difference: { step: 4, line: 1 },
+      difference: { step: 3, line: 1 },
     });
     expect(vi.getTimerCount()).toBe(0);
     await run().seek(0);
-    expect(run().difference).toEqual({ step: 4, line: 1 });
+    expect(run().difference).toEqual({ step: 3, line: 1 });
     run().stop();
     expect(run().difference).toBeNull();
   });

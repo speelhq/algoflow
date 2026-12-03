@@ -1,8 +1,7 @@
 // A diagnostic goes to the chart node of its node's owner, a statement's or a function's `Start`.
 import { describe, expect, it } from "vitest";
 import { ast, createTestId } from "@/blocks/testing";
-import { estimatedWidth } from "@/ui/chart/layout";
-import { nodeFor } from "@/ui/chart/paint";
+import { estimatedWidth, findBlockNode } from "@/ui/chart/layout";
 import { getLayout } from "@/ui/chart/testing";
 import { validate } from "@/lang/validate";
 import { editorDiagnostics, flaggedOwners, ledDraft } from "./diagnostics";
@@ -21,7 +20,7 @@ describe("flaggedOwners", () => {
     expect(flagged.get(twice.id)?.map((d) => d.code)).toEqual(["E_DUPLICATE_NAME"]);
     expect(flagged.get(shown.id)?.map((d) => d.code)).toEqual(["E_UNKNOWN_CALL"]);
     const chart = getLayout(p, { routine: twice.id, inputs: {}, measure: estimatedWidth });
-    expect(nodeFor(chart.nodes, twice.id)?.part).toBe("start");
+    expect(findBlockNode(chart.nodes, twice.id)?.part).toBe("start");
   });
 
   it("shows no diagnostic of a draft, an empty slot included", () => {

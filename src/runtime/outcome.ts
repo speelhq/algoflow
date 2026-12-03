@@ -2,7 +2,7 @@
 // Shared by the stores (which run in batches) and scripts/check.ts (which drains a run at once).
 import { toData } from "@/lang/data";
 import type { Data, Name } from "@/lang/types";
-import type { Done, Event, Runner, State } from "./types";
+import type { Done, Runner, State } from "./types";
 
 export type Outcome = {
   done: Done;
@@ -11,9 +11,9 @@ export type Outcome = {
   draws: number[];
 };
 
-/** Whether a call of `next()` ended the run. */
-export function isDone(next: Event | Done): next is Done {
-  return next.type === "done" || next.type === "error";
+/** Whether a call of `next()` ended the run, also a call of a reader of the run's steps. */
+export function isDone(next: object): next is Done {
+  return "type" in next && (next.type === "done" || next.type === "error");
 }
 
 /** Calls `next()` until the run ends, at the latest at the event limit. */

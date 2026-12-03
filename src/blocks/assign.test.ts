@@ -16,10 +16,10 @@ describe("assign (blocks.md)", () => {
     expect(lines([assignTo(ast.item(sum, num(0)), num(9))])).toEqual(["(a + b)[0] = 9"]);
   });
 
-  it("enter then write, and the variable is set", () => {
+  it("visit then write, and the variable is set", () => {
     const stmt = assign("x", num(5));
     const result = runAll(program([stmt]));
-    expect(eventTypes(result.events)).toEqual(["enter", "write"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "write"]);
     expect(result.events[1]).toEqual({
       type: "write",
       nodeId: stmt.id,
@@ -27,7 +27,7 @@ describe("assign (blocks.md)", () => {
       value: { t: "int", v: 5 },
     });
     expect(varData(result, "x")).toBe(5);
-    expect(result.done).toEqual({ type: "done", events: 2, loops: 0 });
+    expect(result.done).toEqual({ type: "done", events: 2, visits: 1 });
   });
 });
 

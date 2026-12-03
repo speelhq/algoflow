@@ -93,9 +93,12 @@ export function exprHint(holder: Expr, index: number | undefined, program: Progr
 
 /**
  * How an expression is written: `variableText` gives the text a variable is written as instead of
- * its name.
+ * its name, and `readText` the text an expression is written as instead of its notation.
  */
-export type Writing = { variableText?: (name: string) => string | undefined };
+export type Writing = {
+  variableText?: (name: string) => string | undefined;
+  readText?: (expr: Expr) => string | undefined;
+};
 
 /**
  * A template as spans, each placeholder replaced by the spans `fill` gives. The template's own
@@ -236,6 +239,8 @@ export function exprSpans(expr: Expr, program: Program, writing: Writing = {}): 
   // A draft's text is no template: a `{` in it is the learner's.
   const typed = draftText(expr);
   if (typed !== undefined) return [{ text: typed }];
+  const read = writing.readText?.(expr);
+  if (read !== undefined) return [{ text: read }];
   const name = findVariableName(expr);
   if (name !== undefined) {
     const text = writing.variableText?.(name);
@@ -392,6 +397,18 @@ export function loopPartSpans(block: Block, part: LoopPart, program: Program): N
   return filledSpans(CHART_TEXT[part], (name) =>
     slotSpans(block, name === "values" ? values : target, program),
   );
+}
+
+/**
+ * A loop over values' check as text, its values written as `writing` writes an expression; empty
+ * for another block.
+ */
+export function checkText(block: Block, program: Program, writing: Writing): string {
+  const flow = getBlockDef(registryKey(block)).flow;
+  const values = flow && "each" in flow ? (block as unknown as Bag)[flow.each.values] : undefined;
+  if (!isExpr(values) || isEmptyDraft(values))
+    return joinSpans(loopPartSpans(block, "check", program));
+  return joinSpans(filledSpans(CHART_TEXT.check, () => exprSpans(values, program, writing)));
 }
 
 /**

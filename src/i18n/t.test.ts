@@ -36,14 +36,13 @@ describe("t", () => {
 
   it("cuts a text into its own words and each parameter's value, which join into t()'s text", () => {
     const params = { what: toCodeText("nums[2]"), value: 5 };
-    const parts = tParts("run.narrate.read", params);
+    const parts = tParts("run.narrate.write", params);
     expect(parts).toEqual([
-      { text: "Read ", code: false },
       { text: "nums[2]", code: true },
-      { text: ": ", code: false },
+      { text: " is now ", code: false },
       { text: "5", code: false },
     ]);
-    expect(parts.map((part) => part.text).join("")).toBe(t("run.narrate.read", params));
+    expect(parts.map((part) => part.text).join("")).toBe(t("run.narrate.write", params));
   });
 
   it("does not read placeholders from Object.prototype", () => {

@@ -167,10 +167,10 @@ describe("the params a runtime error carries", () => {
 });
 
 describe("event rules", () => {
-  it("per statement: enter, expression events, then the effect", () => {
+  it("per visit: its visit, the events of its expressions, then its effect", () => {
     const stmt = assign("ok", bin("and", bin("<", num(1), num(2)), bin("<", num(2), num(3))));
     const result = runAll(program([stmt]));
-    expect(eventTypes(result.events)).toEqual(["enter", "compare", "compare", "write"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "compare", "compare", "write"]);
   });
 
   it("a condition ends in one compare of its whole self", () => {
@@ -199,11 +199,13 @@ describe("event rules", () => {
     ]);
   });
 
-  it("events counts all events and loops counts loop events", () => {
+  it("events counts every event and visits counts the visit events", () => {
     const result = runAll(
       program([each("i", range(num(3)), [exprStmt(bin("<", v("i"), num(1)))])]),
     );
-    expect(result.done).toEqual({ type: "done", events: 1 + 3 * 3, loops: 3 });
+    // Each pass: the check's visit and next, the take's visit and write, the box's visit and
+    // compare; then the check that ends the loop.
+    expect(result.done).toEqual({ type: "done", events: 3 * 6 + 2, visits: 3 * 3 + 1 });
   });
 
   it("the same program, inputs, and seed produce the same event sequence", () => {
@@ -225,6 +227,7 @@ describe("event rules", () => {
     const runner = run(program([exprStmt(call("main"))], { functions: [fn] }), {}, 1);
     let event = runner.next();
     while (event.type !== "call") event = runner.next();
+    runner.next();
     expect(runner.state().frames.map((frame) => frame.routine)).toEqual(["main", fn.id]);
   });
 });

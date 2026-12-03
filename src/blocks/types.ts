@@ -124,23 +124,10 @@ export type ValueEntry = {
 
 // ---------------------------------------------------------------- runner
 
-export type Signal =
-  | undefined
-  | { type: "break" }
-  | { type: "continue" }
-  | { type: "return"; value: Value };
-
 export type RunContext = {
   program: Program;
   heap: Heap;
   eval(expr: Expr): Generator<Event, Value, void>;
-  exec(body: Stmt[]): Generator<Event, Signal, void>;
-  /**
-   * The values that `loop` takes from `values`, one at a time: a builtin's `iterate`, a list's
-   * items read live, or a text's characters; `E_VALUE` for any other value (`language.md`,
-   * Semantics, Loops).
-   */
-  iterate(values: Expr, loop: Stmt): Generator<Event, Iterator<Value>, void>;
   /** The place of `target`, found by its block's `locate`; its errors carry `at`. */
   locate(target: Expr, at: NodeId): Generator<Event, Ref, void>;
   /**
@@ -161,7 +148,14 @@ export type RunContext = {
   print(line: string): void;
 };
 
-export type StmtRunner = (block: Stmt, ctx: RunContext) => Generator<Event, Signal, void>;
+/**
+ * A statement's box's effect; it runs no statement of a region. Only `return`'s gives a value, its
+ * routine's (`interpreter.md`, Block definitions).
+ */
+export type StmtRunner = (
+  block: Stmt,
+  ctx: RunContext,
+) => Generator<Event, Value | undefined, void>;
 export type ExprRunner = (block: Expr, ctx: RunContext) => Generator<Event, Value, void>;
 /** Evaluates the arguments, then gives the values one at a time (`interpreter.md`, Block definitions). */
 export type ExprIterator = (
@@ -247,7 +241,8 @@ export type BlockDef = {
    * `block.<key>.<name>.label` / `.help`.
    */
   menu?: readonly MenuEntry[];
-  run: StmtRunner | ExprRunner;
+  /** A statement's: absent where its `flow` has no box that does an effect (`blocks.md`, Flow). */
+  run?: StmtRunner | ExprRunner;
   python(block: Stmt | Expr, ctx: EmitContext): PyLine[] | string;
   /** The block's notation with `{slot}` placeholders, the same in every locale (Notation). */
   notation(block: Stmt | Expr): string;
@@ -299,7 +294,7 @@ type StmtDef<K extends StmtType> = Omit<BlockDef, Generic | "lines" | "names" | 
   create(): TypedStmt<K>;
   names?: (block: TypedStmt<K>) => readonly [Name, ...Name[]];
   menu?: ReadonlyArray<{ name: string; create: () => TypedStmt<K> }>;
-  run(block: TypedStmt<K>, ctx: RunContext): Generator<Event, Signal, void>;
+  run?(block: TypedStmt<K>, ctx: RunContext): Generator<Event, Value | undefined, void>;
   python(block: TypedStmt<K>, ctx: EmitContext): PyLine[];
   notation(block: TypedStmt<K>): string;
   text?(block: TypedStmt<K>, slot: string): string;

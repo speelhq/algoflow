@@ -1,7 +1,7 @@
-// The `each` block definition, the loop over values, as Python's `for`: its values evaluated once,
-// then at each pass the next value stored at its target's place, found again, and a `loop` event
-// that carries the place. The application names its variable, from `i` over a range and from `x`
-// over anything else (`blocks.md`, Slots), and the block menu offers it as two loops.
+// The `each` block definition, the loop over values, as Python's `for`: a check that takes the next
+// of its values and a take that stores it at its target, which the runner walks (`blocks.md`, Flow).
+// The application names its variable, from `i` over a range and from `x` over anything else
+// (`blocks.md`, Slots), and the block menu offers it as two loops.
 import { createNodeId } from "@/lang/id";
 import type { Expr, Name } from "@/lang/types";
 import { defineStmt } from "./types";
@@ -51,19 +51,6 @@ export const each = defineStmt<"each">({
     { name: "list", create: () => createLoop(ITEM_NAMES, createEmptyDraft()) },
   ],
   create: createCountLoop,
-  *run(block, ctx) {
-    const values = yield* ctx.iterate(block.values, block);
-    for (let next = values.next(); next.done !== true; next = values.next()) {
-      // Python assigns its target at each pass, so the place is found again.
-      const ref = yield* ctx.locate(block.var, block.id);
-      ctx.save(ref, next.value);
-      yield { type: "loop", nodeId: block.id, ref, value: next.value };
-      const signal = yield* ctx.exec(block.body);
-      if (signal?.type === "break") break;
-      if (signal?.type === "return") return signal;
-    }
-    return undefined;
-  },
   python: (block, ctx) => [
     `for ${ctx.expr(block.var)} in ${ctx.slot(block, "values")}:`,
     ctx.region(block.body),

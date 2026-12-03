@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import { ast, createTestId } from "@/blocks/testing";
 import {
-  bodyStmts,
   findCondition,
   conditionOperands,
   diamondExprs,
@@ -107,21 +106,6 @@ describe("findCondition, conditionOperands, and diamondExprs", () => {
     // A condition of one operand gets no comparison's mark.
     expect(found.get(single.id)).toEqual({ stmt: branch.id, mark: "diamond" });
     expect(diamondExprs(p)).toBe(found);
-  });
-});
-
-describe("bodyStmts", () => {
-  it("lists every statement inside a statement's regions, at any depth, and skips plain statements", () => {
-    const hit = print(v("i"));
-    const miss = print(num(0));
-    const branch = if_(bin("==", v("i"), num(1)), [hit], [miss]);
-    const tail = assign("x", v("i"));
-    const loop = each("i", range(num(3)), [branch, tail]);
-    const bodies = bodyStmts(program([loop, print(v("x"))]));
-
-    expect(bodies.get(loop.id)).toEqual([branch.id, hit.id, miss.id, tail.id]);
-    expect(bodies.get(branch.id)).toEqual([hit.id, miss.id]);
-    expect([...bodies.keys()]).toEqual([loop.id, branch.id]);
   });
 });
 

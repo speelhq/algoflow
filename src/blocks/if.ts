@@ -1,6 +1,5 @@
 // The `if` block definition: `if <cond>:` … `elif`/`else:` (else omitted when empty; empty region → pass).
 import { createNodeId } from "@/lang/id";
-import { decide } from "@/runtime/condition";
 import type { Stmt } from "@/lang/types";
 import { defineStmt, type EmitContext, type PyLine } from "./types";
 import { createEmptyDraft } from "./draft";
@@ -40,10 +39,6 @@ export const ifStmt = defineStmt<"if">({
     then: [],
     else: [],
   }),
-  *run(block, ctx) {
-    const yes = yield* decide(block.cond, ctx);
-    return yield* ctx.exec(yes ? block.then : block.else);
-  },
   python: (block, ctx) => clauses(block, "if", ctx),
   notation: () => "{cond}",
   lines: [{ label: "line.condition", notation: "{cond}" }],

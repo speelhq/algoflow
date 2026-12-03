@@ -17,7 +17,7 @@ describe("expr (blocks.md)", () => {
   it("evaluates the expression for its events and discards the value", () => {
     const stmt = exprStmt(bin("<", num(1), num(2)));
     const result = runAll(program([stmt]));
-    expect(eventTypes(result.events)).toEqual(["enter", "compare"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "compare"]);
     expect(result.state.frames[0]?.vars.size).toBe(0);
   });
 

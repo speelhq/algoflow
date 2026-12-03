@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emit } from "@/python/emit";
 import { ifStmt } from "./if";
-import { ast, eventTypes, runAll, varData, hints } from "./testing";
+import { ast, eventTypes, runAll, varData, hints, countPasses } from "./testing";
 import { blockNotation } from "./registry";
 
 const { if_, assign, print, num, str, bin, v, each, range, brk, program } = ast;
@@ -53,7 +53,7 @@ describe("if (blocks.md)", () => {
   it("compare event, then only the taken branch runs", () => {
     const stmt = if_(bin("<", num(1), num(2)), [assign("x", num(1))], [assign("x", num(2))]);
     const result = runAll(program([stmt]));
-    expect(eventTypes(result.events)).toEqual(["enter", "compare", "enter", "write"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "compare", "visit", "write"]);
     expect(result.events[1]).toMatchObject({
       type: "compare",
       result: true,
@@ -64,7 +64,7 @@ describe("if (blocks.md)", () => {
   it("a condition that is no comparison ends in a compare of its own", () => {
     const cond = v("ok");
     const result = runAll(program([assign("ok", num(0)), if_(cond, [])]));
-    expect(eventTypes(result.events)).toEqual(["enter", "write", "enter", "compare"]);
+    expect(eventTypes(result.events)).toEqual(["visit", "write", "visit", "compare"]);
     expect(result.events[3]).toEqual({ type: "compare", nodeId: cond.id, result: false });
   });
 
@@ -80,7 +80,7 @@ describe("if (blocks.md)", () => {
     ]);
     const result = runAll(program([assign("last", num(-1)), loop]));
     expect(varData(result, "last")).toBe(1);
-    expect(result.done).toMatchObject({ type: "done", loops: 3 });
+    expect(countPasses(result.events)).toBe(3);
   });
 
   it("a branch with `then` as Yes and `else` as No", () => {

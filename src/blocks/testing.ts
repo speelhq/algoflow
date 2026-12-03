@@ -1,8 +1,12 @@
 // Builders and runners shared by tests. Ids are deterministic (t00000000001 …).
 import { toData } from "@/lang/data";
+import { toFlowGraph } from "@/lang/flow";
 import { dataKind } from "@/lang/kinds";
 import type {
   BinOp,
+  ChartNodeId,
+  FlowGraph,
+  Routine,
   Data,
   Expr,
   FunctionDef,
@@ -13,7 +17,7 @@ import type {
   Value,
 } from "@/lang/types";
 import { isDone } from "@/runtime/outcome";
-import { run } from "@/runtime/run";
+import { isVisited, run } from "@/runtime/run";
 import type { Done, Event, State } from "@/runtime/types";
 import { createEmptyDraft, getBlockDef } from "./registry";
 
@@ -181,7 +185,7 @@ export function evalExpr(
 ): { data: Data; value: Value; events: Event[]; done: Done } {
   const made = createProgramWithInputs(values, [ast.assign("result", expr)]);
   const result = runAll(made.program, made.inputs);
-  const events = result.events.filter((e) => e.type !== "enter" && e.type !== "write");
+  const events = result.events.filter((e) => e.type !== "visit" && e.type !== "write");
   if (result.done.type === "error")
     return { data: null, value: { t: "none" }, events, done: result.done };
   return {
@@ -192,6 +196,53 @@ export function evalExpr(
   };
 }
 
+/** The passes of the run's loops over values: each `next` that takes a value. */
+export function countPasses(events: Event[]): number {
+  return events.filter((event) => event.type === "next" && event.value !== undefined).length;
+}
+
 export function eventTypes(events: Event[]): string[] {
   return events.map((e) => e.type);
+}
+
+/** Whether a run at `from` reaches `to` along the edges of `graph`, through chart nodes it doesn't visit. */
+function isReached(graph: FlowGraph, from: ChartNodeId, to: ChartNodeId): boolean {
+  const seen = new Set<ChartNodeId>();
+  const ahead = [from];
+  for (let at = ahead.pop(); at !== undefined; at = ahead.pop()) {
+    for (const edge of graph.edges) {
+      if (edge.from !== at || seen.has(edge.to)) continue;
+      if (edge.to === to) return true;
+      seen.add(edge.to);
+      const node = graph.nodes[edge.to];
+      if (node && !isVisited(node)) ahead.push(edge.to);
+    }
+  }
+  return false;
+}
+
+/**
+ * The first visit of `events` that its frame's chart node before it doesn't reach along the edges
+ * of the routine's flow graph, as `<routine>: <from> → <to>`; undefined when every visit is
+ * reached (`interpreter.md`, Verification).
+ */
+export function findVisitOffGraph(program: Program, events: readonly Event[]): string | undefined {
+  const routines = new Map(program.functions.map((fn) => [fn.name, fn.id]));
+  const frames: Array<{ routine: Routine; at: ChartNodeId }> = [{ routine: "main", at: 0 }];
+  for (const event of events) {
+    const frame = frames.at(-1);
+    if (!frame) return "no frame";
+    const graph = toFlowGraph(program, frame.routine);
+    const end = graph.nodes.length - 1;
+    if (event.type === "call") frames.push({ routine: routines.get(event.fn) ?? event.fn, at: 0 });
+    if (event.type === "return") {
+      if (!isReached(graph, frame.at, end)) return `${frame.routine}: ${frame.at} → End`;
+      frames.pop();
+    }
+    if (event.type !== "visit") continue;
+    if (!isReached(graph, frame.at, event.node))
+      return `${frame.routine}: ${frame.at} → ${event.node}`;
+    frame.at = event.node;
+  }
+  return undefined;
 }

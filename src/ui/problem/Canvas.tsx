@@ -5,7 +5,7 @@ import { useCallback, useMemo } from "react";
 import type { Challenge } from "@/challenges";
 import { caseInputs } from "@/challenges/cases";
 import { t } from "@/i18n/t";
-import type { NodeId, Place, Program } from "@/lang/types";
+import type { ChartNodeId, NodeId, Place, Program, Routine } from "@/lang/types";
 import { useEditor } from "@/store/editor";
 import { canEdit, isRunMode, useMode, type Mode } from "@/store/mode";
 import { useProgram } from "@/store/program";
@@ -16,7 +16,7 @@ import type { Moves } from "@/ui/chart/drag";
 import { layout, type ChartLayout } from "@/ui/chart/layout";
 import { toFlowGraph } from "@/lang/flow";
 import { measureText, useFontLoads } from "@/ui/chart/measure";
-import { paint, type Paint } from "@/ui/chart/paint";
+import { toPath, type Path } from "@/ui/chart/path";
 import { PathBar } from "@/ui/chart/PathBar";
 import { Connector } from "@/ui/editor/Connector";
 import { apply } from "@/ui/editor/edits";
@@ -54,6 +54,9 @@ function SolutionBand({ challenge }: { challenge: Challenge }) {
   );
 }
 
+/** The routine whose chart the canvas draws. */
+const ROUTINE: Routine = "main";
+
 /** The driver fields the chart draws and narrates from. */
 type ShownRun = Pick<
   RunState,
@@ -61,14 +64,13 @@ type ShownRun = Pick<
   | "step"
   | "total"
   | "outcome"
-  | "lastEvent"
+  | "stepEvents"
   | "state"
   | "frame"
   | "pass"
   | "difference"
-  | "activeId"
+  | "activeNode"
   | "taken"
-  | "passed"
   | "marks"
   | "comparisons"
   | "breakpoint"
@@ -76,27 +78,27 @@ type ShownRun = Pick<
 
 /**
  * What the chart draws in run mode, and whether the run stopped on an error there; in build mode
- * the editor shows a diagnostic.
+ * the editor shows a diagnostic. The path is the shown frame's, so a chart of another routine
+ * shows none.
  */
-function useRunPaint(
+function useRunPath(
   chart: ChartLayout | null,
   program: Program,
   mode: Mode,
-): { paint?: Paint; failed: boolean } {
+): { path?: Path; failed: boolean } {
   const run: ShownRun = useRun(
     useShallow((s) => ({
       status: s.status,
       step: s.step,
       total: s.total,
       outcome: s.outcome,
-      lastEvent: s.lastEvent,
+      stepEvents: s.stepEvents,
       state: s.state,
       frame: s.frame,
       pass: s.pass,
       difference: s.difference,
-      activeId: s.activeId,
+      activeNode: s.activeNode,
       taken: s.taken,
-      passed: s.passed,
       marks: s.marks,
       comparisons: s.comparisons,
       breakpoint: s.breakpoint,
@@ -104,17 +106,16 @@ function useRunPaint(
   );
   return useMemo(() => {
     if (!chart || !isRunMode(mode)) return { failed: false };
-    const painted = paint(chart, {
+    const shown = (run.state?.frames[run.frame]?.routine ?? "main") === ROUTINE;
+    const path = toPath(chart, {
       finished: run.status === "done",
-      activeId: run.activeId,
-      lastEvent: run.lastEvent,
-      taken: run.taken,
-      passed: run.passed,
-      marks: run.marks,
-      comparisons: run.comparisons,
-      breakpoint: run.breakpoint,
+      activeNode: shown ? run.activeNode : null,
+      taken: shown ? run.taken : {},
+      marks: shown ? run.marks : {},
+      comparisons: shown ? run.comparisons : {},
+      breakpoint: run.breakpoint?.routine === ROUTINE ? run.breakpoint.node : null,
     });
-    return { paint: painted, failed: narratePosition(run, program)?.error ?? false };
+    return { path, failed: narratePosition(run, program)?.error ?? false };
   }, [chart, run, program, mode]);
 }
 
@@ -135,7 +136,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const chart = useMemo(
     () =>
       fonts
-        ? layout(program, toFlowGraph(program, "main"), {
+        ? layout(program, toFlowGraph(program, ROUTINE), {
             inputs: caseInputs(mine, caseIndex),
             measure: measureText,
           })
@@ -150,8 +151,13 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
       },
     [challenge, selectCase],
   );
-  const { paint: painted, failed } = useRunPaint(chart, mine, mode);
+  const { path, failed } = useRunPath(chart, mine, mode);
   const empty = mine.main.length === 0;
+  const selectChartNode = useCallback(
+    (owner: NodeId, node: ChartNodeId, slot?: string) =>
+      clickChartNode(owner, { routine: ROUTINE, node }, slot),
+    [],
+  );
   const flags = useMemo(() => {
     const flagged = flaggedOwners(mine, typing);
     return {
@@ -195,9 +201,9 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
           chart={chart}
           selectedId={readOnly ? null : selectedId}
           hoveredId={hoveredId}
-          onSelect={clickChartNode}
+          onSelect={selectChartNode}
           cases={readOnly ? undefined : cases}
-          paint={painted}
+          path={path}
           failed={failed}
           connector={readOnly ? undefined : connector}
           moves={readOnly ? undefined : moves}

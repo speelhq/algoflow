@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emit } from "@/python/emit";
-import { ast, runAll, varData, hints } from "./testing";
+import { ast, runAll, varData, hints, countPasses } from "./testing";
 import { blockNotation } from "./registry";
 
 const { brk, each, range, assign, num, v, while_, bool, program } = ast;
@@ -21,7 +21,7 @@ describe("break (blocks.md)", () => {
       ]),
     );
     expect(varData(result, "outer")).toBe(2);
-    expect(result.done).toMatchObject({ loops: 6 });
+    expect(countPasses(result.events)).toBe(6);
   });
 });
 

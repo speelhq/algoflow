@@ -1,6 +1,8 @@
 // Every challenge file is bundled; the list follows the plans.
 import { describe, expect, it, vi } from "vitest";
+import { findVisitOffGraph, runAll } from "@/blocks/testing";
 import { CHALLENGES, getPlanChallenges, findChallenge, PLANS, getChallengePlan } from "./index";
+import { testSeed } from "./types";
 
 describe("challenge bundle", () => {
   it("loads every challenges/*.json with id, tests, and solution; plans.json is not one", () => {
@@ -36,6 +38,15 @@ describe("challenge bundle", () => {
     } finally {
       vi.doUnmock("../../challenges/plans.json");
       vi.resetModules();
+    }
+  });
+
+  it("every visit of each solution's run is reached along its flow graph's edges", () => {
+    for (const challenge of CHALLENGES) {
+      for (const test of challenge.tests) {
+        const { events } = runAll(challenge.solution, test.inputs, testSeed(test));
+        expect(findVisitOffGraph(challenge.solution, events)).toBeUndefined();
+      }
     }
   });
 

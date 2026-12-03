@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FunctionDef } from "@/lang/types";
 import { emit } from "@/python/emit";
-import { ast, runAll, varData, hints } from "./testing";
+import { ast, runAll, varData, hints, countPasses } from "./testing";
 import { blockNotation } from "./registry";
 
 const { call, num, bin, v, assign, ret, each, range, if_, program } = ast;
@@ -33,7 +33,8 @@ describe("return (blocks.md)", () => {
       program([assign("r", call("first_even", num(5)))], { functions: [first] }),
     );
     expect(varData(result, "r")).toBe(0);
-    expect(result.done).toMatchObject({ type: "done", loops: 1 });
+    expect(result.done.type).toBe("done");
+    expect(countPasses(result.events)).toBe(1);
   });
 });
 

@@ -66,7 +66,7 @@ test.describe("FizzBuzz", () => {
       await page.getByRole("button", { name: "Skip", exact: true }).click();
       await expect(page.getByTestId("variables")).toContainText(`i ← ${pass + 1}`);
     }
-    await expect(page.getByTestId("narration")).toHaveText("Checking i % 3 == 0");
+    await expect(page.getByTestId("narration")).toHaveText("3 % 3 == 0 ? Yes");
     await page.screenshot({ path: shot("run"), animations: "disabled" });
   });
 
