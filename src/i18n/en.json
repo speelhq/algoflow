@@ -391,11 +391,11 @@
     },
     "call:len": {
       "label": "Count",
-      "help": "How many items a list or a dict holds, or characters a text holds. Example: len([4, 9, 2]) is 3."
+      "help": "How many items a list or a dict holds, or characters a text holds."
     },
     "call:sum": {
       "label": "Sum",
-      "help": "The total of the numbers in a list. Example: sum([4, 9, 2]) is 15."
+      "help": "The total of the numbers in a list."
     },
     "call:abs": {
       "label": "Absolute value",
