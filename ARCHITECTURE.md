@@ -27,6 +27,9 @@ tests.
   between `Data` and `Value`, which places lists, dicts, and objects on the
   heap (`data.ts`). `validate()` returns `Diagnostic[]` and runs after every
   edit and before every run. `walk.ts` traverses blocks by their slots.
+  `flow.ts` builds the flow graph of a routine from each block
+  definition's `flow`, and the chart is laid out from it (`language.md`,
+  Flow graph).
   `scope.ts` walks a program's statements once and
   says where each sits: its routine, the loops that hold it, and the
   variables visible there with what declares each (`language.md`, Scope,
@@ -40,8 +43,8 @@ tests.
   statement and where `migrate()` reads a program (`language.md`, Edits,
   Loop variables).
   Never change a `Program` in place: `validate()`,
-  `refusedDefinitions()`, the scopes, the index, and the kinds are
-  memoized per `Program` object, and the undo history keeps earlier
+  `refusedDefinitions()`, the scopes, the index, the kinds, and the flow
+  graphs are memoized per `Program` object, and the undo history keeps earlier
   programs. Its spec is `docs/spec/language/language.md`.
 - `src/blocks`: one block definition (`BlockDef`) per file. It owns its slots,
   `create()`, `run` (what the interpreter does), `python()` (the exact
