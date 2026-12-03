@@ -1,7 +1,9 @@
 // The chart's delegated pointer listeners, one per event on the SVG: a click selects a chart
-// node's block, and hovering a chart node with a diagnostic shows its message.
+// node's block, and hovering a chart node with a diagnostic shows its message. A touch hovers
+// nothing, so a tap on a flagged chart node shows its message in the block's editor alone.
 import { useCallback, useEffect, useState, useRef, type RefObject } from "react";
 import type { ChartNodeId, NodeId } from "@/lang/types";
+import { isHovering } from "@/ui/app/touch";
 
 /**
  * A click on a chart node that has a block, a loop's check and take included: its block, the
@@ -38,9 +40,9 @@ export function useClickToSelect(
 }
 
 /**
- * The flagged owner whose diagnostic message shows: the one whose chart node is under the
- * pointer, until the pointer has left both that chart node and the message for 250 ms. The
- * message's own pointer events call `hover` with its owner, or with null when the pointer leaves.
+ * The flagged owner whose diagnostic message shows: the one whose chart node is under a mouse or
+ * a pen, until it has left both that chart node and the message for 250 ms. The message's own
+ * pointer events call `hover` with its owner, or with null when the pointer leaves.
  */
 export function useHoverMessage(
   svg: RefObject<SVGSVGElement | null>,
@@ -57,16 +59,19 @@ export function useHoverMessage(
   useEffect(() => {
     const element = svg.current;
     if (!element || !owners) return;
-    const handleMouseOver = (event: MouseEvent) => {
+    const handlePointerOver = (event: PointerEvent) => {
+      if (!isHovering(event)) return;
       const found = findBlock(findTargetElement(event));
       hover(found && owners.has(found) ? found : null);
     };
-    const handleMouseLeave = () => hover(null);
-    element.addEventListener("mouseover", handleMouseOver);
-    element.addEventListener("mouseleave", handleMouseLeave);
+    const handlePointerLeave = (event: PointerEvent) => {
+      if (isHovering(event)) hover(null);
+    };
+    element.addEventListener("pointerover", handlePointerOver);
+    element.addEventListener("pointerleave", handlePointerLeave);
     return () => {
-      element.removeEventListener("mouseover", handleMouseOver);
-      element.removeEventListener("mouseleave", handleMouseLeave);
+      element.removeEventListener("pointerover", handlePointerOver);
+      element.removeEventListener("pointerleave", handlePointerLeave);
     };
   }, [svg, owners, hover]);
   const messageOwner = owners && owner !== null && owners.has(owner) ? owner : null;

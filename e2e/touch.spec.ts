@@ -2,7 +2,7 @@
 // emulation, driven through the DevTools protocol, because Playwright's touchscreen only taps.
 import type { CDPSession, Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { readSolution, seedProgram, seedProgress } from "./seed";
+import { createDeclareFirstProgram, readSolution, seedProgram, seedProgress } from "./seed";
 
 test.use({ viewport: { width: 1133, height: 650 }, hasTouch: true });
 
@@ -35,10 +35,50 @@ async function longPress(page: Page, cdp: CDPSession, at: Point): Promise<void> 
   await touch(cdp, "touchEnd", []);
 }
 
+/** A finger moved from `from` to `to` in `steps`, without lifting. */
+async function moveFinger(cdp: CDPSession, from: Point, to: Point, steps: number): Promise<void> {
+  for (let step = 1; step <= steps; step++) {
+    const x = from.x + ((to.x - from.x) * step) / steps;
+    const y = from.y + ((to.y - from.y) * step) / steps;
+    await touch(cdp, "touchMove", [{ x, y }]);
+    // A frame between moves, as a finger's moves come.
+    await new Promise((resolve) => setTimeout(resolve, 16));
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
+});
+
+test("a touch drag on a chart node scrolls the chart, and after a long press moves its block", async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page);
+  const scroll = page.getByTestId("chart-scroll");
+  // `print("FizzBuzz")`, which the canvas shows at 1133 × 650 without a scroll.
+  const block = page.locator('[data-block="fzb-prfb-001"][data-part="stmt"]');
+  const from = await centerOf(page, block);
+  await touch(cdp, "touchStart", [from]);
+  await moveFinger(cdp, from, { x: from.x, y: from.y - 120 }, 8);
+  await touch(cdp, "touchEnd", []);
+  await expect(page.getByTestId("drag-ghost")).toHaveCount(0);
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  await scroll.evaluate((element) => element.scrollTo({ top: 0, behavior: "instant" }));
+  await page.getByTestId("tab-python").click();
+  const held = await centerOf(page, block);
+  const to = await centerOf(
+    page,
+    page.locator('[data-testid="connector"][data-place="main/main/0"]'),
+  );
+  await touch(cdp, "touchStart", [held]);
+  await page.waitForTimeout(700);
+  await moveFinger(cdp, held, to, 12);
+  await expect(page.getByTestId("drag-ghost")).toBeVisible();
+  await touch(cdp, "touchEnd", []);
+  await expect(page.getByTestId("python-line").nth(1)).toHaveText('2print("FizzBuzz")');
 });
 
 test("a long press on a block menu's entry shows its help and inserts nothing", async ({
@@ -89,4 +129,20 @@ test("a long press on Speed shows its name and opens no menu; on a disabled Step
   await longPress(page, cdp, await centerOf(page, page.getByTestId("speed")));
   await expect(tip).toHaveText("Speed");
   await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("a tap on a flagged chart node shows its message and fix in the editor, with no hover card", async ({
+  page,
+}) => {
+  // The seed written last wins, on a load after the one that `beforeEach` made.
+  await seedProgram(page, "fizzbuzz", createDeclareFirstProgram());
+  await page.reload();
+  // On the box, outside its slot, so the editor opens with no field being typed in.
+  await page
+    .locator('[data-block="dgn-prnt-001"][data-part="stmt"]')
+    .tap({ position: { x: 8, y: 20 } });
+  const editor = page.getByTestId("block-editor");
+  await expect(editor).toContainText("Give total a value before the if or loop");
+  await expect(editor.getByRole("button", { name: "Give total a value before it" })).toBeVisible();
+  await expect(page.getByTestId("diagnostic-message")).toHaveCount(0);
 });
