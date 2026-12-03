@@ -122,7 +122,7 @@
     "example": "Example",
     "exampleOutput": "Output",
     "exampleVariables": "Variables",
-    "fold": "… {n} more",
+    "fold": "{n} more lines",
     "cases": "Cases used by Submit",
     "hints": {
       "label": "Hints",

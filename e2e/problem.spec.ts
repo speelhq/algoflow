@@ -18,7 +18,8 @@ test.describe("Problem page", () => {
     const example = page.getByTestId("example");
     await expect(example).toContainText("Input n ← 15");
     await expect(example).toContainText("Buzz");
-    await expect(example).toContainText("… 10 more");
+    await expect(example).toContainText("10 more lines");
+    await expect(example).not.toContainText("…");
     await expect(example).not.toContainText("FizzBuzz");
     await expect(page.getByTestId("cases")).toHaveText("n ← 15 · n ← 1 · n ← 3");
   });
