@@ -390,9 +390,11 @@ edge. A branch's `No` connector stands on the row of its `Yes`
 connector, on the part of the `No` edge that runs down.
 
 Clicking a connector opens the block menu (`editor.md`, Block menu) and
-inserts the chosen block at that edge. A palette was rejected, because
-it makes a beginner survey a vocabulary before writing, while a `+`
-where the block goes keeps attention on the chart.
+inserts the chosen block at that edge. A connector takes taps 44 px
+across, drawn at its present size, because Apple's Human Interface
+Guidelines ask for touch targets of 44 pt. A palette was rejected,
+because it makes a beginner survey a vocabulary before writing, while a
+`+` where the block goes keeps attention on the chart.
 
 While `main` has no statement, its one connector carries the label
 `Add your first block` beside it, clear of the edge.
@@ -430,17 +432,23 @@ wrong.
 ### Dragging
 
 The learner may drag a block onto a `+` connector, within or across
-regions, as one edit. The chart refuses a drop that produces
-`E_BREAK_OUTSIDE` or `E_RETURN_OUTSIDE`, with a tooltip that holds that
-message (`pages.md`, Messages). The connectors inside the dragged block
-accept no drop and show no message, because nothing a learner could
-change makes that drop valid.
+regions, as one edit. A touch drag on a chart node starts after a long
+press (`pages.md`, Touch), and any other touch drag on the canvas
+scrolls it. Starting a touch drag at the first move, as a mouse drag
+starts, was rejected, because a chart full of chart nodes would then
+leave a finger little room to scroll. The chart refuses a drop that
+produces `E_BREAK_OUTSIDE` or `E_RETURN_OUTSIDE`, with a tooltip that
+holds that message (`pages.md`, Messages). The connectors inside the
+dragged block accept no drop and show no message, because nothing a
+learner could change makes that drop valid.
 
 ### Diagnostics
 
 A chart node with a diagnostic shows a red dot. Hovering the chart node
-shows the message and, when `fix` is set, a button that applies the fix.
-Its block's editor shows the same message and button at its top.
+with a mouse shows the message and, when `fix` is set, a button that
+applies the fix. Its block's editor shows the same message and button at
+its top, so a tap, which selects the block and opens its editor, shows
+them by touch.
 
 A chart node shows no dot, and its block's editor no message at its top,
 for a diagnostic of what the learner hasn't finished, because a block
@@ -488,7 +496,8 @@ looking at the part of the chart they zoomed, and the offsets would move
 it out of view.
 
 Ctrl with the wheel over the chart zooms the chart about the pointer,
-within 25 % and 200 %, and doesn't zoom the page.
+within 25 % and 200 %, and doesn't zoom the page. A pinch over the chart
+zooms it about the pinch's center in the same way.
 
 The pointer's point, or the canvas's center, keeps its place only along
 an axis that scrolls at the new scale. A chart narrower than the canvas

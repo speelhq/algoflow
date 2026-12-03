@@ -20,8 +20,12 @@ modules in the repository rather than in the application.
 
 ### Viewport
 
-The application targets desktop browsers with a viewport 1280 px wide or
-more. In a narrower viewport it shows `app.desktopOnly` and no editor.
+The application targets viewports 1024 px wide or more, worked by mouse
+and keyboard or by touch, with the iPad mini in landscape (1133 px) as
+the smallest reference. The bound sits below the iPad mini so that every
+current iPad in landscape passes, while an iPad in portrait and a phone
+stay below it. In a narrower viewport the application shows
+`app.tooNarrow` and no editor.
 
 ### Language
 

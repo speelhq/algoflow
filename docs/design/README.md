@@ -36,6 +36,7 @@ The Design artifact holds these pages:
 | `Block editor lines` | the block editor's lines, one per statement block definition |
 | `Chart branches`     | the chart's branches and conditions, in build mode and in run mode |
 | `Loops and steps`    | the loop over values, its check and take, and a step as one visit of a chart node |
+| `Touch`              | a long press that shows a block menu entry's help or an icon's name, and today's touch targets beside 44 px |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
