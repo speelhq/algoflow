@@ -96,6 +96,7 @@ a screenshot can be laid beside its design.
 | 4E Build: after a list, what can be done with it               | `editor-list.png`        | `editor.md`, Value list; `blocks.md`, Value list entries |
 | 4F Build: an unnamed check, then And or Or                     | `editor-check.png`       | `chart.md`, Shapes; `editor.md`, Value list; `blocks.md`, Notation |
 | 4G Build: set one item of a list                               | `editor-item.png`        | `editor.md`, Value list; Name list; Explanation line |
+| 4H Build: typing over a name offers Rename beside New variable |                          | `editor.md`, Name list, Renaming a variable; Explanation line |
 | 6 Submit: Wrong Answer, and a way to the cause                 | `wrong.png`              | `run.md`, Submission |
 | 7 Submit: Accepted, with what comes next                       | `accepted.png`           | `run.md`, Submission |
 | 8 Solution: read-only in the canvas                            | `solution.png`           | `pages.md`, Problem tab |

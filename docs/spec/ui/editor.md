@@ -633,6 +633,34 @@ line matches a name (Value line, Words). It also offers a typed name that
 it doesn't hold and that `language.md`, Identifiers, allows, as
 `New variable <name>`.
 
+### Renaming a variable
+
+When the learner types a name over the variable that the target names,
+and another statement of the routine reads or assigns that variable, the
+name list offers `Rename <old> to <new>` after the rows that change the
+target alone. For example: typing `s` over `total` in `total ← 0` on
+`sum-to-n` offers `New variable s` and `Rename total to s`.
+
+The row shows the number of statements that the rename changes, this one
+included. For example: `Rename total to s` changes two statements on
+`sum-to-n`.
+
+Choosing `Rename <old> to <new>` renames the variable (`language.md`,
+Edits, Renaming), as one undoable edit.
+
+Choosing any other row changes the target alone, so the assignment then
+stores into another variable.
+
+The name list leaves the row out when `language.md`, Edits, Renaming,
+doesn't allow the rename, such as for an input or a new name that the
+rename refuses.
+
+The rename is offered where the learner types over a name, because a
+learner who changes one assignment leaves the variable's other uses
+reading a variable with no value. A separate `Rename <name>…` command was
+rejected, because a learner who doesn't find it still types over the name
+and changes one assignment.
+
 ## Captions
 
 Every statement block may carry a caption in the learner's own words
@@ -673,6 +701,7 @@ list highlights or the caret is in:
 | an input of the problem | its kind (`editor.explain.input`) |
 | a parameter | `editor.explain.parameter` |
 | a name set nowhere yet | that choosing it makes a new variable that gets its value there (`editor.explain.newVariable`) |
+| `Rename <old> to <new>` | that it renames `<old>` to `<new>` wherever the routine uses it, with the other statements that it changes |
 | any other variable | its name with its kind and the statement that first gives it a value (`A number variable. It first gets a value in: i ← 1.`, `editor.explain.variablePlain` when it has no kind) |
 | inside an operation's slot, read from the text before the caret as the value list reads it (Value list) | the operation's name (the entry offered after the kind of the value in its first slot, `Join with another list` for `+` after a list) and its notation with every slot as the text in it, parenthesized as the chart parenthesizes it, a slot with no text as its hint (`blocks.md`, Notation, Drawing), and the slot the caret is in underlined (`dp[value]`, its `value` underlined) |
 | a draft that `Run` or `Submit` led to | its error's message (Value line, Drafts) |
