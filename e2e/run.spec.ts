@@ -142,9 +142,19 @@ test.describe("running FizzBuzz", () => {
       const button = bar.getByRole("button", { name, exact: true });
       await expect(button).toBeDisabled();
       // The tooltip is on the button's wrapper, because a disabled button takes no pointer.
-      await expect(button.locator("xpath=..")).toHaveAttribute("title", "Run the program first");
+      await button.locator("xpath=..").hover();
+      await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
+        "Run the program first",
+      );
+      await page.mouse.move(0, 0);
+      await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
     }
-    await expect(bar.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+    const run = bar.getByRole("button", { name: "Run", exact: true });
+    await expect(run).toBeEnabled();
+    // Run shows its name, so it has no tooltip.
+    await run.hover();
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
   });
 
   test("the play button stays in place when a run starts, and the chart starts below the run bar", async ({

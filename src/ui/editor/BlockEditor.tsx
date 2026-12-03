@@ -25,6 +25,7 @@ import { getBlockDef, registryKey } from "@/blocks/registry";
 import { useEditor } from "@/store/editor";
 import { useProgram } from "@/store/program";
 import { slotSpans } from "@/ui/chart/text";
+import { Tip } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
 import { Popover } from "@/ui/primitives/popover";
 import { DiagnosticMessage, editorDiagnostics, ledDraft } from "./diagnostics";
@@ -377,26 +378,40 @@ function Body(props: {
           {t("editor.caption.label")}
         </label>
         <CaptionField id={captionId} stmt={stmt} />
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={t("editor.duplicate")}
-          title={t("editor.duplicate")}
-          onClick={() => apply((p) => duplicateStmt(p, stmt.id))}
+        <Tip
+          content={t("editor.duplicate")}
+          side="bottom"
+          sideOffset={4}
+          longPress
+          trigger={
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t("editor.duplicate")}
+              onClick={() => apply((p) => duplicateStmt(p, stmt.id))}
+            />
+          }
         >
           <Copy />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={t("editor.delete")}
-          title={t("editor.delete")}
-          onClick={() => {
-            if (apply((p) => removeStmt(p, stmt.id))) select(null);
-          }}
+        </Tip>
+        <Tip
+          content={t("editor.delete")}
+          side="bottom"
+          sideOffset={4}
+          longPress
+          trigger={
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t("editor.delete")}
+              onClick={() => {
+                if (apply((p) => removeStmt(p, stmt.id))) select(null);
+              }}
+            />
+          }
         >
           <Trash2 />
-        </Button>
+        </Tip>
       </div>
       {lines.length > 0 && (
         <div

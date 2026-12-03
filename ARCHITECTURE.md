@@ -101,7 +101,9 @@ tests.
   a route's program before it notifies React, so a page never renders with
   the previous page's program. The panel's resize handle is the app's own
   `ResizeHandle.tsx` rather than `react-resizable-panels`, which works in
-  percentages where the spec gives sizes in pixels. Its spec is
+  percentages where the spec gives sizes in pixels. `touch.tsx` holds
+  the long press and `Tip`, the tooltip that a long press shows as hover
+  does, which the other folders of `src/ui` use. Its spec is
   `docs/spec/ui/pages.md`.
 - The rest of `src/ui`: React components, each following the spec of its
   part:

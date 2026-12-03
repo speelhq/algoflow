@@ -96,6 +96,23 @@ test.describe("FizzBuzz", () => {
     await page.screenshot({ path: shot("block-menu"), animations: "disabled" });
   });
 
+  test("Block menu with an entry's help", async ({ page }) => {
+    await page.goto("/#/p/fizzbuzz");
+    await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
+    await page.locator('[data-entry="print"]').hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
+    await page.screenshot({ path: shot("block-menu-help"), animations: "disabled" });
+  });
+
+  test("Run bar with Step's tooltip", async ({ page }) => {
+    await page.goto("/#/p/fizzbuzz");
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Step", exact: true }).hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
+    await page.screenshot({ path: shot("run-tooltip"), animations: "disabled" });
+  });
+
   test("Input chart node's menu", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
     await page.getByTestId("input-chart-node").click();
