@@ -3,9 +3,9 @@
 A page is one screen of the application, addressed by a hash route.
 This file states the pages and their routes, the layout of the Problem
 page, the modes, Help and `⋯`, the Problems page, the Playground page,
-the panel and its tabs, the first launch, the keyboard, the messages,
-the catalogs and the Japanese texts, how a value is written on one
-line, the typefaces, and the verification.
+the panel and its tabs, the first launch, the keyboard, touch, the
+messages, the catalogs and the Japanese texts, how a value is written on
+one line, the typefaces, and the verification.
 
 ## Pages and routes
 
@@ -467,6 +467,23 @@ A Problem page and a Playground program answer these keys:
 | ↑, ↓                         | move the highlight in the editor's list (`editor.md`, Value list) |
 | ←, →                         | previous, next character of a value line's text, and at its ends the previous, next field of the lines (`editor.md`, Value line, Keys) |
 | Enter                        | choose the highlighted entry, and in a target's line, when it leaves a target, go to the next field (`editor.md`, Targets); else close the editor, keeping the selection |
+
+## Touch
+
+Every action that a mouse takes has a way by touch that needs no hover,
+because a touch screen has no hover.
+
+A long press is a touch held for 500 ms without moving, because iPadOS
+recognizes a long press after 0.5 s by default.
+
+A long press on an icon button, such as `Step` or `Duplicate`, shows the
+name that hovering it shows, and lifting the finger then presses
+nothing. The name shows on a long press, because the Material and
+Windows design guidelines show a tooltip on a long press.
+
+The handle between the panel and the canvas takes touches 44 px across,
+drawn at its present width, because Apple's Human Interface Guidelines
+ask for touch targets of 44 pt.
 
 ## Messages
 

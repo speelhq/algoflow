@@ -15,6 +15,11 @@ authoring work.
 
 Enter in the search inserts the first entry that isn't disabled.
 
+Hovering an entry with a mouse, or a long press on it (`pages.md`,
+Touch), shows its help beside the menu. Lifting the finger after a long
+press inserts nothing. Showing the help under every entry was rejected,
+because it makes the menu about twice as long.
+
 A search that finds no entry reads `menu.empty`.
 
 A statement block definition has `shape: "stmt"` or is a method

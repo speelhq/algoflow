@@ -89,7 +89,8 @@ doesn't end the run.
 `Stop` returns to build mode.
 
 `Back`, `Step`, `Step over`, and `Skip` are icons, and their tooltips
-give their names and keys (`pages.md`, Keyboard).
+give their names and keys (`pages.md`, Keyboard). A long press shows the
+same tooltip (`pages.md`, Touch).
 
 The `run.*` labels hold no symbol, because the run bar draws each
 control's symbol as an icon.
@@ -101,7 +102,9 @@ alone, was rejected, because the play button would then either float
 away from the chart's right edge or move when a run starts.
 
 A disabled button's tooltip says why it can't act, because a disabled
-button gives no reason.
+button gives no reason. The tooltip shows on hover only. Showing it on a
+tap or a long press was rejected, because nothing on a disabled button
+tells a learner that it answers a touch.
 
 In run mode, a second row holds the position bar, which the learner can
 drag to any step, and `step k of N`. The run bar keeps its top edge, so

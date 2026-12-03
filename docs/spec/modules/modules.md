@@ -213,7 +213,7 @@ was rejected because the program page would then need a second mode,
 where an edit changes a module that every program using it shares.
 
 The second window is a tab, because two tiled windows would each be
-narrower than 1280 px (`scope.md`, Product).
+narrower than 1024 px (`scope.md`, Product).
 
 ## Cases
 
