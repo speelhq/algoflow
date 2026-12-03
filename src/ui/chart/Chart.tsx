@@ -38,7 +38,7 @@ import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
 import { useHoverMessage, useClickToSelect, type OnSelect } from "./pointer";
 import { useDragToScroll, useEditorRoom, useScrollToCurrent } from "./scroll";
-import { useWheelZoom, useZoom, type Zoom } from "./zoom";
+import { usePinchZoom, useWheelZoom, useZoom, type Zoom } from "./zoom";
 
 /** Margin around the chart, in chart units. */
 const PAD = 24;
@@ -565,6 +565,7 @@ export function Chart(props: Props) {
   const width = paddedSize.width * scale;
   const height = paddedSize.height * scale;
   useWheelZoom(area, scroller, zoom.zoomAbout);
+  usePinchZoom(area, scroller, zoom.zoomAbout);
   const editorRoom = useEditorRoom(scroller, {
     canvasWidth,
     contentWidth: offset + width,
@@ -614,8 +615,9 @@ export function Chart(props: Props) {
         <ChartFrame overlay={overlay} bar={bar} zoom={zoom} areaRef={area} overlayRef={overlayRef}>
           <div
             ref={scroller}
-            className="absolute inset-0 overflow-auto [scrollbar-gutter:stable]"
+            className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto [scrollbar-gutter:stable]"
             // A run's current chart node scrolls into view below the margin, clear of the run bar.
+            // A pinch zooms the chart rather than the page (`usePinchZoom()`).
             style={{ scrollPaddingTop: top }}
             data-testid="chart-scroll"
           >

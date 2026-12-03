@@ -131,6 +131,33 @@ test("a long press on Speed shows its name and opens no menu; on a disabled Step
   await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
+test("a pinch over the chart zooms it and not the page", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const center = await centerOf(page, page.getByTestId("chart-scroll"));
+  const fingers = (gap: number): Point[] => [
+    { x: center.x - gap, y: center.y },
+    { x: center.x + gap, y: center.y },
+  ];
+  await touch(cdp, "touchStart", fingers(50));
+  for (const gap of [60, 70, 80, 90, 100]) await touch(cdp, "touchMove", fingers(gap));
+  await touch(cdp, "touchEnd", []);
+  await expect(page.getByTestId("zoom")).toContainText("200%");
+  expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+});
+
+test("two fingers held on a chart node pinch the chart and drag no block", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const at = await centerOf(page, page.locator('[data-block="fzb-prfb-001"][data-part="stmt"]'));
+  const fingers = (gap: number): Point[] => [at, { x: at.x + gap, y: at.y }];
+  await touch(cdp, "touchStart", [at]);
+  await touch(cdp, "touchStart", fingers(40));
+  await page.waitForTimeout(700);
+  for (const gap of [60, 80]) await touch(cdp, "touchMove", fingers(gap));
+  await expect(page.getByTestId("drag-ghost")).toHaveCount(0);
+  await touch(cdp, "touchEnd", []);
+  await expect(page.getByTestId("zoom")).not.toContainText("100%");
+});
+
 test("a tap on a flagged chart node shows its message and fix in the editor, with no hover card", async ({
   page,
 }) => {
