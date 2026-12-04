@@ -281,7 +281,10 @@ test("a list is typed, its item read, and one item set in the target's line", as
   // After a list, the list offers what can be done with it.
   const list = editor(page).getByTestId("value-list");
   await expect(list.locator('section[aria-label="Items"]')).toContainText("Item at a position");
-  await expect(list.locator('section[aria-label="Items"]')).toContainText("Count");
+  // A row writes what it inserts, with its name beside it.
+  const count = list.locator('[data-row="e:call:len"]');
+  await expect(count).toContainText("len([4,9,2,7])");
+  await expect(count).toContainText("Number of items");
   await page.keyboard.press("Enter");
   await expect(chart(page)).toContainText("nums ← [4, 9, 2, 7]");
 
@@ -297,7 +300,7 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await insert(page, "main/main/2", "assign");
   await keys(page, "nums ");
   await expect(list).toHaveText(/Item at a position/);
-  await expect(list).not.toContainText("Count");
+  await expect(list).not.toContainText("Number of items");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(chart(page)).toContainText("nums[] ← value");
@@ -313,6 +316,26 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   await expect(page.getByTestId("variables")).toContainText("nums ← [9, 9, 2, 7]");
   await expect(page.getByTestId("variables")).toContainText("x ← 9");
+});
+
+test("`Show all` is the value list's last row, reached and chosen by keys", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-showallkey01";
+  await seedProgram(page, id, { ...createStoredProgram([]), title: "Show all" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+
+  await insert(page, "main/main/0", "assign");
+  await keys(page, "n");
+  await page.keyboard.press("Enter");
+  const list = editor(page).getByTestId("value-list");
+  // Where a value is expected, an entry that takes a value is offered only by `Show all`.
+  await expect(list).not.toContainText("Number of items");
+  await page.keyboard.press("ArrowUp");
+  await expect(list.locator('[data-row="show-all"]')).toHaveClass(/bg-selection/);
+  await page.keyboard.press("Enter");
+  await expect(list.locator('[data-row="show-all"]')).toHaveCount(0);
+  await expect(list.locator('[data-row="e:call:len"]')).toContainText("len(value)");
 });
 
 test("an item target is typed by keys alone, as the chart writes it", async ({ page }) => {

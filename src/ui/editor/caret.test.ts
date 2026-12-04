@@ -11,6 +11,7 @@ import {
   caretSections,
   choose,
   readCaret,
+  rowForm,
   choiceLine,
   wordAt,
   type TextLine,
@@ -167,13 +168,37 @@ describe("the value list (editor.md, Value list)", () => {
     expect(caretSections(textLine("nums.co"), ctx, true)).toEqual([]);
     expect(caretMatches(textLine("nums.co"), ctx)).toEqual([]);
     expect(caretOffersAll(textLine("nums."), ctx)).toBe(false);
-    expect(choose(textLine("nums."), entry("Count"), ctx.kinds)).toBeUndefined();
+    expect(choose(textLine("nums."), entry("Number of items"), ctx.kinds)).toBeUndefined();
+  });
+});
+
+describe("a row's form (editor.md, Value list)", () => {
+  /** The form a row shows, each hint in brackets. */
+  const form = (typed: string, row: Row) => {
+    const line = textLine(typed);
+    const place = readCaret(line, ctx.kinds);
+    if (place.place === "text" || place.place === "none") throw new Error(typed);
+    if (row.type !== "entry" && row.type !== "parentheses") throw new Error(row.type);
+    return rowForm(line, place, row)
+      .map((span) => (span.hint ? `[${span.text}]` : span.text))
+      .join("");
+  };
+
+  it("writes what the choice writes, each slot it doesn't fill as its hint", () => {
+    expect(form("nums ", entry("Number of items"))).toBe("len(nums)");
+    expect(form("", entry("Not"))).toBe("not [value]");
+    expect(form("", { type: "parentheses" })).toBe("([value])");
+    expect(form("total ", entry("Add"))).toBe("total + [value]");
+    expect(form("i + nums ", entry("Item at a position"))).toBe("nums[[value]]");
+    expect(form("", entry("Random whole number"))).toBe("random.randint([value], [value])");
+    // A text that holds nothing is written empty, as the choice writes it.
+    expect(form("", entry("Text"))).toBe('""');
   });
 });
 
 describe("choosing (editor.md, Value list, Choosing)", () => {
   it("writes each example of the spec, with the caret where it puts it", () => {
-    expect(lineAfterChoice(textLine("nums "), entry("Count"))).toBe("len(nums)|");
+    expect(lineAfterChoice(textLine("nums "), entry("Number of items"))).toBe("len(nums)|");
     expect(lineAfterChoice(textLine("total "), entry("Add"))).toBe("total + |");
     expect(lineAfterChoice(textLine("nums "), entry("Item at a position"))).toBe("nums[|]");
     expect(lineAfterChoice(textLine(""), entry("Random whole number"))).toBe("random.randint(|)");
@@ -211,7 +236,7 @@ describe("choosing (editor.md, Value list, Choosing)", () => {
   });
 
   it("keeps the value it takes as typed, a `$` included", () => {
-    expect(lineAfterChoice(textLine(`"a$'b" `), entry("Count"))).toBe(`len("a$'b")|`);
+    expect(lineAfterChoice(textLine(`"a$'b" `), entry("Number of items"))).toBe(`len("a$'b")|`);
     expect(lineAfterChoice(textLine('"p$$q" '), entry("Add"))).toBe('"p$$q" + |');
   });
 

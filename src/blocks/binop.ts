@@ -175,7 +175,6 @@ export const binop = defineExpr<"binop">({
       group: "conditions",
       on: ["truefalse"],
       preset: { op: "and" },
-      symbol: "and",
       typed: "and",
     },
     {
@@ -183,7 +182,6 @@ export const binop = defineExpr<"binop">({
       group: "conditions",
       on: ["truefalse"],
       preset: { op: "or" },
-      symbol: "or",
       typed: "or",
     },
     {
@@ -191,7 +189,6 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number", "text"],
       preset: { op: "+" },
-      symbol: "+",
       typed: "+",
     },
     {
@@ -199,7 +196,6 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number"],
       preset: { op: "-" },
-      symbol: "-",
       typed: "-",
     },
     {
@@ -207,7 +203,6 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number"],
       preset: { op: "*" },
-      symbol: "*",
       typed: "*",
     },
     {
@@ -215,7 +210,6 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number"],
       preset: { op: "/" },
-      symbol: "/",
       typed: "/",
     },
     {
@@ -223,7 +217,6 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number"],
       preset: { op: "%" },
-      symbol: "%",
       typed: "%",
     },
     {
@@ -231,7 +224,6 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number"],
       preset: { op: "//" },
-      symbol: "//",
       typed: "//",
     },
     {
@@ -239,16 +231,15 @@ export const binop = defineExpr<"binop">({
       group: "calculate",
       on: ["number"],
       preset: { op: "**" },
-      symbol: "**",
       typed: "**",
     },
-    { name: "join", group: "items", on: ["list"], preset: { op: "+" }, symbol: "+" },
-    { name: "eq", group: "compare", on: KINDS, preset: { op: "==" }, symbol: "==", typed: "==" },
-    { name: "ne", group: "compare", on: KINDS, preset: { op: "!=" }, symbol: "!=", typed: "!=" },
-    { name: "lt", group: "compare", on: ORDERED, preset: { op: "<" }, symbol: "<", typed: "<" },
-    { name: "le", group: "compare", on: ORDERED, preset: { op: "<=" }, symbol: "<=", typed: "<=" },
-    { name: "gt", group: "compare", on: ORDERED, preset: { op: ">" }, symbol: ">", typed: ">" },
-    { name: "ge", group: "compare", on: ORDERED, preset: { op: ">=" }, symbol: ">=", typed: ">=" },
-    { name: "in", group: "compare", on: KINDS, preset: { op: "in" }, symbol: "in", typed: "in" },
+    { name: "join", group: "items", on: ["list"], preset: { op: "+" } },
+    { name: "eq", group: "compare", on: KINDS, preset: { op: "==" }, typed: "==" },
+    { name: "ne", group: "compare", on: KINDS, preset: { op: "!=" }, typed: "!=" },
+    { name: "lt", group: "compare", on: ORDERED, preset: { op: "<" }, typed: "<" },
+    { name: "le", group: "compare", on: ORDERED, preset: { op: "<=" }, typed: "<=" },
+    { name: "gt", group: "compare", on: ORDERED, preset: { op: ">" }, typed: ">" },
+    { name: "ge", group: "compare", on: ORDERED, preset: { op: ">=" }, typed: ">=" },
+    { name: "in", group: "compare", on: KINDS, preset: { op: "in" }, typed: "in" },
   ],
 });

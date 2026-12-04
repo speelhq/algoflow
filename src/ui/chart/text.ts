@@ -68,7 +68,7 @@ export function joinSpans(spans: readonly NotationSpan[]): string {
 }
 
 /** The hint of an expression's slot that no call of the program's function names (`blocks.md`, Notation, Drawing). */
-const VALUE_HINT = "value";
+export const VALUE_HINT = "value";
 
 /** The `hint` that slot `slot` of a statement declares; every expression slot of one declares one. */
 export function slotHint(stmt: Block, slot: string): string {

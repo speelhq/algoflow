@@ -5,7 +5,14 @@ import type { Name } from "@/lang/types";
 import type { ListItem, ListSection } from "./EditorList";
 import { functionLabel, kindName } from "./explain";
 import { listRows, type LineContext, type ListGroup, type Row } from "./choices";
-import { caretSections } from "./caret";
+import {
+  caretOffersAll,
+  caretSections,
+  readCaret,
+  rowForm,
+  type CaretPlace,
+  type TextLine,
+} from "./caret";
 import type { Session } from "./session";
 
 /** A variable's kind as the lists name it. */
@@ -14,7 +21,16 @@ function variableKind(kinds: Kinds, name: Name): string | undefined {
   return kind && kindName(kind);
 }
 
-function rowItem(row: Row, index: number, kinds: Kinds): ListItem {
+/** Where the list reads its rows: a value is expected, or after a value. */
+type ListPlace = Extract<CaretPlace, { place: "expected" | "after" }>;
+
+function rowItem(
+  row: Row,
+  index: number,
+  kinds: Kinds,
+  line: TextLine,
+  place: ListPlace,
+): ListItem {
   switch (row.type) {
     case "variable":
       return {
@@ -33,34 +49,46 @@ function rowItem(row: Row, index: number, kinds: Kinds): ListItem {
     case "entry":
       return {
         key: `e:${row.entry.id}`,
-        label: [{ text: row.entry.label }],
-        ...(row.entry.declared.symbol ? { symbol: row.entry.declared.symbol } : {}),
+        label: rowForm(line, place, row),
+        code: true,
+        note: row.entry.label,
       };
     case "function":
       return { key: `f:${row.fn.name}`, label: functionLabel(row.fn), code: true };
     case "parentheses":
       return {
         key: "parentheses",
-        label: [{ text: t("editor.parentheses.label") }],
-        symbol: t("editor.parentheses.symbol"),
+        label: rowForm(line, place, row),
+        code: true,
+        note: t("editor.parentheses.label"),
       };
   }
 }
 
-/** The rows of the focused value line's list, and its sections as drawn. */
-export function valueList(
-  session: Session,
-  ctx: LineContext,
-): { rows: Row[]; sections: ListSection[] } {
+/**
+ * The focused value line's list: its rows, its sections as drawn, and whether `Show all` follows
+ * them as its last row (`editor.md`, Value list).
+ */
+export type ValueList = { rows: Row[]; sections: ListSection[]; offersAll: boolean };
+
+/** The focused value line's list. */
+export function valueList(session: Session, ctx: LineContext): ValueList {
   const { line } = session;
-  if (!line) return { rows: [], sections: [] };
+  const none: ValueList = { rows: [], sections: [], offersAll: false };
+  if (!line) return none;
+  const place = readCaret(line, ctx.kinds);
+  if (place.place === "text" || place.place === "none") return none;
   const listed = caretSections(line, ctx, session.all);
   let index = 0;
   const sections = listed.map((section) => ({
     title: listTitle(section.group),
-    items: section.rows.map((row) => rowItem(row, (index += 1), ctx.kinds)),
+    items: section.rows.map((row) => rowItem(row, (index += 1), ctx.kinds, line, place)),
   }));
-  return { rows: listRows(listed), sections };
+  return {
+    rows: listRows(listed),
+    sections,
+    offersAll: !session.all && caretOffersAll(line, ctx),
+  };
 }
 
 /** The titles of the name list's groups (`editor.md`, Name list). */

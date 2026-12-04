@@ -54,7 +54,7 @@ import {
   type Field,
   type FieldValue,
 } from "./fields";
-import { caretMatches, caretOffersAll, readCaret, wordAt } from "./caret";
+import { caretMatches, readCaret, wordAt } from "./caret";
 import { callableFunctions, type LineContext } from "./choices";
 import { CaptionField } from "./CaptionField";
 import { isCompositionKey } from "./composition";
@@ -72,6 +72,7 @@ import {
   sessionWord,
   shownHighlight,
   showAll,
+  listCount,
   valueKey,
   NO_FIELD,
   type After,
@@ -231,7 +232,7 @@ function Body(props: {
 
   // ------------------------------------------------------------ the value line
 
-  const values = focus ? valueList(session, ctx) : { rows: [], sections: [] };
+  const values = focus ? valueList(session, ctx) : { rows: [], sections: [], offersAll: false };
   const word = line ? wordAt(line) : undefined;
   const unmatched =
     line && word && word.text !== "" && caretMatches(line, ctx).length === 0
@@ -249,7 +250,7 @@ function Body(props: {
     focus !== null && fieldBeside(fields, focus, step) !== undefined;
 
   const onValueKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    const result = valueKey(session, event, values.rows, ctx, canMove);
+    const result = valueKey(session, event, values, ctx, canMove);
     if (!result.taken) return;
     event.preventDefault();
     runAfter(applyTransition(result), result.after);
@@ -318,8 +319,8 @@ function Body(props: {
   // A draft's message comes first, because the learner was sent to the draft to fix it.
   let explanation: Explanation | undefined = draftError && explainDraft(draftError.diagnostic);
   if (focus && line) {
-    const { rows, sections } = values;
-    const shown = shownHighlight(session, rows.length);
+    const { rows, sections, offersAll } = values;
+    const shown = shownHighlight(session, listCount(values));
     const typed = sessionWord(session) !== "";
     list = (
       <EditorList
@@ -336,9 +337,7 @@ function Body(props: {
           const picked = pickRow(session, row, ctx);
           runAfter(applyTransition(picked), picked.after);
         }}
-        {...(!session.all && caretOffersAll(line, ctx)
-          ? { onShowAll: () => setSession((s) => showAll(s)) }
-          : {})}
+        {...(offersAll ? { onShowAll: () => setSession((s) => showAll(s)) } : {})}
       />
     );
     explanation ??= explainLine(
