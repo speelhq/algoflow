@@ -60,6 +60,65 @@ describe("validate (language.md, Validation)", () => {
     expect(codes(program([loop, print(v("y"))]))).toEqual(["E_DECLARE_FIRST"]);
   });
 
+  it("E_DECLARE_FIRST: no read after an if that assigns the name on every path", () => {
+    const score = assign("score", num(72));
+    const cond = bin(">=", v("score"), num(60));
+    const both = if_(
+      cond,
+      [assign("result", ast.str("pass"))],
+      [assign("result", ast.str("fail"))],
+    );
+    expect(codes(program([score, both, print(v("result"))]))).toEqual([]);
+    // A branch nested in each region assigns the name on every path too.
+    const nested = if_(
+      v("c"),
+      [if_(v("c"), [assign("x", num(1))], [assign("x", num(2))])],
+      [assign("x", num(3))],
+    );
+    expect(codes(createProgramWithInput([nested, print(v("x"))]))).toEqual([]);
+  });
+
+  it("E_DECLARE_FIRST: a region that ends in a jump needn't assign the name", () => {
+    const branch = if_(v("c"), [assign("result", num(1))], [ret()]);
+    const body = [branch, print(v("result"))];
+    const fn = { id: "fun000000001", name: "f", params: ["c"], body };
+    expect(codes(program([], { functions: [fn] }))).toEqual([]);
+    // In a loop, a `break` ends its region in a jump.
+    const inLoop = while_(bool(true), [if_(v("c"), [assign("x", num(1))], [brk()]), print(v("x"))]);
+    expect(codes(createProgramWithInput([inLoop]))).toEqual([]);
+  });
+
+  it("E_DECLARE_FIRST: an if without else, or a loop, assigns the name on some paths only", () => {
+    const thenOnly = if_(v("c"), [assign("x", num(1))]);
+    expect(codes(createProgramWithInput([thenOnly, print(v("x"))]))).toEqual(["E_DECLARE_FIRST"]);
+    const loop = each("i", range(v("c")), [assign("last", v("i"))]);
+    expect(codes(createProgramWithInput([loop, print(v("last"))]))).toEqual(["E_DECLARE_FIRST"]);
+    const whileLoop = while_(bool(false), [assign("y", num(1))]);
+    expect(codes(createProgramWithInput([whileLoop, print(v("y"))]))).toEqual(["E_DECLARE_FIRST"]);
+    // A loop around an if that assigns the name on every path still assigns it on some paths only.
+    const around = each("i", range(v("c")), [
+      if_(v("c"), [assign("z", num(1))], [assign("z", num(2))]),
+    ]);
+    expect(codes(createProgramWithInput([around, print(v("z"))]))).toEqual(["E_DECLARE_FIRST"]);
+  });
+
+  it("E_DECLARE_FIRST: names the first compound statement that assigns the name on some paths", () => {
+    const some = if_(v("c"), [assign("x", num(1))]);
+    const every = if_(v("c"), [assign("x", num(2))], [assign("x", num(3))]);
+    const use = print(v("x"));
+    // The if that assigns the name on every path makes it visible after it.
+    expect(codes(createProgramWithInput([some, every, use]))).toEqual([]);
+    const read = print(v("x"));
+    expect(validate(createProgramWithInput([some, read, every]))).toEqual([
+      {
+        nodeId: read.id,
+        code: "E_DECLARE_FIRST",
+        params: { name: "x", compound: some.id },
+        fix: "hoistAssign",
+      },
+    ]);
+  });
+
   it("E_DECLARE_FIRST: a name assigned two compound statements deep points at the outermost one", () => {
     const outer = if_(v("c"), [if_(v("c"), [assign("x", num(1))])]);
     const use = print(v("x"));
