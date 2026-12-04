@@ -25,6 +25,7 @@ export type BlockDef = {
   precedence?(block: Expr): number; // `emitter.md`; undefined = atom
   requires?: "loop" | "function"; // where the statement may appear (E_BREAK_OUTSIDE, E_RETURN_OUTSIDE)
   hidden?: boolean; // not in the block menu (`draft`, `expr`)
+  statement?: true; // an expression that the block menu also lists as a statement (Methods)
   createZero?(block: Expr): Expr; // a literal block's zero of the same type (`hoistAssign`)
   callee?(block: Expr): Callee; // a call-like block's callee and argument count
   create(): Stmt | Expr; // an expression slot it gives no value holds a draft with no text (`language.md`, Expressions, Drafts)
@@ -315,21 +316,35 @@ alias, and the emitter adds `import <module>` (`emitter.md`).
 
 The methods:
 
-| name     | on   | used as | args       | notation                                  | Python                       |
-| -------- | ---- | ------- | ---------- | ----------------------------------------- | ---------------------------- |
-| `append` | list | stmt    | x          | `{a}.append({x})`                         | `<a>.append(<x>)`            |
-| `insert` | list | stmt    | i, x       | `{a}.insert({i}, {x})`                    | `<a>.insert(<i>, <x>)`       |
-| `pop`    | list | expr    | i?         | `{a}.pop()` / `{a}.pop({i})`              | `<a>.pop()` / `<a>.pop(<i>)` |
-| `copy`   | list | expr    |            | `{a}.copy()`                              | `<a>.copy()`                 |
-| `sort`   | list | stmt    |            | `{a}.sort()`                              | `<a>.sort()`                 |
-| `get`    | dict | expr    | k, default | `{d}.get({k}, {default})`                 | `<d>.get(<k>, <default>)`    |
-| `keys`   | dict | expr    |            | `{d}.keys()`                              | `list(<d>.keys())`           |
+| name     | on   | category | used as | args       | notation                                      | Python                           |
+| -------- | ---- | -------- | ------- | ---------- | --------------------------------------------- | -------------------------------- |
+| `append` | list | `list`   | stmt    | x          | `{obj}.append({x})`                           | `<obj>.append(<x>)`              |
+| `insert` | list | `list`   | stmt    | i, x       | `{obj}.insert({i}, {x})`                      | `<obj>.insert(<i>, <x>)`         |
+| `pop`    | list | `list`   | expr    | i?         | `{obj}.pop()` / `{obj}.pop({i})`              | `<obj>.pop()` / `<obj>.pop(<i>)` |
+| `copy`   | list | `list`   | expr    |            | `{obj}.copy()`                                | `<obj>.copy()`                   |
+| `sort`   | list | `list`   | stmt    |            | `{obj}.sort()`                                | `<obj>.sort()`                   |
+| `get`    | dict | `dict`   | expr    | k, default | `{obj}.get({k}, {default})`                   | `<obj>.get(<k>, <default>)`      |
+| `keys`   | dict | `dict`   | expr    |            | `{obj}.keys()`                                | `list(<obj>.keys())`             |
 
-Method statements (`append`, `insert`, `sort`) are `expr` statements that
-wrap a `method` expression. The block menu lists them as statements.
+Every method block definition has `shape: "expr"`, and its receiver is
+the `method` expression's `obj` slot, which binds as an atom (Notation,
+The form of an expression), as `index`'s `list` does.
+
+A method used as `stmt` (`append`, `insert`, `sort`) declares
+`statement: true`. The block menu lists such a block definition among the
+statements of its category, and its entry inserts an `expr` statement
+that wraps the block that `create()` gives, as an entry of a program's
+function inserts an `expr` statement that wraps the call (`editor.md`,
+Block menu). Giving a method statement `shape: "stmt"` was rejected,
+because every reader of `shape`, such as the chart's notation and
+`migrate()`, would then take the method expression for a statement.
+
 The `expr` block definition itself is `hidden`, so the block menu offers
-it only as those method statements and as calls (`editor.md`, Block
-menu).
+it only as those method statements and as calls. An `expr` statement
+shows the label and the help of the block definition of the expression
+it wraps, in the block editor and in the names of its fields (`editor.md`,
+Block editor), because the label of the hidden `expr` block definition
+names no block that a learner chose.
 
 ## Classes
 
