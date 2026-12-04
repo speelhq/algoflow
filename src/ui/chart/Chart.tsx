@@ -448,8 +448,8 @@ function HoverMessage(props: {
 }
 
 /**
- * The connector of every edge that carries a place, closed to a drop it doesn't accept, with a
- * refused drop's reason beside its connector.
+ * The connector of every edge that carries a place, closed to a drop it doesn't accept, marked
+ * when it would refuse the drop, with a refused drop's reason beside its connector.
  */
 function Connectors(props: {
   edges: readonly ChartEdge[];
@@ -463,13 +463,15 @@ function Connectors(props: {
     const { place } = edge;
     if (!place) return null;
     const closed = dragged !== null && moves !== undefined && !moves.accepts(dragged, place);
+    const refuses =
+      !closed && dragged !== null && moves !== undefined && moves.refuses(dragged, place);
     return (
       <div
         key={edge.id}
         className="pointer-events-auto absolute"
         style={{ left: edge.anchor.x, top: edge.anchor.y }}
       >
-        <DropZone edge={edge} disabled={closed}>
+        <DropZone edge={edge} disabled={closed} refuses={refuses}>
           {connector({ ...edge, place })}
         </DropZone>
         {refusal?.edge === edge.id && (

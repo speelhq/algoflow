@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ast } from "@/blocks/testing";
 import { emit } from "@/python/emit";
-import { accepts, moveTarget, tryMove } from "./moves";
+import { accepts, findRefusal, moveTarget, tryMove } from "./moves";
 
 const { assign, num, print, v, while_, brk, if_, program } = ast;
 const code = (p: ReturnType<typeof program>) => emit(p, {}).code.trim().split("\n");
@@ -56,6 +56,16 @@ describe("moves", () => {
     expect("program" in tryMove(p, stop.id, { parent: loop.id, slot: "body", index: 1 })).toBe(
       true,
     );
+  });
+
+  it("names the refusal of a place without moving the statement", () => {
+    const stop = brk();
+    const loop = while_(v("c"), [stop]);
+    const p = program([assign("c", num(1)), loop]);
+    expect(findRefusal(p, stop.id, { parent: "main", slot: "main", index: 0 })).toBe(
+      "This block only works inside a loop",
+    );
+    expect(findRefusal(p, stop.id, { parent: loop.id, slot: "body", index: 0 })).toBeUndefined();
   });
 
   it("a drop that takes a break held in a moved if out of its loop is refused", () => {

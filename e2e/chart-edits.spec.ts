@@ -23,12 +23,17 @@ async function lift(page: Page, id: string, part: "stmt" | "take"): Promise<void
   await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, { steps: 4 });
 }
 
-/** Drags a chart node onto the connector of `place`. */
-async function drag(page: Page, id: string, place: string): Promise<void> {
+/** Lifts a chart node and moves the pointer `dx` pixels to the right of the connector of `place`. */
+async function hover(page: Page, id: string, place: string, dx = 0): Promise<void> {
   await lift(page, id, "stmt");
-  const to = await page.locator(`[data-testid="connector"][data-place="${place}"]`).boundingBox();
+  const to = await page.locator(`[data-testid="drop-zone"][data-place="${place}"]`).boundingBox();
   if (!to) throw new Error("not drawn");
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.move(to.x + to.width / 2 + dx, to.y + to.height / 2, { steps: 12 });
+}
+
+/** Drags a chart node onto the connector of `place`, released `dx` pixels to its right. */
+async function drag(page: Page, id: string, place: string, dx = 0): Promise<void> {
+  await hover(page, id, place, dx);
   await page.mouse.up();
 }
 
@@ -117,6 +122,20 @@ test("a block dragged onto another connector moves there", async ({ page }) => {
   await expect(page.getByTestId("python-line").nth(1)).toHaveText("2print(i)");
 });
 
+test("a block released near a connector, outside its circle, moves there", async ({ page }) => {
+  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  await page.goto("/#/p/fizzbuzz");
+  await page.getByTestId("tab-python").click();
+  // The circle is 24 px across, so 16 px to the right of its center is outside it.
+  await hover(page, "fzb-prnt-001", "main/main/0", 16);
+  await expect(page.locator('[data-testid="drop-zone"][data-over]')).toHaveAttribute(
+    "data-place",
+    "main/main/0",
+  );
+  await page.mouse.up();
+  await expect(page.getByTestId("python-line").nth(1)).toHaveText("2print(i)");
+});
+
 test("a dragged chart node's ghost draws its spans as the chart node does", async ({ page }) => {
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
@@ -174,7 +193,11 @@ test("a drop that takes break out of its loop is refused with a tooltip", async 
   await seedProgram(page, "fizzbuzz", createStoredProgram([loop]));
   await page.goto("/#/p/fizzbuzz");
   await page.getByTestId("tab-python").click();
-  await drag(page, "drg-stop-001", "main/main/0");
+  // The connector that would refuse the drop shows no ring.
+  await hover(page, "drg-stop-001", "main/main/0");
+  await expect(page.getByTestId("drag-ghost")).toBeVisible();
+  await expect(page.locator('[data-testid="drop-zone"][data-over]')).toHaveCount(0);
+  await page.mouse.up();
   await expect(page.getByTestId("drop-refused")).toHaveText("This block only works inside a loop");
   await expect(node(page, "drg-stop-001", "stmt")).toHaveCount(1);
   await expect(page.getByTestId("python-line")).toHaveText([
