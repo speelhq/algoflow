@@ -55,10 +55,13 @@ next `/issue $ARGUMENTS` can continue from it.
    issue's branch if one exists (`git branch -a --list "*/<n>-*" "<n>-*"`
    after `git fetch`, for the first issue's number), or run
    `git switch -c <n>-<slug> origin/develop`.
-2. Commit the spec statements in one commit, before any code.
-3. Commit one vertical slice at a time (`CLAUDE.md`, Issues and pull
-   requests). Run `pnpm check <challenge.json>` before a commit that
-   changes that challenge.
+2. Commit the spec statements in one commit, before any code. Commit a
+   change to a type or an event first, on its own, too.
+3. Commit one vertical slice at a time, once `pnpm lint && pnpm test`
+   passes, because a rebase merge puts every commit on `develop` and then
+   on `main`, where a commit that a later commit undoes would mislead
+   `git blame` and `git bisect`. Run `pnpm check <challenge.json>` before
+   a commit that changes that challenge.
 4. For a screen, `e2e/screenshots.spec.ts` draws its states and
    `pnpm screenshots` writes them to `e2e/screenshots/`. Look at each image
    beside its design.
@@ -91,6 +94,8 @@ candidate steers your reading, and each review finds what the others miss.
      commit.
    - Until the pull request is open, rewrite pushed commits too, and push
      them with `git push --force-with-lease`.
+   - Once the pull request is open, rewrite its commits only to rebase
+     onto `develop`.
 2. Run `git rebase --keep-base --exec "pnpm lint && pnpm test" origin/develop`,
    so each commit passes on its own, because CI tests only the branch's
    last commit.

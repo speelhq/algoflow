@@ -156,14 +156,8 @@ through `github-writing`. `pnpm commits` checks each commit message as CI
 does.
 
 `develop` accepts only rebase merges, after CI passes, so every commit of
-a pull request ends up on `develop`, and then on `main`. There, a commit
-that a later commit undoes would mislead `git blame` and `git bisect`, so:
-
-- Commit one vertical slice at a time, once `pnpm lint && pnpm test`
-  passes. Commit a change to the spec, a type, or an event first, on its
-  own.
-- Keep the branch's commits final (`/issue`, Finish). Once the pull
-  request is open, rewrite them only to rebase onto `develop`.
+a pull request lands on `develop`. Commit as `/issue`, Build and Finish,
+says, even outside `/issue`.
 
 Before you publish, ask the developer to approve, as one list, the pull
 request and the issues it files or edits and the comments it adds. Merge
