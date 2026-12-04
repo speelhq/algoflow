@@ -22,8 +22,8 @@ because it makes the menu about twice as long.
 
 A search that finds no entry reads `menu.empty`.
 
-A statement block definition has `shape: "stmt"` or is a method
-statement (`blocks.md`).
+A statement block definition has `shape: "stmt"` or declares
+`statement` (`blocks.md`, Methods).
 
 The menu groups the block definitions by category, in this order:
 `Basic`, `Control`, `List`, `Function`, `Dict`, `Class`. The order puts
