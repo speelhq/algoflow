@@ -63,7 +63,7 @@ describe("scope", () => {
     expect(findVisibleNames(p, after.id)).toEqual(["n"]);
   });
 
-  it("a name first assigned inside a compound statement is not visible after it", () => {
+  it("a name that a compound statement assigns on some paths only is not visible after it", () => {
     const inside = assign("y", num(1));
     const branch = if_(v("c"), [inside]);
     const after = print(v("y"));
@@ -145,6 +145,18 @@ describe("scope", () => {
     expect(isVisible(atRead?.visible, "x")).toBe(false);
     // Once the name is visible, a read finds the variable rather than the compound statement.
     expect(isVisible(scopesOf(p, after)[0]?.visible, "x")).toBe(true);
+  });
+
+  it("names an if that assigns a name on every path as what declares it after the if", () => {
+    const branch = if_(v("c"), [assign("x", num(1))], [assign("x", num(2))]);
+    const after = print(v("x"));
+    const p = program([branch, after], { inputs: [{ name: "c", kind: "number" }] });
+    expect(visibleAt(p, after)).toEqual([
+      [
+        { name: "x", declarer: branch.id },
+        { name: "c", declarer: "main" },
+      ],
+    ]);
   });
 
   it("gives a statement held in two places a scope for each", () => {

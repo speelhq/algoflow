@@ -38,6 +38,14 @@ export function findJump(stmt: Stmt, inLoop: boolean): Jump | undefined {
   return flow.jump === "end" || inLoop ? flow.jump : undefined;
 }
 
+type Branch = Extract<Flow, { branch: unknown }>["branch"];
+
+/** The slots of a branch's condition and its two regions; undefined for any other statement. */
+export function findBranch(stmt: Stmt): Branch | undefined {
+  const flow = getFlow(stmt);
+  return flow && "branch" in flow ? flow.branch : undefined;
+}
+
 const slotStmts = (stmt: Stmt, slot: string): Stmt[] =>
   bodyRegions(stmt).find((region) => region.slot === slot)?.stmts ?? [];
 
@@ -45,13 +53,13 @@ const slotStmts = (stmt: Stmt, slot: string): Stmt[] =>
  * Whether nothing flows out of the end of `stmts`: its last statement is a jump, or a branch whose
  * two regions end in a jump (`language.md`, Flow graph, Edges).
  */
-function endsInJump(stmts: readonly Stmt[], inLoop: boolean): boolean {
+export function endsInJump(stmts: readonly Stmt[], inLoop: boolean): boolean {
   const last = stmts.at(-1);
   if (last === undefined) return false;
   if (findJump(last, inLoop) !== undefined) return true;
-  const flow = getFlow(last);
-  if (!flow || !("branch" in flow)) return false;
-  const { yes, no } = flow.branch;
+  const branch = findBranch(last);
+  if (!branch) return false;
+  const { yes, no } = branch;
   return endsInJump(slotStmts(last, yes), inLoop) && endsInJump(slotStmts(last, no), inLoop);
 }
 

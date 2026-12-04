@@ -15,6 +15,7 @@ import type {
   Routine,
   Stmt,
 } from "./types";
+import { endsInJump, findBranch } from "./flow";
 import { allStmts, bodyRegions, findRoutineDef, findVariableName, isExpr, stmtExprs } from "./walk";
 
 type Bag = Record<string, unknown>;
@@ -71,8 +72,9 @@ export function declarationsUnder(stmts: readonly Stmt[]): Declaration[] {
 }
 
 /**
- * A variable visible at a statement, with what declares it: a statement's binding target, by the
- * statement's id; a function's parameter, by the function's id; or an input, by `main`.
+ * A variable visible at a statement, with what declares it: a statement's binding target, or a
+ * compound statement that assigns it on every path, by the statement's id; a function's parameter,
+ * by the function's id; or an input, by `main`.
  */
 export type Visible = { name: Name; declarer: RegionParent };
 
@@ -119,17 +121,43 @@ function loopsInside(holder: Stmt, loops: readonly Stmt[]): readonly Stmt[] {
 }
 
 /**
+ * What one region declares: the names first declared anywhere inside it that weren't visible on
+ * entry, and the names it assigns on every path (`language.md`, Scope, Declaring a name before a
+ * compound statement).
+ */
+type RegionDeclares = { declared: Set<Name>; assigned: Set<Name> };
+
+/** One path through a compound statement: the names its region assigns, and whether it jumps. */
+type Path = { assigned: ReadonlySet<Name>; jumps: boolean };
+
+/**
+ * The names that `stmt` assigns on every path, of `inside`, the names first declared inside it: a
+ * branch's, when each of its paths assigns the name or ends in a jump. A loop's body can run zero
+ * times, so a loop assigns none.
+ */
+function assignedOnEveryPath(
+  stmt: Stmt,
+  inside: ReadonlySet<Name>,
+  paths: readonly Path[],
+): Name[] {
+  if (!findBranch(stmt)) return [];
+  return [...inside].filter((name) => paths.every((path) => path.jumps || path.assigned.has(name)));
+}
+
+/**
  * Sets the scope of each statement of one region and of the regions inside it, from what holds on
- * entry (`around`), and returns the names first declared anywhere inside the region that weren't
- * visible on entry, so the region around it can name its compound statement for them.
+ * entry (`around`), and returns what the region declares, so the region around it can name its
+ * compound statement for a name first declared inside, and make visible a name that the compound
+ * statement assigns on every path.
  */
 function walkScopes(
   stmts: readonly Stmt[],
   around: Omit<StatementScope, "stmt">,
   out: StatementScope[],
-): Set<Name> {
+): RegionDeclares {
   let { visible, declaredInside } = around;
   const declared = new Set<Name>();
+  const assigned = new Set<Name>();
   for (const stmt of stmts) {
     out.push({ ...around, stmt, visible, declaredInside });
     let inBody = visible;
@@ -140,21 +168,34 @@ function walkScopes(
         inBody = { first, rest: inBody };
       } else {
         if (!isVisible(visible, name)) declared.add(name);
+        assigned.add(name);
         visible = { first, rest: visible };
         inBody = visible;
       }
     }
     const loops = loopsInside(stmt, around.loops);
+    const paths: Path[] = [];
+    const inside = new Set<Name>();
     for (const region of bodyRegions(stmt)) {
-      const inside = { ...around, loops, visible: inBody, declaredInside };
-      for (const name of walkScopes(region.stmts, inside, out)) {
+      const entry = { ...around, loops, visible: inBody, declaredInside };
+      const declares = walkScopes(region.stmts, entry, out);
+      paths.push({
+        assigned: declares.assigned,
+        jumps: endsInJump(region.stmts, loops.length > 0),
+      });
+      for (const name of declares.declared) {
         if (isVisible(visible, name)) continue;
         declared.add(name);
+        inside.add(name);
         if (!declaredInside.has(name)) declaredInside = new Map(declaredInside).set(name, stmt.id);
       }
     }
+    for (const name of assignedOnEveryPath(stmt, inside, paths)) {
+      assigned.add(name);
+      visible = { first: { name, declarer: stmt.id }, rest: visible };
+    }
   }
-  return declared;
+  return { declared, assigned };
 }
 
 /** A list of `declared`, the last first, each declared by `declarer`. */
