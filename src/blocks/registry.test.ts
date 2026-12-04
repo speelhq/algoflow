@@ -50,7 +50,7 @@ describe("registry", () => {
     }
   });
 
-  it("a binding slot stores an expression slot of its block, and a loop's stores none", () => {
+  it("a binding slot stores an expression slot of its block, a loop's none, and swap's each other", () => {
     const stored = [...BLOCK_DEFS.values()].flatMap((def) =>
       def.slots.flatMap((slot) =>
         slot.role === "target" && slot.binds ? [{ def, stores: slot.stores }] : [],
@@ -61,10 +61,12 @@ describe("registry", () => {
       if (isLoopDef(def)) expect(stores, def.key).toBeUndefined();
       else expect(def.slots.find((slot) => slot.name === stores)?.role, def.key).toBe("expr");
     }
-    // Only a binding slot names what it stores.
+    // A slot that doesn't bind stores only another target of its block, as swap's do.
     for (const def of BLOCK_DEFS.values()) {
       for (const slot of def.slots) {
-        if (slot.role === "target" && !slot.binds) expect(slot.stores, def.key).toBeUndefined();
+        if (slot.role !== "target" || slot.binds || slot.stores === undefined) continue;
+        const other = def.slots.find((each) => each.name === slot.stores);
+        expect([other?.role, other === slot], def.key).toEqual(["target", false]);
       }
     }
   });
