@@ -1,9 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code in this repository: a block-based tool for
-learning algorithms that runs entirely in the browser (`README.md`). Each
-area's rules load from `.claude/rules/` when you read or edit its files,
-and the skills hold the procedures.
+learning algorithms that runs entirely in the browser (`README.md`).
 
 ## Commands
 
@@ -43,10 +41,9 @@ because it would repeat what GitHub already records and fall out of date.
 These choices are settled. Change one only through a proposal to the
 developer (Judgment).
 
-- Use TypeScript 7, whose Go compiler is the `tsc` binary, with Oxlint
-  (`oxlint-tsgolint`) and Oxfmt. Don't add ESLint or Prettier, and don't use a
-  TypeScript earlier than 7.
-- The app uses shadcn/ui on Base UI (not Radix), dnd-kit, and Zustand.
+- Lint with Oxlint and format with Oxfmt, without ESLint or Prettier,
+  and keep TypeScript at 7 or later.
+- Generate shadcn/ui components on Base UI, not Radix.
 - Don't add a graph, flow, or editor library. The app lays the chart out
   from the `Program` and nothing is positioned by hand
   (`docs/spec/ui/chart.md`), so a library for freely placed chart nodes and
@@ -154,11 +151,9 @@ it, each sized for one pull request. A mechanical change made by a tool,
 such as a rename through the language service, may pass the limit when
 the developer allows it in the issue.
 
-Write the text of each issue, pull request, and comment through
-`github-writing`. A pull request names in its body each issue that it
-resolves. Close an issue that a change only makes moot as not planned,
-with a comment that names the change, because `Closes` records an issue
-as completed.
+Write the text of each issue, pull request, comment, and commit message
+through `github-writing`. `pnpm commits` checks each commit message as CI
+does.
 
 `develop` accepts only rebase merges, after CI passes, so every commit of
 a pull request ends up on `develop`, and then on `main`. There, a commit
@@ -169,18 +164,6 @@ that a later commit undoes would mislead `git blame` and `git bisect`, so:
   own.
 - Keep the branch's commits final (`/issue`, Finish). Once the pull
   request is open, rewrite them only to rebase onto `develop`.
-
-Write commit messages in Conventional Commits form:
-
-- an imperative subject that names the concrete change, such as
-  `fix(ui): keep the spaces a text holds`, in about 50 characters and at
-  most 72, because GitHub cuts a longer subject short in its lists
-- a scope that is a folder of `src/`, or `scripts`, `docs`, or `ci`
-- a body only when the reason isn't evident from the subject
-- no trailers, including `Co-Authored-By`
-
-`pnpm commits` checks each message as CI does. Title a pull request in the
-same form as a commit subject.
 
 Before you publish, ask the developer to approve, as one list, the pull
 request and the issues it files or edits and the comments it adds. Merge
@@ -194,11 +177,9 @@ one line what you are going to do. When you finish, write a recap that
 makes sense on its own: the files you changed, the evidence that the
 change works, and what remains.
 
-Keep going while the next step is an edit, a test run, or a commit. Don't
-stop there to present a plan, ask a question, or report status. Stop when
-you have a proposal for the developer, a conflict with the spec, or a step
-that needs approval (Issues and pull requests), and say what is ready and
-what is waiting.
+Stop when you have a proposal for the developer, a conflict with the
+spec, or a step that needs approval (Issues and pull requests), and say
+what is ready and what is waiting.
 
 When compacting, keep:
 
@@ -214,7 +195,5 @@ When compacting, keep:
   `docs/`. It can change the file after your edit, so re-read the file
   before you edit it again. Files that a script writes aren't formatted, so
   run `pnpm format` on them.
-- A hook runs `pnpm lint` before each `git commit` and blocks the commit if
-  lint fails.
 - Write a multi-line edit script to a file in the scratchpad and run that
   file. A heredoc passed to the Bash tool turns `\\` into `\`.
