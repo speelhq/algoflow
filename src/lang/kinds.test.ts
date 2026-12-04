@@ -5,7 +5,7 @@ import { isParseError, parse } from "@/python/parse";
 import { dataKind, exprKind, firstSetters, variableKinds } from "./kinds";
 import type { Expr, Kind } from "./types";
 
-const { assign, num, str, v, each, range, print, program } = ast;
+const { assign, bin, num, str, v, each, range, print, program, swap } = ast;
 
 function parseExpr(python: string): Expr {
   const parsed = parse(python);
@@ -91,16 +91,17 @@ describe("kinds", () => {
     );
   });
 
-  it("an input's declared kind, else its first assignment's, else its loop's; a parameter has none", () => {
+  it("an input's declared kind, an assignment's value, a loop's values; a parameter has none", () => {
     const p = program(
       [
         assign("total", num(0)),
-        assign("total", str("now text")),
-        each("i", range(v("n")), [assign("twice", ast.bin("*", v("i"), num(2)))]),
+        assign("total", bin("+", v("total"), num(1))),
+        each("i", range(v("n")), [assign("twice", bin("*", v("i"), num(2)))]),
         assign("unknown", ast.call("f", num(1))),
         assign("copy", v("total")),
         each("k", range(num(2)), []),
-        assign("k", str("x")),
+        each("c", str("abc"), []),
+        each("x", v("words"), []),
       ],
       {
         inputs: [
@@ -119,10 +120,59 @@ describe("kinds", () => {
       i: "number",
       twice: "number",
       copy: "number",
-      k: "text",
+      k: "number",
+      c: "text",
     });
     expect(variableKinds(p, "fun000000001").size).toBe(0);
     expect(dataKind({ $float: 2 })).toBe("number");
+  });
+
+  it("gives a variable no kind when its values have two kinds, None included", () => {
+    const mixed = program([assign("x", num(0)), assign("x", str("a"))]);
+    expect(variableKinds(mixed, "main").has("x")).toBe(false);
+    const best = program([assign("best", ast.none()), assign("best", num(5))]);
+    expect(variableKinds(best, "main").has("best")).toBe(false);
+    const input = program([assign("n", str("a"))], { inputs: [{ name: "n", kind: "number" }] });
+    expect(variableKinds(input, "main").has("n")).toBe(false);
+  });
+
+  it("takes a swap's other target as a value of each variable it names", () => {
+    const numbers = program([assign("a", num(0)), assign("b", num(1)), swap(v("a"), v("b"))]);
+    expect(Object.fromEntries(variableKinds(numbers, "main"))).toEqual({
+      a: "number",
+      b: "number",
+    });
+    const mixed = program([assign("a", num(0)), assign("b", str("x")), swap(v("a"), v("b"))]);
+    expect(variableKinds(mixed, "main").size).toBe(0);
+    // An item has no kind, so the variable it swaps with has none.
+    const item = program([
+      assign("a", num(0)),
+      assign("xs", ast.list()),
+      swap(v("a"), ast.item(v("xs"), num(0))),
+    ]);
+    expect(Object.fromEntries(variableKinds(item, "main"))).toEqual({ xs: "list" });
+  });
+
+  it("decides in rounds a variable whose values read variables", () => {
+    // `y` is left out of the first round, which hasn't decided `x` yet.
+    const later = program([assign("y", v("x")), assign("x", num(0))]);
+    expect(Object.fromEntries(variableKinds(later, "main"))).toEqual({ x: "number", y: "number" });
+    // Two variables that read only each other are never decided, so they have no kind.
+    const circle = program([assign("a", v("b")), assign("b", v("a"))]);
+    expect(variableKinds(circle, "main").size).toBe(0);
+    // A value that reads a variable never decided counts once the rounds stop, with no kind.
+    const unread = program([
+      assign("x", num(0)),
+      assign("x", bin("+", v("x"), v("y"))),
+      assign("y", v("y")),
+    ]);
+    expect(variableKinds(unread, "main").size).toBe(0);
+    // A range gives numbers whatever its bounds read.
+    const loop = program([assign("n", v("n")), each("i", range(v("n")), [])]);
+    expect(Object.fromEntries(variableKinds(loop, "main"))).toEqual({ i: "number" });
+    // `x` is a number until `y` is decided a text, and then has two kinds.
+    const turns = program([assign("x", num(0)), assign("y", str("a")), assign("x", v("y"))]);
+    expect(Object.fromEntries(variableKinds(turns, "main"))).toEqual({ y: "text" });
   });
 
   it("names the statement that first sets each variable", () => {

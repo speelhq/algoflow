@@ -83,8 +83,8 @@ export type Slot =
       /** It declares the variable its target is (`assign`'s, a loop's). */
       binds?: true;
       /**
-       * The expression slot whose value it stores (`assign`'s `value`); none for a loop, whose
-       * passes give the value (`blocks.md`, Slots).
+       * The slot whose value it stores (`assign`'s `value`, the other target of `swap`); none for
+       * a loop, whose passes give the value (`blocks.md`, Slots).
        */
       stores?: string;
       /**

@@ -28,21 +28,36 @@ type Bag = Record<string, unknown>;
 export type Declared = { name: Name; target: Expr; stores: Expr | undefined };
 
 /**
- * The variables a statement's binding target slots hold (`x` of `x = …`, `i` of `for i in …`):
- * each is declared there, not read (`language.md`, Scope).
+ * A variable that a statement's target slot names, with the expression whose value the slot stores
+ * (`stores`), and whether the slot declares it (`binds`): `x` of `x = …`, `i` of `for i in …`, and
+ * `a` and `b` of `a ↔ b`.
  */
-export function declaredBy(stmt: Stmt): Declared[] {
+export type TargetVariable = Declared & { binds: boolean };
+
+/** The variables that a statement's target slots name, in slot order. */
+export function targetVariables(stmt: Stmt): TargetVariable[] {
   const bag = stmt as unknown as Bag;
-  const declared: Declared[] = [];
+  const named: TargetVariable[] = [];
   for (const slot of getBlockDef(registryKey(stmt)).slots) {
-    if (slot.role !== "target" || !slot.binds) continue;
+    if (slot.role !== "target") continue;
     const target = bag[slot.name];
     const name = isExpr(target) ? findVariableName(target) : undefined;
     if (!isExpr(target) || name === undefined) continue;
     const stored = slot.stores === undefined ? undefined : bag[slot.stores];
-    declared.push({ name, target, stores: isExpr(stored) ? stored : undefined });
+    const stores = isExpr(stored) ? stored : undefined;
+    named.push({ name, target, stores, binds: slot.binds === true });
   }
-  return declared;
+  return named;
+}
+
+/**
+ * The variables a statement's binding target slots hold (`x` of `x = …`, `i` of `for i in …`):
+ * each is declared there, not read (`language.md`, Scope).
+ */
+export function declaredBy(stmt: Stmt): Declared[] {
+  return targetVariables(stmt)
+    .filter((each) => each.binds)
+    .map(({ name, target, stores }) => ({ name, target, stores }));
 }
 
 /** Whether `name` is a builtin's, which no definition may take (`abs`, `randint`, …). */

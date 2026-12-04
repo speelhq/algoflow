@@ -12,8 +12,9 @@ export const swap = defineStmt<"swap">({
   key: "swap",
   category: "list",
   slots: [
-    { name: "a", role: "target", hint: "first" },
-    { name: "b", role: "target", hint: "second" },
+    // Each target stores the value that the other held (`blocks.md`, Slots).
+    { name: "a", role: "target", hint: "first", stores: "b" },
+    { name: "b", role: "target", hint: "second", stores: "a" },
   ],
   create: () => ({
     id: createNodeId(),
