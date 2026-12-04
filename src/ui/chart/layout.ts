@@ -278,11 +278,10 @@ function shift(frag: Frag, dx: number, dy: number): Frag {
 }
 
 /**
- * The segment of an edge that carries its connector: its last vertical segment; its first
- * segment for a flow leaving sideways, whose vertical segment is far from its chart node; or, for
- * a back edge, the segment that reaches its turn, the first point the back edge adds.
+ * The segment of an edge that carries its connector: its last vertical segment, or, for a back
+ * edge, the segment that reaches its turn, the first point the back edge adds.
  */
-type AnchorAt = "last" | "start" | "turn";
+type AnchorAt = "last" | "turn";
 
 /**
  * Where the connector of an edge sits, on the segment that ends at point `end`: centered on the
@@ -349,7 +348,7 @@ function drawEdge(
     if (points[i - 1]?.x === points[i]?.x) lastVertical = i;
   }
   const at = opts.anchor ?? "last";
-  const end = at === "turn" ? turn : at === "start" ? 1 : lastVertical;
+  const end = at === "turn" ? turn : lastVertical;
   // The flow goes on through a junction; `backEdge()` alone ends in one with an arrowhead.
   const arrow = to.shape !== "junction";
   const last = lastPoint(points);
@@ -577,11 +576,6 @@ class Builder {
       frag.entry ??= child.entry;
       frag.nodes.push(...child.nodes);
       frag.edges.push(...child.edges);
-      // Nothing falls out of a Return, so its edge to End carries the place after it.
-      if (child.out === null && child.escapes.length === 1 && child.nodes.length === 1) {
-        const [escape] = child.escapes;
-        if (escape) escape.place = { parent, slot, index: index + 1 };
-      }
       frag.escapes.push(...child.escapes);
       frag.left = Math.max(frag.left, child.left);
       frag.right = Math.max(frag.right, child.right);
@@ -603,7 +597,7 @@ class Builder {
 
   /**
    * A box. Its edge leaves by the right for where a jump leads (`findJump()`), and that edge's
-   * first 48 px, which carry its connector, lie inside the box's right extent.
+   * first 48 px lie inside the box's right extent.
    */
   private box(drawn: Drawn): Frag {
     const leaves = findJump(drawn.stmt, this.loops > 0) ?? null;
@@ -838,7 +832,7 @@ class Builder {
     }
     for (const escape of bodyEscapes.nextJumps) {
       extendTo(escape, xNext);
-      frag.edges.push(this.backEdge(escape, top, [{ x: xNext, y: yTurn }, ...up], "start"));
+      frag.edges.push(this.backEdge(escape, top, [{ x: xNext, y: yTurn }, ...up], "last"));
     }
   }
 
@@ -877,7 +871,7 @@ class Builder {
         { x: xNo, y: yBelow },
         { x: 0, y: yBelow },
       ];
-      frag.edges.push(this.edge(escape, exit, down, { anchor: "start" }));
+      frag.edges.push(this.edge(escape, exit, down));
     }
     return { from: exit.id, points: [{ x: 0, y: yBelow }], place: null };
   }
@@ -956,7 +950,7 @@ export function layout(program: Program, graph: FlowGraph, opts: LayoutOptions):
         { x: trunk, y: yEnd },
         { x: end.w / 2, y: yEnd },
       ];
-      frag.edges.push(builder.edge(escape, end, into, { anchor: "start" }));
+      frag.edges.push(builder.edge(escape, end, into));
     }
     right = trunk + 4;
   }
