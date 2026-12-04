@@ -1,9 +1,9 @@
 ---
 name: github-writing
-description: Write or edit the text of a GitHub issue, pull request, or comment in this repository - the template's sections, the title, the Summary, the citations of the spec, Done when, and a pull request's body. Use whenever you file, edit, or comment on an issue, or write a pull request's title or body, including inside /issue and /milestone.
+description: Writes or edits the text of a GitHub issue, pull request, comment, or commit message in this repository - the template's sections, the title, the Summary, the citations of the spec, Done when, a pull request's body, and a commit's subject. Use whenever you file, edit, or comment on an issue, write a pull request's title or body, or write a commit message, including inside /issue and /milestone.
 ---
 
-# Writing issues, pull requests, and comments
+# Writing issues, pull requests, comments, and commits
 
 An issue's readers are the developer, who decides a `decision`, and
 `/issue` and `/milestone`, which work from it. An issue holds only what
@@ -48,17 +48,31 @@ issue waits. Write every text as `CLAUDE.md`, Writing, says.
 - Write Done when as a list, one condition per item.
 - When a fact changes, edit the body, and add a comment that says what
   changed, so the body stays the one place a reader reads.
+- Close an issue that a change only makes moot as not planned, with a
+  comment that names the change, because `Closes` records an issue as
+  completed.
 - Record an idea for a learner's problem as an issue labeled `challenge`
   that names the study plan it joins. It gets no milestone until a release
   takes it.
 
 ## Pull requests
 
-Title a pull request as a commit subject (`CLAUDE.md`, Issues and pull
-requests). Open its body with one sentence on what it does, then fill in
+Title a pull request as a commit subject (Commit messages). Open its body with one sentence on what it does, then fill in
 each section of `.github/pull_request_template.md` as the section's
 comment says.
 
-Name an issue with a closing keyword only in the section Closes. A commit
-message that names one closes the issue when a rebase merge puts the
-commit on `develop`, so `pnpm commits` refuses it.
+Name each issue that the pull request resolves in the section Closes,
+and name an issue with a closing keyword nowhere else. A commit message
+that names one closes the issue when a rebase merge puts the commit on
+`develop`, so `pnpm commits` refuses it.
+
+## Commit messages
+
+Write a commit message in Conventional Commits form:
+
+- an imperative subject that names the concrete change, such as
+  `fix(ui): keep the spaces a text holds`, in about 50 characters and at
+  most 72, because GitHub cuts a longer subject short in its lists
+- a scope that is a folder of `src/`, or `scripts`, `docs`, or `ci`
+- a body only when the reason isn't evident from the subject
+- no trailers, including `Co-Authored-By`

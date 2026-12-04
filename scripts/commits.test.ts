@@ -1,4 +1,4 @@
-// The commit-message check (CLAUDE.md, Issues and pull requests).
+// The commit-message check (the github-writing skill, Commit messages).
 import { describe, expect, it } from "vitest";
 import { commitProblems, commitScopes } from "./lib/commits";
 

@@ -1,4 +1,4 @@
-// The rules a commit message follows (CLAUDE.md, Issues and pull requests), for the commits
+// The rules a commit message follows (the github-writing skill, Commit messages), for the commits
 // of a pull request.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
