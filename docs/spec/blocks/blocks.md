@@ -120,6 +120,11 @@ it stores. For example: `assign`'s `target` stores `value`. A loop's
 binding slot has no `stores`, because each pass gives it one of the
 loop's values, whose kind `language.md`, Kinds, states.
 
+Each of `swap`'s two `target` slots names the other in `stores`, and
+neither binds, because each target stores the value that the other held,
+and a variable's kind comes from every value that the program puts into
+it (`language.md`, Kinds).
+
 A binding `target` slot that declares `names` holds a variable that the
 application names from its block definition's `names()` (`language.md`,
 Edits, Loop variables).
