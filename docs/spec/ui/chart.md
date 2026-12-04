@@ -151,7 +151,7 @@ definition's `flow` (`blocks.md`, Flow):
 | `branch` | a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads straight down into the `yes` region, and `No` leaves the diamond's right corner and turns down into the `no` region, both regions starting on one row and merging below (Shapes, Branches); an empty region is a bare edge |
 | `loop`   | a diamond with its condition on its right (Shapes, Diamonds); `Yes` leads down into the body, whose last chart node returns by a back edge to the loop's top, a junction above the diamond; `No` leads on past the loop |
 | `each`   | the check, a diamond with its text on its right (Shapes, Loops), and below it the take, a rounded box; `Yes` leads down from the check to the take, the take leads into the body, and the body and the back edge are as for `loop` |
-| `jump`   | a box with the notation whose edge leaves by the right, in place of an edge to the next chart node: for `exit` and `next`, down a lane inside the extent of the innermost loop around it, past the loop and joining its `No` lane for `exit`, and into the start of the loop's back edge for `next`; for `end`, to `End` (Shapes, Jumps and `Return`); the edge carries the connector after it (Editing on the chart); for `exit` and `next` outside every loop, a box as for an absent `flow` |
+| `jump`   | a box with the notation whose edge leaves by the right, in place of an edge to the next chart node: for `exit` and `next`, down a lane inside the extent of the innermost loop around it, past the loop and joining its `No` lane for `exit`, and into the start of the loop's back edge for `next`; for `end`, to `End` (Shapes, Jumps and `Return`); the edge carries no connector (Editing on the chart, Connectors); for `exit` and `next` outside every loop, a box as for an absent `flow` |
 
 A chart node carries its `block`, the node id of the block it belongs to
 (`language.md`, Flow graph):
@@ -204,8 +204,7 @@ Each block definition declares its jump, because the chart never
 branches on a block's type (`blocks.md`, The block definition).
 
 A `jump` to `end`, such as `Return`, has no edge to the next chart
-node: its edge runs to `End` along one vertical line on the right, and
-carries the connector after it.
+node: its edge runs to `End` along one vertical line on the right.
 
 ### Diamonds
 
@@ -399,8 +398,11 @@ because it makes a beginner survey a vocabulary before writing, while a
 While `main` has no statement, its one connector carries the label
 `Add your first block` beside it, clear of the edge.
 
-No edge and no connector follow a branch whose regions all end in a
-`Return` or a jump, because nothing flows on after it.
+No connector follows a `Return` or a jump, and no edge and no connector
+follow a branch whose regions all end in one, because nothing flows on
+after it. A connector
+on a jump's edge was rejected, because it would offer a place that the
+run never reaches, drawn on a path that the chosen block doesn't join.
 
 ### Selection and keys
 
