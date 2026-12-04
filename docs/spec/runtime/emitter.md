@@ -161,13 +161,13 @@ The emitter flattens the lines. It:
 - records the line map as it goes
 
 A block definition's `python()` receives this context:
-`EmitContext = { expr(e): string; operand(e, precedence, side): string; slot(block, name): string; region(stmts): PyLine; iterated: boolean }`.
+`EmitContext = { expr(e): string; slot(block, name): string; region(stmts): PyLine; iterated: boolean }`.
 
-- `operand` writes `e` as the child on `side` of a parent at
-  `precedence`, and applies the parentheses rule (Parentheses).
 - `slot` writes the value of a slot. When the slot declares `atom`
   (`blocks.md`, Notation), `slot` writes the value as an atom, so `slot`
-  parenthesizes an operation in the slot.
+  parenthesizes an operation in the slot. When the slot declares `side`,
+  `slot` writes the value as the child on that side of the block's
+  precedence, and applies the parentheses rule (Parentheses).
 - `iterated` is true while `python()` writes the whole value of a slot
   that declares `iterated` (`blocks.md`, Slots), and false inside it.
 

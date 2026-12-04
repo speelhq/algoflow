@@ -59,7 +59,7 @@ export type Callee = {
   family: "builtin" | "function" | "class" | "method"; // builtin, method: arity from `params`
 };
 export type Slot = // Slots
-  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; iterated?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
+  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
   | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
@@ -419,6 +419,23 @@ is parenthesized. For example: the list of an item, as in `(a + b)[0]`.
 
 The emitter, the chart, and the value line read that one `atom`
 declaration.
+
+Each `expr` slot of a block definition with a precedence declares `side`,
+the side of its operator it stands on. Taking the first slot as the left
+side was rejected, because a prefix operator's only slot stands on its
+right. For example: `not`'s `operand` is on the right, so `not (not x)`
+keeps its parentheses.
+
+The emitter, the chart, and the value line read that one `side`
+declaration to parenthesize as `emitter.md`, Parentheses, says.
+
+A block definition declares its `expr`, `exprs`, and `target` slots in
+the order its notation shows them, so the slot that the editor takes as
+an expression's first (`editor.md`, Value list, Choosing) is the one the
+learner reads first. A function that reads those slots in the notation's
+order was rejected, because the first slot would then follow a second
+rule beside the declared order, and each reader of the first slot would
+have to choose between them.
 
 ### Symbols
 
