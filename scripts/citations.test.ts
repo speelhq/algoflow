@@ -47,6 +47,22 @@ describe("the citation check", () => {
     ).toEqual([]);
   });
 
+  it("passes a quote that ends in an ellipsis", () => {
+    expect(problems('"The application saves a program..." (`sample.md`, Saving)')).toEqual([]);
+  });
+
+  it("reports a quote whose parts the cited file holds in another order", () => {
+    expect(
+      problems('"when the window loses focus … saves a program" (`sample.md`, Saving)'),
+    ).toEqual(['no quote "when the window loses focus … saves a program" in sample.md']);
+  });
+
+  it("reports a quote that ends in a comma the cited file doesn't hold", () => {
+    expect(problems('"a stored program," (`sample.md`, Saving)')).toEqual([
+      'no quote "a stored program," in sample.md',
+    ]);
+  });
+
   it("reports a quote that the cited file no longer holds", () => {
     expect(
       problems('"saves a program when the browser hides the page" (`sample.md`, Saving)'),
