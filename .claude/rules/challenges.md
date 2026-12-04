@@ -13,5 +13,5 @@ Before you change a challenge or the judge, read
 - Edit a challenge file line by line rather than rewriting it with
   `JSON.stringify`: oxfmt keeps a JSON object on one line only if it was
   already on one line.
-- In a `ja` text, call each term by its word in `src/i18n/glossary.json`
-  (`pages.md`, Catalogs).
+- Once `src/i18n/glossary.json` exists, call each term in a `ja` text by
+  its word there (`pages.md`, Catalogs).

@@ -15,6 +15,10 @@ Before you change a store, read the spec it implements:
   Progress; Judging. `submission.ts` also follows `docs/spec/ui/run.md`,
   Submission.
 - `layout.ts`: `docs/spec/ui/pages.md`.
+- `mode.ts`: `docs/spec/ui/pages.md`, Modes.
+- `editor.ts`: `docs/spec/ui/pages.md`, Panel, and
+  `docs/spec/ui/chart.md`, Editing on the chart.
+- `open.ts`: `docs/spec/challenges/challenges.md`, Opening and bundling.
 - `storage.ts`: the spec that names each `algoflow:` key it reads or
   writes.
 
