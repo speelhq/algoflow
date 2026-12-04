@@ -20,7 +20,7 @@ import { toPath, type Path } from "@/ui/chart/path";
 import { PathBar } from "@/ui/chart/PathBar";
 import { Connector } from "@/ui/editor/Connector";
 import { apply } from "@/ui/editor/edits";
-import { accepts, tryMove } from "@/ui/editor/moves";
+import { accepts, findRefusal, tryMove } from "@/ui/editor/moves";
 import { replaceProgram } from "@/ui/editor/programs";
 import { DiagnosticMessage, flaggedOwners } from "@/ui/editor/diagnostics";
 import { BlockEditor } from "@/ui/editor/BlockEditor";
@@ -176,6 +176,8 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const moves: Moves = useMemo(
     () => ({
       accepts: (owner, place) => accepts(useProgram.getState().program, owner, place),
+      refuses: (owner, place) =>
+        findRefusal(useProgram.getState().program, owner, place) !== undefined,
       onMove: (owner, place) => {
         const result = tryMove(useProgram.getState().program, owner, place);
         if ("refused" in result) return result.refused;

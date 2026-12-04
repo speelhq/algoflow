@@ -6,12 +6,13 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  pointerWithin,
   TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type Collision,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -29,7 +30,14 @@ export type Moves = {
   onMove: (owner: NodeId, place: Place) => string | null;
   /** False for a place inside the dragged statement, which accepts no drop. */
   accepts: (owner: NodeId, place: Place) => boolean;
+  /** True for a place where the move would break a placement rule, so `onMove` refuses it. */
+  refuses: (owner: NodeId, place: Place) => boolean;
 };
+
+/**
+ * How near the pointer a connector takes a drop, in pixels of the screen (`chart.md`, Dragging).
+ */
+export const DROP_REACH_PX = 28;
 
 /** The dragged chart node: its owner, and its text, which its ghost draws. */
 type Dragged = { owner: NodeId; spans: NotationSpan[] };
@@ -53,13 +61,19 @@ export function useNodeDrag(node: PlacedNode, enabled: boolean) {
 
 /**
  * A connector as a drop target: a circle centered on the edge's anchor, where the `+` is drawn
- * (the box of the `+` and its label is not), accepting nothing while `disabled`.
+ * (the box of the `+` and its label is not), accepting nothing while `disabled`. It shows a ring
+ * while it takes the drop, and none when it would refuse it (`chart.md`, Dragging).
  */
-export function DropZone(props: { edge: ChartEdge; disabled: boolean; children: ReactNode }) {
-  const { edge, disabled, children } = props;
+export function DropZone(props: {
+  edge: ChartEdge;
+  disabled: boolean;
+  refuses: boolean;
+  children: ReactNode;
+}) {
+  const { edge, disabled, refuses, children } = props;
   const { setNodeRef, isOver } = useDroppable({
     id: edge.id,
-    data: { place: edge.place },
+    data: { place: edge.place, refuses },
     disabled,
   });
   return (
@@ -67,15 +81,51 @@ export function DropZone(props: { edge: ChartEdge; disabled: boolean; children: 
       <div
         ref={setNodeRef}
         aria-hidden
+        data-testid="drop-zone"
+        data-place={edge.place && `${edge.place.parent}/${edge.place.slot}/${edge.place.index}`}
+        data-over={isOver && !refuses ? "" : undefined}
         className={cn(
           "pointer-events-none absolute -top-3 -left-3 size-6 rounded-full",
-          isOver && "ring-2 ring-selection",
+          isOver && !refuses && "ring-2 ring-selection",
         )}
       />
       {children}
     </>
   );
 }
+
+/**
+ * The connector that takes the drop: the nearest within `DROP_REACH_PX` of the pointer that
+ * accepts it, else the nearest within that reach that refuses it, whose release shows the reason
+ * (`chart.md`, Dragging).
+ */
+export const nearestConnector: CollisionDetection = (args) => {
+  const { droppableContainers, droppableRects, pointerCoordinates } = args;
+  if (!pointerCoordinates) return [];
+  let best: { collision: Collision; refuses: boolean; distance: number } | undefined;
+  for (const container of droppableContainers) {
+    const rect = droppableRects.get(container.id);
+    if (!rect) continue;
+    const distance = Math.hypot(
+      rect.left + rect.width / 2 - pointerCoordinates.x,
+      rect.top + rect.height / 2 - pointerCoordinates.y,
+    );
+    if (distance > DROP_REACH_PX) continue;
+    const refuses = (container.data.current as { refuses?: boolean } | undefined)?.refuses === true;
+    const better =
+      best === undefined ||
+      (best.refuses && !refuses) ||
+      (best.refuses === refuses && distance < best.distance);
+    if (better) {
+      const collision = {
+        id: container.id,
+        data: { droppableContainer: container, value: distance },
+      };
+      best = { collision, refuses, distance };
+    }
+  }
+  return best ? [best.collision] : [];
+};
 
 /** The pointer sensor for a mouse or a pen; a touch is `TouchSensor`'s, which waits for a long press. */
 class MouseOrPenSensor extends PointerSensor {
@@ -151,8 +201,8 @@ export function ChartDrag(props: {
   return (
     <DndContext
       sensors={sensors}
-      // The connector under the pointer takes the drop, not the one the ghost covers most.
-      collisionDetection={pointerWithin}
+      // The connector nearest the pointer takes the drop, not the one the ghost covers most.
+      collisionDetection={nearestConnector}
       onDragStart={start}
       onDragEnd={end}
       onDragCancel={() => setDragged(null)}

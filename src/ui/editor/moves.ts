@@ -20,14 +20,23 @@ export function accepts(program: Program, id: NodeId, place: Place): boolean {
   return !found || ![...idsUnder([found.stmt])].includes(place.parent);
 }
 
+/**
+ * The message of the placement rule that moving statement `id` to `place` would break, or
+ * undefined when the move breaks none (`findPlacementError`).
+ */
+export function findRefusal(program: Program, id: NodeId, place: Place): string | undefined {
+  const found = findStmt(program, id);
+  const refused = found && findPlacementError(program, [found.stmt], place);
+  return refused && errorText(refused);
+}
+
 /** The program after the move, or the message of the placement rule the move would break. */
 export function tryMove(
   program: Program,
   id: NodeId,
   place: Place,
 ): { program: Program } | { refused: string } {
-  const found = findStmt(program, id);
-  const refused = found && findPlacementError(program, [found.stmt], place);
-  if (refused) return { refused: errorText(refused) };
+  const refused = findRefusal(program, id, place);
+  if (refused !== undefined) return { refused };
   return { program: moveStmt(program, id, moveTarget(program, id, place)) };
 }
