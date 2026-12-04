@@ -157,8 +157,8 @@ frame's current pass.
 
 `toPath()` gives the path, the marks, the current chart node, and the
 breakpoint from the published state (`interpreter.md`, Published
-state). Each of them is keyed on a chart
-node, so nothing maps an event back to a chart node.
+state). Each of them is keyed on a chart node, so nothing maps an event
+back to a chart node.
 
 A diamond's mark is the `✓` or `✗` that it shows after its check.
 

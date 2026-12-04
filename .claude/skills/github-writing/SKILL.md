@@ -59,9 +59,9 @@ issue waits. Write every text as `CLAUDE.md`, Writing, says.
 
 ## Pull requests
 
-Title a pull request as a commit subject (Commit messages). Open its body with one sentence on what it does, then fill in
-each section of `.github/pull_request_template.md` as the section's
-comment says.
+Title a pull request as a commit subject (Commit messages). Open its
+body with one sentence on what it does, then fill in each section of
+`.github/pull_request_template.md` as the section's comment says.
 
 Name each issue that the pull request resolves in the section Closes,
 and name an issue with a closing keyword nowhere else. A commit message
