@@ -444,6 +444,21 @@ holds that message (`pages.md`, Messages). The connectors inside the
 dragged block accept no drop and show no message, because nothing a
 learner could change makes that drop valid.
 
+The nearest connector within 28 px of the pointer that accepts the drop
+takes it and shows a ring, because a learner aims near a connector rather
+than inside its circle. A reach of 22 px, half the 44 px that a tap
+takes, was rejected, because the finger or the ghost hides the connector
+during a drag.
+
+A connector that would refuse the drop is never a target and shows no
+ring, because a ring promises a drop. A release within 28 px of such a
+connector, with no connector that accepts the drop within that reach,
+still shows the reason.
+
+A placeholder drawn where the block would go was rejected, because in a
+flowchart it moves every chart node below the target, the connectors
+that the learner aims at included.
+
 ### Diagnostics
 
 A chart node with a diagnostic shows a red dot. Hovering the chart node
