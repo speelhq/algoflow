@@ -71,7 +71,7 @@ describe("notationTokens and placeholderValue", () => {
     expect(notationTokens("break")).toEqual([{ text: "break" }]);
   });
 
-  it("gives what a placeholder holds: a slot, a parameter's argument with its side, or nothing", () => {
+  it("gives what a placeholder holds: a slot with its declared side, a parameter's argument, or nothing", () => {
     const left = v("a");
     const right = num(2);
     const sum = bin("+", left, right);
@@ -85,12 +85,9 @@ describe("notationTokens and placeholderValue", () => {
     expect(placeholderValue(sum, "right")).toMatchObject({ expr: right, side: "right" });
     expect(placeholderValue(sum, "op")).toEqual({ role: "operator", text: "+" });
     const max = call("max", left, right);
-    expect(placeholderValue(max, "b")).toEqual({
-      role: "expr",
-      expr: right,
-      side: "right",
-      binds: undefined,
-    });
+    expect(placeholderValue(max, "b")).toEqual({ role: "expr", expr: right, binds: undefined });
+    // A prefix operator's only slot stands on its right, as it declares.
+    expect(placeholderValue(not(left), "operand")).toMatchObject({ side: "right" });
     // An item's list binds as an atom, as its slot declares; its position binds nowhere.
     const nth = ast.item(left, right);
     expect(placeholderValue(nth, "list")).toMatchObject({ binds: PRECEDENCE.atom });
@@ -146,6 +143,9 @@ describe("notation", () => {
     expect(exprText(parseExpr("a - (b - c)"), P)).toBe("a - (b - c)");
     expect(exprText(parseExpr("-(a + b)"), P)).toBe("-(a + b)");
     expect(exprText(parseExpr("a < b and b < c"), P)).toBe("a < b and b < c");
+    // A prefix operator's operand stands on its right, as in the Python.
+    expect(exprText(parseExpr("-(-x)"), P)).toBe("-(-x)");
+    expect(exprText(parseExpr("not (not x)"), P)).toBe("not (not x)");
   });
 
   it("parenthesizes no call and no argument of one, and every operator as the emitter does", () => {

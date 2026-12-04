@@ -18,7 +18,7 @@ export const unop = defineExpr<"unop">({
   category: "basic",
   slots: [
     { name: "op", role: "operator" },
-    { name: "operand", role: "expr" },
+    { name: "operand", role: "expr", side: "right" },
   ],
   precedence: (block) => unopPrecedence(block as Unop),
   create: () => ({ id: createNodeId(), type: "unop", op: "neg", operand: createEmptyDraft() }),
@@ -34,7 +34,7 @@ export const unop = defineExpr<"unop">({
     return makeNumber(-value.v, value.t === "float");
   },
   python: (block, ctx) => {
-    const operand = ctx.operand(block.operand, unopPrecedence(block), "right");
+    const operand = ctx.slot(block, "operand");
     return block.op === "neg" ? `-${operand}` : `not ${operand}`;
   },
   notation: (block) => (block.op === "not" ? "not {operand}" : "-{operand}"),

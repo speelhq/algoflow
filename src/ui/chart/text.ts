@@ -159,13 +159,17 @@ export function bindsAt(block: Block, slot: string): number | undefined {
   return own ?? (found?.role === "expr" && found.atom ? PRECEDENCE.atom : undefined);
 }
 
-/** Whether `child`, the value `held` places, is put in parentheses: as the emitter does. */
-export function isParenthesized(
-  child: Expr,
-  held: { binds: number | undefined; side: Side },
-): boolean {
+/** How a value is placed: the precedence it binds at, and the side of its operator it stands on. */
+type Placing = { binds: number | undefined; side?: Side };
+
+/**
+ * Whether `child`, the value `held` places, is put in parentheses: as the emitter does. A value
+ * with no side binds as an atom, tighter than every operation.
+ */
+export function isParenthesized(child: Expr, held: Placing): boolean {
   const own = exprPrecedence(child);
-  return own !== undefined && held.binds !== undefined && needsParens(own, held.binds, held.side);
+  if (own === undefined || held.binds === undefined) return false;
+  return held.side === undefined ? own < held.binds : needsParens(own, held.binds, held.side);
 }
 
 function inParentheses(spans: NotationSpan[]): NotationSpan[] {
@@ -175,7 +179,7 @@ function inParentheses(spans: NotationSpan[]): NotationSpan[] {
 /** The spans of the value `held` places, written as `hint` when it is an empty slot. */
 function operandSpans(
   child: Expr,
-  held: { binds: number | undefined; side: Side },
+  held: Placing,
   hint: string,
   program: Program,
   writing: Writing,
@@ -186,13 +190,13 @@ function operandSpans(
 }
 
 /**
- * What a placeholder of a block's notation or template holds: an expression slot, a target slot,
- * or a builtin's parameter (its argument, and the side it is on), a list of values, a name, or a
- * literal or an operator as its block writes it. Undefined when the placeholder holds nothing
- * drawn (a body).
+ * What a placeholder of a block's notation or template holds: an expression slot (with the side
+ * of its operator that it declares), a target slot, or a builtin's parameter (its argument), a
+ * list of values, a name, or a literal or an operator as its block writes it. Undefined when the
+ * placeholder holds nothing drawn (a body).
  */
 export type Held =
-  | { role: "expr"; expr: Expr | undefined; side: Side; binds: number | undefined }
+  | ({ role: "expr"; expr: Expr | undefined } & Placing)
   | { role: "exprs"; items: Expr[] }
   | { role: "name"; name: string }
   | { role: "literal" | "operator"; text: string };
@@ -204,18 +208,18 @@ export function placeholderValue(block: Block, name: string): Held | undefined {
   if (!slot) {
     // A builtin's notation names its parameters (`{a}`, `{b}`).
     const found = paramArg(block, name);
-    const side = found?.index === 0 ? "left" : "right";
-    return found && { role: "expr", expr: found.arg, side, binds: bindsAt(block, name) };
+    return found && { role: "expr", expr: found.arg, binds: bindsAt(block, name) };
   }
   const value = (block as unknown as Bag)[name];
   switch (slot.role) {
     // A target is written as the expression it is (`language.md`, Statements).
     case "expr":
     case "target": {
-      const first = def.slots.find((s) => s.role === "expr" || s.role === "target");
-      const side = slot === first ? "left" : "right";
       const expr = isExpr(value) ? value : undefined;
-      return { role: "expr", expr, side, binds: bindsAt(block, name) };
+      const binds = bindsAt(block, name);
+      return slot.role === "expr" && slot.side
+        ? { role: "expr", expr, binds, side: slot.side }
+        : { role: "expr", expr, binds };
     }
     case "exprs":
       return { role: "exprs", items: Array.isArray(value) ? value.filter(isExpr) : [] };
@@ -291,7 +295,7 @@ function listSpans(
 }
 
 /** How a list places an item: unparenthesized, as `, ` separates it. */
-const ARGUMENT = { binds: undefined, side: "left" } as const;
+const ARGUMENT: Placing = { binds: undefined };
 
 /** What the notation writes for a literal or an operator slot: `text()`, else its value. */
 function writtenText(block: Block, def: BlockDef, slot: string): string {
