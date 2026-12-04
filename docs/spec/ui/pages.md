@@ -260,6 +260,14 @@ The card's and a row's controls:
 - `Delete` asks for confirmation in a dialog, then removes the program
   from storage.
 
+A program whose title is empty or holds only spaces shows
+`playground.untitled` in its row, in the delete dialog, in the browser
+tab (Pages and routes), and in the name of the file that Export writes
+(`language.md`, Storage, Export and import), because spaces give the
+learner nothing to recognize the program by.
+
+The title field shows the title as the learner typed it.
+
 ## Panel
 
 The panel is the left part of a Problem page, a Playground program,
