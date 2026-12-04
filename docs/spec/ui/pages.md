@@ -293,7 +293,8 @@ The `Problem` tab shows, in order:
 
 `Example` shows the first test's inputs and its expected output, one
 line per value. It writes each input as its Input chart node does
-(`chart.md`, Input chart nodes). For example: `Input n ← 15`.
+(`chart.md`, Input chart nodes), with the whole value (Values on one
+line). For example: `Input n ← 15`.
 
 An output of more than eight lines in `Example` folds to its first five
 and a line that gives the count of the others, such as `12 more lines`.
@@ -750,6 +751,15 @@ Such a value stands in an Input chart node, a case label, the case menu,
 
 A list's and a dict's items are written by the same rule and separated
 by `, `.
+
+A list of more than six items is written as its first six items and
+`...`, as Python's `reprlib.repr()` writes it. For example:
+`[4, 9, 2, 7, 1, 8, ...]`. Each list inside a list follows the same rule.
+A summary such as `length 25` was rejected, because the first items tell
+a learner which case a value is, and the learner meets the same form in
+Python.
+
+`Example` writes the whole value, because its lines wrap.
 
 A variable shown with its value or its view (`views.md`) in
 `Variables`, a `Result` row, a case label, the case menu, an Input
