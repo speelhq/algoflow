@@ -194,14 +194,23 @@ function scalarRepr(value: Value): string {
 
 /**
  * A value as Python's `repr()` lays it out, `[a, b]`, `{k: v}`, with every scalar, dict keys
- * included, written by `scalar`: `repr()` and the blocks' text differ only there.
+ * included, written by `scalar`: `repr()` and the blocks' text differ only there. A list of more
+ * than `maxItems` items writes its first `maxItems` and `...`, as `reprlib.repr()` does.
  */
-export function writeValue(value: Value, heap: Heap, scalar: (value: Value) => string): string {
-  const write = (item: Value) => writeValue(item, heap, scalar);
+export function writeValue(
+  value: Value,
+  heap: Heap,
+  scalar: (value: Value) => string,
+  maxItems = Infinity,
+): string {
+  const write = (item: Value) => writeValue(item, heap, scalar, maxItems);
   switch (value.t) {
     case "list": {
       const entry = getHeapEntry(heap, value.ref);
-      return entry.type === "list" ? `[${entry.items.map(write).join(", ")}]` : "[]";
+      if (entry.type !== "list") return "[]";
+      const items = entry.items.slice(0, maxItems).map(write);
+      if (entry.items.length > maxItems) items.push("...");
+      return `[${items.join(", ")}]`;
     }
     case "dict": {
       const entry = getHeapEntry(heap, value.ref);

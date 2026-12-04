@@ -32,7 +32,7 @@ function Example({ challenge }: { challenge: Challenge }) {
       <Heading>{t("problem.example")}</Heading>
       <div className="rounded-lg border p-3 font-mono text-xs leading-5" data-testid="example">
         {Object.entries(test.inputs).map(([name, value]) => (
-          <div key={name}>{joinSpans(inputSpans(name, value))}</div>
+          <div key={name}>{joinSpans(inputSpans(name, value, { whole: true }))}</div>
         ))}
         {test.expect.stdout && (
           <>
@@ -54,7 +54,7 @@ function Example({ challenge }: { challenge: Challenge }) {
               {t("problem.exampleVariables")}
             </div>
             {variables.map(([name, value]) => (
-              <div key={name}>{assignmentText(name, dataText(value))}</div>
+              <div key={name}>{assignmentText(name, dataText(value, { whole: true }))}</div>
             ))}
           </>
         )}
