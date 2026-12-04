@@ -15,13 +15,22 @@ if (numbers.some((n) => !/^\d+$/.test(n))) {
   process.exit(2);
 }
 
-const gh = (path: string): unknown =>
-  JSON.parse(execFileSync("gh", ["api", path], { cwd: root, encoding: "utf8" }));
+function gh(path: string): unknown {
+  try {
+    return JSON.parse(
+      execFileSync("gh", ["api", path], { cwd: root, encoding: "utf8", stdio: "pipe" }),
+    );
+  } catch (error) {
+    const stderr = (error as { stderr?: string }).stderr?.trim() ?? "";
+    console.error(`issues: gh api ${path} failed: ${stderr}`);
+    process.exit(2);
+  }
+}
 const remote = execFileSync("git", ["remote", "get-url", "origin"], {
   cwd: root,
   encoding: "utf8",
 });
-const repository = /github\.com[/:]([^/]+\/[^/.\s]+)/.exec(remote)?.[1];
+const repository = /github\.com[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\s*$/.exec(remote)?.[1];
 if (repository === undefined) {
   console.error(`issues: origin is not a GitHub repository: ${remote.trim()}`);
   process.exit(2);

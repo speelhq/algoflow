@@ -16,6 +16,18 @@ function normalize(text: string): string {
   return text.replaceAll("`", "").replace(/\s+/g, " ").trim();
 }
 
+/** Whether `text` holds each of `parts`, each after the one before it. */
+function holdsInOrder(text: string, parts: readonly string[]): boolean {
+  let from = 0;
+  for (const part of parts) {
+    if (part === "") continue;
+    const at = text.indexOf(part, from);
+    if (at < 0) return false;
+    from = at + part.length;
+  }
+  return true;
+}
+
 /** The problems of one issue's citations, each as a line to print. */
 export function citationProblems(body: string, citable: Citable): string[] {
   const text = body.replaceAll("\r\n", "\n");
@@ -27,14 +39,7 @@ export function citationProblems(body: string, citable: Citable): string[] {
     const name = match[2] ?? "";
     const file = citable.texts.get(citable.byName.get(name) ?? name);
     if (file === undefined) continue;
-    const held = normalize(file);
-    // A quote that ends its sentence may add a period that the statement holds, or a comma that
-    // it doesn't.
-    const parts = normalize(quote)
-      .replace(/[.,]$/, "")
-      .split(ELLIPSIS)
-      .filter((part) => part !== "");
-    if (!parts.every((part) => held.includes(part)))
+    if (!holdsInOrder(normalize(file), normalize(quote).split(ELLIPSIS)))
       problems.push(`no quote "${normalize(quote)}" in ${name}`);
   }
   // A heading cited in several places is reported once.
