@@ -43,7 +43,8 @@ developer (Judgment).
 
 - Lint with Oxlint and format with Oxfmt, without ESLint or Prettier,
   and keep TypeScript at 7 or later.
-- Generate shadcn/ui components on Base UI, not Radix.
+- Generate shadcn/ui components on Base UI, not Radix, and keep dnd-kit
+  and Zustand.
 - Don't add a graph, flow, or editor library. The app lays the chart out
   from the `Program` and nothing is positioned by hand
   (`docs/spec/ui/chart.md`), so a library for freely placed chart nodes and

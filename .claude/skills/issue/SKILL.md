@@ -107,7 +107,7 @@ candidate steers your reading, and each review finds what the others miss.
 4. Ask the developer to approve publishing: the pull request's title and
    body, written through `github-writing`, and each issue edit and comment
    that it brings, such as an open issue that names a function the change
-   renames or that `pnpm issues` reports. Then push, open one pull request against `develop`, and make
-   those edits.
+   renames or that `pnpm issues` reports. Then push, open one pull request
+   against `develop`, and make those edits.
 5. End with a recap: the pull request, each issue's Done when with its
    evidence, every finding with its outcome, and the open proposals.
