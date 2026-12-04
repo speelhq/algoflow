@@ -1,6 +1,6 @@
 ---
 name: add-block
-description: Add a block definition to src/blocks with interpreter, Python emission, i18n keys, and tests per docs/spec/blocks/blocks.md. Use when asked to add, implement, or support a block, builtin, or method.
+description: Adds a block definition to src/blocks with interpreter, Python emission, i18n keys, and tests per docs/spec/blocks/blocks.md. Use when asked to add, implement, or support a block, builtin, or method.
 argument-hint: [block key or description]
 allowed-tools: Bash(pnpm test *) Bash(pnpm lint)
 ---

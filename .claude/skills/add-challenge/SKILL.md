@@ -1,6 +1,6 @@
 ---
 name: add-challenge
-description: Create a challenge JSON with tests, hints, and solution per docs/spec/challenges/challenges.md and verify it with pnpm check. Use when asked to add a challenge, exercise, task, or problem for learners.
+description: Creates a challenge JSON with tests, hints, and solution per docs/spec/challenges/challenges.md and verifies it with pnpm check. Use when asked to add a challenge, exercise, task, or problem for learners.
 argument-hint: [challenge id]
 allowed-tools: Bash(pnpm check *)
 ---
