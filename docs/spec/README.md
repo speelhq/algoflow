@@ -162,6 +162,16 @@ An issue quotes only these three things:
 An issue quotes them, because a reader decides or checks from the quoted
 words, and a heading alone doesn't find a part inside a table row.
 
+`pnpm issues [n …]` reads the open issues, or the issues it names, and
+fails on an issue that holds one of these:
+
+- a reference, in the first form that `pnpm check` reads (References),
+  to a heading that the cited file doesn't hold
+- a quote that the cited file doesn't hold: a text in double quotation
+  marks, followed by a parenthesis that opens with the name of a file
+  that a reference may cite. An ellipsis in the quote stands for words
+  left out.
+
 ## File layout
 
 Each file opens with one paragraph. The paragraph says what the area is
