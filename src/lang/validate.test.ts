@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ast, runAll } from "@/blocks/testing";
 import { isParseError, parse } from "@/python/parse";
 import type { Diagnostic, Program, Stmt } from "./types";
-import { refusedDefinitions, validate } from "./validate";
+import { findPlacementError, refusedDefinitions, validate } from "./validate";
 
 const {
   draft,
@@ -387,5 +387,59 @@ describe("validate (language.md, Validation)", () => {
     const runs = (stmts: Stmt[]) => runAll(program(stmts.slice(0, 2)));
     expect(runs(captioned).events).toEqual(runs(steps).events);
     expect(runs(captioned).stdout).toEqual(["1"]);
+  });
+});
+
+describe("findPlacementError (language.md, Validation)", () => {
+  const main = (index: number) => ({ parent: "main", slot: "main", index }) as const;
+
+  it("gives the diagnostic of a break, a continue, or a return that can't stand at a place", () => {
+    const loop = while_(bool(true), []);
+    const fn = { id: "fun000000001", name: "f", params: [], body: [] };
+    const p = program([loop], { functions: [fn] });
+    const stop = brk();
+    expect(findPlacementError(p, [stop], main(0))).toEqual({
+      nodeId: stop.id,
+      code: "E_BREAK_OUTSIDE",
+      params: {},
+    });
+    expect(findPlacementError(p, [cont()], { parent: loop.id, slot: "body", index: 0 })).toBe(
+      undefined,
+    );
+    const back = ret();
+    expect(findPlacementError(p, [back], main(1))?.code).toBe("E_RETURN_OUTSIDE");
+    expect(findPlacementError(p, [back], { parent: fn.id, slot: "body", index: 0 })).toBe(
+      undefined,
+    );
+  });
+
+  it("reads the statements inside the run, and the loops among them", () => {
+    const p = program([while_(bool(true), [])]);
+    const inner = brk();
+    // An if that holds a break can't leave every loop; a loop that holds one can.
+    expect(findPlacementError(p, [print(num(1)), if_(bool(true), [inner])], main(0))?.nodeId).toBe(
+      inner.id,
+    );
+    expect(findPlacementError(p, [while_(bool(true), [if_(bool(true), [brk()])])], main(0))).toBe(
+      undefined,
+    );
+  });
+
+  it("leaves out a diagnostic that the statement already gives where the program holds it", () => {
+    const stray = brk();
+    const inner = brk();
+    const branch = if_(bool(true), [stray, inner]);
+    const loop = while_(bool(true), [inner]);
+    const p = program([if_(bool(true), [stray]), loop]);
+    expect(findPlacementError(p, [stray], main(2))).toBe(undefined);
+    // The break that the loop holds would add one, though the stray break already gives one.
+    expect(findPlacementError(p, [branch], main(0))?.nodeId).toBe(inner.id);
+  });
+
+  it("gives the code that validate() gives once the run stands there", () => {
+    for (const stmt of [brk(), cont(), ret(), print(num(1))]) {
+      const at = findPlacementError(program([]), [stmt], main(0));
+      expect(at === undefined ? [] : [at]).toEqual(validate(program([stmt])));
+    }
   });
 });

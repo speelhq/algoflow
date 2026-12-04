@@ -1,14 +1,15 @@
 // The block menu's entries for one connector: the registered statement blocks
 // grouped by category in menu order, each in registration order and as the entries of its `menu`
-// when it declares one, those whose `requires`
-// the place does not meet disabled with the reason, then the program's functions a call can
+// when it declares one, those that can't stand at the place (`findPlacementError`) disabled with
+// the reason that the refused statement's `requires` gives, then the program's functions a call can
 // name, as calls. Reads `shape`, `hidden`, `category`, `requires`, `menu`, and the notation of
 // the block that `create()` makes, never a type.
 import { blockText, t } from "@/i18n/t";
-import { placeContext } from "@/lang/scope";
-import { draftText, isExpr } from "@/lang/walk";
+import { findPlacementError } from "@/lang/validate";
+import { allStmts, draftText, isExpr } from "@/lang/walk";
 import type { Expr, Place, Program, Stmt } from "@/lang/types";
 import { getBlockDef, menuBlockDefs, registryKey } from "@/blocks/registry";
+import type { BlockDef } from "@/blocks/types";
 import { CATEGORIES, type Category } from "@/blocks/categories";
 import { joinSpans, notationWithHints, type NotationSpan } from "@/ui/chart/text";
 import { functionLabel } from "./explain";
@@ -44,14 +45,11 @@ export type BlockMenuGroup = { id: Category | "program"; title: string; entries:
 
 /** The groups of the block menu at `place`; empty groups are left out. */
 export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
-  const here = placeContext(program, place);
   const groups: BlockMenuGroup[] = [];
   for (const category of CATEGORIES) {
     const entries = menuBlockDefs(category)
       .filter((def) => def.shape === "stmt")
       .flatMap((def): BlockMenuEntry[] => {
-        const missing =
-          (def.requires === "loop" && !here.loop) || (def.requires === "function" && !here.fn);
         const own = { name: "", create: () => def.create() as Stmt };
         return (def.menu ?? [own]).map(({ name, create }) => {
           const part = (text: string) => (name === "" ? text : `${name}.${text}`);
@@ -63,7 +61,8 @@ export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
             create,
             caret: openingCaret(create()),
           };
-          if (missing && def.requires) entry.disabled = t(`menu.requires.${def.requires}`);
+          const reason = refusedRequires(program, create(), place);
+          if (reason) entry.disabled = t(`menu.requires.${reason}`);
           return entry;
         });
       });
@@ -82,6 +81,16 @@ export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
   });
   if (calls.length > 0) groups.push({ id: "program", title: t("menu.program"), entries: calls });
   return groups;
+}
+
+/**
+ * What the statement that can't stand at `place`, `stmt` or one inside it, requires
+ * (`findPlacementError`); undefined when every one can stand there.
+ */
+function refusedRequires(program: Program, stmt: Stmt, place: Place): BlockDef["requires"] {
+  const refused = findPlacementError(program, [stmt], place);
+  const held = refused && [...allStmts([stmt])].find((each) => each.id === refused.nodeId);
+  return held && getBlockDef(registryKey(held)).requires;
 }
 
 /**

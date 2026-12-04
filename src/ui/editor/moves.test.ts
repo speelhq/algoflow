@@ -57,4 +57,24 @@ describe("moves", () => {
       true,
     );
   });
+
+  it("a drop that takes a break held in a moved if out of its loop is refused", () => {
+    const branch = if_(v("c"), [brk()]);
+    const loop = while_(v("c"), [branch]);
+    const p = program([assign("c", num(1)), loop]);
+    expect(tryMove(p, branch.id, { parent: "main", slot: "main", index: 0 })).toEqual({
+      refused: "This block only works inside a loop",
+    });
+    // A loop that holds the break takes it along.
+    const outer = while_(v("c"), [loop]);
+    const q = program([assign("c", num(1)), outer]);
+    expect("program" in tryMove(q, loop.id, { parent: "main", slot: "main", index: 0 })).toBe(true);
+  });
+
+  it("a drop of a break already outside every loop to another such place is no new error", () => {
+    const stray = brk();
+    const p = program([stray, print(num(1))]);
+    const moved = tryMove(p, stray.id, { parent: "main", slot: "main", index: 2 });
+    expect("program" in moved && code(moved.program)).toEqual(["print(1)", "break"]);
+  });
 });

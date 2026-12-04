@@ -10,6 +10,7 @@ import {
   type Diagnostic,
   type Name,
   type NodeId,
+  type Place,
   type Program,
   type Routine,
   type Stmt,
@@ -21,13 +22,58 @@ import {
   isDefinitionName,
   isLoop,
   isVisible,
+  placeContext,
   statementScopes,
+  type PlaceContext,
   type StatementScope,
 } from "./scope";
-import { draftSlots, programIds, stmtExprs, findVariableName } from "./walk";
+import { bodyRegions, draftSlots, programIds, stmtExprs, findVariableName } from "./walk";
 
 export function isValidName(name: string): boolean {
   return NAME_PATTERN.test(name) && !RESERVED.has(name);
+}
+
+/**
+ * The code that `stmt` gives where it stands when its block definition's `requires` isn't met
+ * there (`language.md`, Validation): a `break` or `continue` outside a loop, or a `return` outside
+ * a function.
+ */
+function placementCode(
+  stmt: Stmt,
+  at: PlaceContext,
+): "E_BREAK_OUTSIDE" | "E_RETURN_OUTSIDE" | undefined {
+  const { requires } = getBlockDef(registryKey(stmt));
+  if (requires === "loop" && !at.loop) return "E_BREAK_OUTSIDE";
+  if (requires === "function" && !at.fn) return "E_RETURN_OUTSIDE";
+  return undefined;
+}
+
+/**
+ * The diagnostic that the run of statements `stmts` of one region, or a statement inside them,
+ * adds when it stands at `place`, leaving out one that the statement already gives where the
+ * program holds it now; undefined when the run adds none. It reads the place's loops and routine,
+ * and the loops among `stmts`, without building the program that holds them there, so the block
+ * menu and a drag can ask it for every connector.
+ */
+export function findPlacementError(
+  program: Program,
+  stmts: readonly Stmt[],
+  place: Place,
+): Diagnostic | undefined {
+  const given = new Set(validate(program).map((d) => `${d.nodeId} ${d.code}`));
+  const find = (run: readonly Stmt[], at: PlaceContext): Diagnostic | undefined => {
+    for (const stmt of run) {
+      const code = placementCode(stmt, at);
+      if (code && !given.has(`${stmt.id} ${code}`)) return { nodeId: stmt.id, code, params: {} };
+      const inside = { ...at, loop: at.loop || isLoop(stmt) };
+      for (const region of bodyRegions(stmt)) {
+        const found = find(region.stmts, inside);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  };
+  return find(stmts, placeContext(program, place));
 }
 
 class Collector {
@@ -172,9 +218,8 @@ class Collector {
   }
 
   private control({ stmt, routine, loops }: StatementScope): void {
-    const { requires } = getBlockDef(registryKey(stmt));
-    if (requires === "loop" && loops.length === 0) this.report(stmt.id, "E_BREAK_OUTSIDE");
-    if (requires === "function" && routine === "main") this.report(stmt.id, "E_RETURN_OUTSIDE");
+    const code = placementCode(stmt, { loop: loops.length > 0, fn: routine !== "main" });
+    if (code) this.report(stmt.id, code);
   }
 
   // ------------------------------------------------------------ drafts
