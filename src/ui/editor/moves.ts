@@ -3,10 +3,8 @@
 import { errorText } from "@/i18n/t";
 import { findRegion, findStmt, moveStmt } from "@/lang/edit";
 import type { NodeId, Place, Program } from "@/lang/types";
-import { validate } from "@/lang/validate";
+import { findPlacementError } from "@/lang/validate";
 import { idsUnder } from "@/lang/walk";
-
-const PLACEMENT = new Set(["E_BREAK_OUTSIDE", "E_RETURN_OUTSIDE"]);
 
 /** `place` counted as `moveStmt` counts it: after the moved statement has left its region. */
 export function moveTarget(program: Program, id: NodeId, place: Place): Place {
@@ -28,16 +26,8 @@ export function tryMove(
   id: NodeId,
   place: Place,
 ): { program: Program } | { refused: string } {
-  const moved = moveStmt(program, id, moveTarget(program, id, place));
   const found = findStmt(program, id);
-  const inside = new Set(found ? idsUnder([found.stmt]) : []);
-  const before = new Set(
-    validate(program)
-      .filter((d) => PLACEMENT.has(d.code))
-      .map((d) => d.nodeId),
-  );
-  const broken = validate(moved).find(
-    (d) => PLACEMENT.has(d.code) && inside.has(d.nodeId) && !before.has(d.nodeId),
-  );
-  return broken ? { refused: errorText(broken) } : { program: moved };
+  const refused = found && findPlacementError(program, [found.stmt], place);
+  if (refused) return { refused: errorText(refused) };
+  return { program: moveStmt(program, id, moveTarget(program, id, place)) };
 }

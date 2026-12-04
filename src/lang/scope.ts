@@ -352,12 +352,15 @@ export function findVisibleLoop(program: Program, id: NodeId, name: Name): Stmt 
   return undefined;
 }
 
+/** Whether a place is inside a loop's body, and inside a function. */
+export type PlaceContext = { loop: boolean; fn: boolean };
+
 /**
  * Whether a statement at `place` would be inside a loop body and inside a function: inside one
  * when its region is a loop's body or lies inside one, and inside a function when its routine is
  * one. A place whose parent the program doesn't hold is inside neither.
  */
-export function placeContext(program: Program, place: Place): { loop: boolean; fn: boolean } {
+export function placeContext(program: Program, place: Place): PlaceContext {
   if (findRoutineDef(program, place.parent) !== undefined) {
     return { loop: false, fn: place.parent !== "main" };
   }
