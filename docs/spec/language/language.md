@@ -1085,6 +1085,10 @@ that round. The rounds stop when a round changes no decision, and a
 variable still undecided then has no kind. For example: `x = 0` and
 then `x = x + 1` give `x` the kind of a number.
 
+A round that would change a variable's kind to another kind decides that
+it has none, because its values then have two kinds across the rounds.
+So each variable's decision changes at most twice, and the rounds end.
+
 ## Verification
 
 The tests of `src/lang` show three things:
