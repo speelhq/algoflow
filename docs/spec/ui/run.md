@@ -60,14 +60,29 @@ and persists under `algoflow:layout`.
 A run starts playing, except that a run started by `Watch this case`
 starts paused (Submission, Watching a case).
 
-A run whose pre-run ends in `E_EVENT_LIMIT` reports it before playback,
-in the run bar under the position bar. `run.endless` says that the run
-was stopped before it reached its end. A notice that the run never
-reached its end was rejected, because a run that is only long would send
-the learner looking for a loop that doesn't end.
+A run whose pre-run ends in `E_EVENT_LIMIT` shows a notice in the run
+bar under the position bar, from step 0 as playback starts, for the
+whole run mode. A notice only at the run's last step was rejected,
+because the learner would watch a run that can't reach its end before
+learning that it can't.
 
-`run.endless` is followed by the error's message (`pages.md`, Messages).
-The message holds the hint, so the catalog holds the hint once.
+The notice is the error's message alone (`pages.md`, Messages). A
+sentence of the notice's own before the message was rejected, because
+the message already says that the run was stopped, and the limit would
+then read differently in the notice than in the narration and in a
+failed case's rows.
+
+The message of `E_EVENT_LIMIT` says that the application stopped the
+run, and it names both causes: a loop that may never end, and a program
+that may do too much work. These were rejected:
+
+- a message that blames a loop alone, because a run that is only long,
+  such as a recursion that makes many calls, would send the learner
+  looking for a loop that doesn't exist
+- a message that tells the two causes apart, because no rule says when a
+  loop keeps passing, and a recursion reaches the limit without a loop
+- a number in the message, because the position bar counts steps, not
+  events
 
 ### Controls
 
