@@ -544,8 +544,9 @@ and `range` takes one to three.
 A `range` outside a loop's values stops at 1,000,000 values, because
 building its list emits no event, so the event limit alone would let one
 `range` hold the page. It stops with `E_RANGE_SIZE` rather than
-`E_EVENT_LIMIT`, because the message of `E_EVENT_LIMIT` sends the
-learner looking for a loop that doesn't end (`run.md`, Starting a run).
+`E_EVENT_LIMIT`, because its message names the `range` and the count it
+gives, while the message of `E_EVENT_LIMIT` names only the causes a run
+may have (`run.md`, Starting a run).
 Allowing `range` only as a loop's values was
 rejected, because Python allows it anywhere.
 
