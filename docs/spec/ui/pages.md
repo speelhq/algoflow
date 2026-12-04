@@ -552,7 +552,6 @@ names:
 - `text`: what it shows besides its name
 - `help`: a sentence that explains it
 - `hint`: what it shows while it is empty
-- `symbol`: the symbol that a value list entry shows before its name
 
 For example: `chart.zoomReset.label` is `Zoom to 100 %`, and
 `chart.zoomReset.text` is `{n}%`.
@@ -788,7 +787,7 @@ Narration).
 The typefaces tell a program's code from the words around it:
 
 - JetBrains Mono draws every chart node's text, a caption included, and
-  code: a notation, a value line, a value list entry's symbol, a value on
+  code: a notation, a value line, the form a value list row writes, a value on
   one line (Values on one line), the `Python` tab, a challenge text's
   `` `code` `` (Panel, Problem tab), and the code in the narration and in
   the explanation line (`editor.md`, Explanation line).
