@@ -280,7 +280,7 @@ nothing calls it. It stays because every block definition declares
 rejected, because the block menu and the value list would then have to
 show that each block definition they make declares one.
 
-## Builtin calls (`key = "call:<name>"`, shape expr)
+## Builtin calls (`key = "call:<name>"`)
 
 The builtins, each an expression:
 
