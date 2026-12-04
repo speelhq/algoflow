@@ -79,6 +79,12 @@ The tab shows a changed card by the step's events:
 
 This section states how the tab draws each step's views.
 
+The cards view (Choosing a view) draws one card per item, each as wide
+as its value's inline text, in rows that wrap at the panel's width, with
+the item's index under its card. One row that scrolls sideways was rejected,
+because it would hide the items that a step reads or writes past the
+panel's edge.
+
 The tab draws a list's cards with CSS transforms, each card keyed by the
 item it holds: an `insert` gives its card a new key, a `remove` drops its
 card's key, and every other card keeps its key. Keying the cards by index
