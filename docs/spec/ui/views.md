@@ -55,24 +55,35 @@ The tab highlights every ref that the events of the current step
 chooses:
 
 - a `read`: blue
-- a `write`: orange
+- a `write`, an `insert`, or a `remove`: orange
 
 A ref that the step both reads and writes is orange, because the write
 is what the step leaves behind. For example: the two items of a swap.
 
-The tab shows a written card by the step's writes:
+The tab shows a changed card by the step's events:
 
-- two writes that exchange their places, each carrying in `from` the
-  place the other writes (`interpreter.md`, Events, `write`): the two
-  cards slide past each other in 200 ms
+- writes that move values between places of one list, each carrying in
+  `from` the place its value stood before (`interpreter.md`, Events,
+  `write`), so that their `from` places are the places they write: each
+  card slides from its `from` place to its place in 200 ms. For example:
+  the two cards of a swap slide past each other, and the cards of a
+  `sort` slide to their sorted places.
+- an `insert`: the new card appears at its place, and the cards after it
+  slide one place right in 200 ms
+- a `remove`: the card goes, and the cards after it slide one place left
+  in 200 ms
 - any other write: the written card changes with no transition, so only
-  the slide tells an exchange apart from two writes
+  the slide tells values that move apart from values that are set
 
 ## Drawing
 
 This section states how the tab draws each step's views.
 
-The tab draws views with CSS transforms keyed by index.
+The tab draws a list's cards with CSS transforms, each card keyed by the
+item it holds: an `insert` gives its card a new key, a `remove` drops its
+card's key, and every other card keeps its key. Keying the cards by index
+was rejected, because after an insertion each card after it would show
+another value in place instead of sliding.
 
 The tab re-renders only the variables that the current step changed.
 
