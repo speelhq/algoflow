@@ -802,6 +802,17 @@ reports `E_DUPLICATE_NAME`. It doesn't give `E_DECLARE_FIRST` there,
 because the fix `hoistAssign` would insert one more variable of the loop's
 name.
 
+`findPlacementError(program, stmts, place)` gives the `E_BREAK_OUTSIDE`
+or `E_RETURN_OUTSIDE` that a run of statements of one region, or a
+statement inside them, would add at a place, and nothing when they add
+none. It leaves out a diagnostic that the statement already gives where
+the program holds it, because a drop refuses only a diagnostic that it
+produces (`chart.md`, Editing on the chart, Dragging). It reads the place's loops and routine and the loops
+among the statements, without building the program that holds them
+there. The block menu and a drag both ask it (`editor.md`, Block menu;
+`chart.md`, Editing on the chart, Dragging), so one rule places a block,
+and a drag can ask it for every connector it passes.
+
 ## Edits
 
 `edit.ts` exports pure functions that return a new `Program`:
