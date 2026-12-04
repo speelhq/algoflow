@@ -46,15 +46,22 @@ export function openInPlayground(title: string): void {
   navigate({ page: "program", id });
 }
 
+/**
+ * A program's title as its row, the delete dialog, the browser tab, and Export show it:
+ * `playground.untitled` when it is empty or only spaces (`pages.md`, Playground page).
+ */
+export function shownTitle(title: string): string {
+  return title.trim() === "" ? t("playground.untitled") : title;
+}
+
 /** The name Export gives the file: `<title>.algoflow.json`. */
-export function exportName(title: string, untitled: string): string {
-  const name = title.trim() || untitled;
-  return `${name}.algoflow.json`;
+export function exportName(title: string): string {
+  return `${shownTitle(title)}.algoflow.json`;
 }
 
 /** Export: gives the learner `program` as `<title>.algoflow.json`. */
 export function exportProgram(program: Program): void {
-  const name = exportName(program.title, t("playground.untitled"));
+  const name = exportName(program.title);
   download(name, `${JSON.stringify(program, null, 2)}\n`, "application/json");
 }
 

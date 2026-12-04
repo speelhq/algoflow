@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ast, createProgramWithInputs } from "@/blocks/testing";
 import { emit } from "@/python/emit";
-import { exportName, parseProgramFile, playgroundCopy } from "./programs";
+import { exportName, parseProgramFile, playgroundCopy, shownTitle } from "./programs";
 
 const { print, v, program } = ast;
 
@@ -26,9 +26,16 @@ describe("whole-program actions", () => {
     );
   });
 
-  it("Export writes <title>.algoflow.json, an empty title as the untitled name", () => {
-    expect(exportName("Squares", "Untitled")).toBe("Squares.algoflow.json");
-    expect(exportName("  ", "Untitled")).toBe("Untitled.algoflow.json");
+  it("a title of only spaces shows as the untitled name, and any other as typed", () => {
+    expect(shownTitle("")).toBe("Untitled");
+    expect(shownTitle("  ")).toBe("Untitled");
+    expect(shownTitle(" Squares")).toBe(" Squares");
+  });
+
+  it("Export writes <title>.algoflow.json, a title of only spaces as the untitled name", () => {
+    expect(exportName("Squares")).toBe("Squares.algoflow.json");
+    expect(exportName("  ")).toBe("Untitled.algoflow.json");
+    expect(exportName(" Squares")).toBe(" Squares.algoflow.json");
   });
 
   it("Import accepts a program that migrates and rejects anything else", () => {
