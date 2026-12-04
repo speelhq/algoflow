@@ -493,7 +493,7 @@ test("a runtime error outlines its chart node and says its message, and playback
   await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeVisible();
 });
 
-test("a run that never ends reports it before playback", async ({ page }) => {
+test("a run that never ends shows the event limit's message as playback starts", async ({ page }) => {
   await seedProgress(page, {});
   const loop = {
     id: "whl-endless1",
@@ -505,9 +505,9 @@ test("a run that never ends reports it before playback", async ({ page }) => {
   await page.goto("/#/p/fizzbuzz");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("endless")).toBeVisible({ timeout: 30_000 });
-  // The error's own hint, and no count the position bar would contradict.
+  // The error's message alone, and no count the position bar would contradict.
   await expect(page.getByTestId("endless")).toHaveText(
-    "This run was stopped before it reached its end. The loop does not seem to end; check its condition.",
+    "This run went on too long and was stopped. A loop may never end, or the program may do too much work",
   );
   // The notice makes the run bar taller, and the chart keeps a margin as high as the run bar.
   await expect

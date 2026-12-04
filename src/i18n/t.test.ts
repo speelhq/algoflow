@@ -22,10 +22,9 @@ describe("t", () => {
     expect(t("block.each.label")).toBe("For loop");
   });
 
-  it("the endless notice holds the error's hint once, with no number", () => {
-    const message = errorText({ code: "E_EVENT_LIMIT", params: {} });
-    expect(t("run.endless", { message })).toBe(
-      "This run was stopped before it reached its end. The loop does not seem to end; check its condition.",
+  it("the event limit's message names a loop and the amount of work, with no number", () => {
+    expect(errorText({ code: "E_EVENT_LIMIT", params: {} })).toBe(
+      "This run went on too long and was stopped. A loop may never end, or the program may do too much work",
     );
   });
 

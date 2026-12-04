@@ -554,7 +554,6 @@
       "text": "step {k} of {n}",
       "label": "Position"
     },
-    "endless": "This run was stopped before it reached its end. {message}.",
     "narrate": {
       "enter": "Running {notation}",
       "compareAnswer": "{condition} ? {answer}",
@@ -601,7 +600,7 @@
     "E_DIV_ZERO": "Cannot divide by zero",
     "E_POP_EMPTY": "The list is empty, nothing to pop",
     "E_RECURSION": "Function calls are nested too deeply; check the stopping condition",
-    "E_EVENT_LIMIT": "The loop does not seem to end; check its condition",
+    "E_EVENT_LIMIT": "This run went on too long and was stopped. A loop may never end, or the program may do too much work",
     "E_RANGE_SIZE": "range gives {count} whole numbers here; outside a loop's values it gives at most 1,000,000"
   }
 }
