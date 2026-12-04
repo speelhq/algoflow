@@ -463,8 +463,8 @@ the edges.
 
 This section states what each operation does at run time. Each heading
 names the block definition whose test holds one test per rule under it,
-with the rule's example. One test file of `src/runtime` tests the rules
-under Values and the run.
+with the rule's example. `semantics.test.ts` tests the rules under Values
+and the run.
 
 ### Operators (`binop`)
 
