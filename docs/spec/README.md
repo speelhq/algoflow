@@ -167,10 +167,12 @@ fails on an issue that holds one of these:
 
 - a reference, in the first form that `pnpm check` reads (References),
   to a heading that the cited file doesn't hold
-- a quote that the cited file doesn't hold: a text in double quotation
-  marks, followed by a parenthesis that opens with the name of a file
-  that a reference may cite. An ellipsis in the quote stands for words
-  left out.
+- a quote that the cited file doesn't hold: a text in straight double
+  quotation marks (`"`), followed by a parenthesis that opens with the
+  name of a file that a reference may cite
+
+An ellipsis in a quote stands for words left out, so the file holds the
+quote when it holds each part, in the quote's order.
 
 ## File layout
 
