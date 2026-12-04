@@ -568,10 +568,10 @@ describe.each([
       }
       const expectRegion = (parent: string, slot: string, stmts: Stmt[]) => {
         for (let index = 0; index <= stmts.length; index += 1) {
-          // A Return's edge to End carries the place after it; after a branch whose regions all
-          // return nothing flows on, so no edge is there to carry one.
+          // Nothing flows on after a Return, a jump, or a branch whose regions all end in one, so
+          // no edge is there to carry the place after it.
           const before = stmts[index - 1];
-          const offered = before === undefined || flows(before) || leaves(before);
+          const offered = before === undefined || flows(before);
           expect(count.get(`${parent}/${slot}/${index}`), `${parent}/${slot}/${index}`).toBe(
             offered ? 1 : undefined,
           );
@@ -631,10 +631,7 @@ describe("layout of jumps", () => {
     const top = getChartNode(chart, loop.id, "top");
     const [jump] = edgesFrom(chart, getChartNode(chart, skip.id, "stmt").id);
     expect(edgesFrom(chart, getChartNode(chart, stop.id, "stmt").id)).toMatchObject([
-      {
-        to: getChartNode(chart, loop.id, "exit").id,
-        place: { parent: loop.id, slot: "body", index: 2 },
-      },
+      { to: getChartNode(chart, loop.id, "exit").id, place: null },
     ]);
     // The body ends in a jump, so the continue's is the one back edge.
     const backs = backEdges(chart, top);
