@@ -1,6 +1,6 @@
 ---
 name: issue
-description: Work one or more GitHub issues into one pull request against develop - read the issues and their spec, propose any change of approach or spec, build in vertical slices, review with the spec-reviewer agent and /code-review, and settle every finding. Use when asked to work on, fix, implement, or continue an issue, even without the slash command.
+description: Works one or more GitHub issues into one pull request against develop - reads the issues and their spec, proposes any change of approach or spec, builds in vertical slices, reviews with the spec-reviewer agent and /code-review, and settles every finding. Use when asked to work on, fix, implement, or continue an issue, even without the slash command.
 argument-hint: <issue number> [more issue numbers]
 ---
 
