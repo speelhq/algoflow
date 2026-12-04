@@ -26,7 +26,8 @@ next `/issue $ARGUMENTS` can continue from it.
 4. Read every source file and test the change touches, in full.
 5. Check that every name, path, and statement each issue treats as
    existing is still in the files, leaving out what the issue says the
-   work creates. Propose an edit of the issue for each one that changed.
+   work creates. `pnpm issues <n>` checks its citations of the spec.
+   Propose an edit of the issue for each one that changed.
 6. Propose removing each issue or pull request from a `Waits on` line once
    it is closed or merged. When an issue it names closed as not planned,
    propose how this issue goes on without it instead.
@@ -95,11 +96,13 @@ candidate steers your reading, and each review finds what the others miss.
    last commit.
 3. Run each check that `.github/workflows/ci.yml` runs, and `pnpm size`,
    and keep the output. Run the commits check as
-   `pnpm commits origin/develop..HEAD`.
+   `pnpm commits origin/develop..HEAD`. When the branch changes the spec
+   or `CLAUDE.md`, run `pnpm issues` too, because an open issue that
+   quotes a changed sentence goes stale.
 4. Ask the developer to approve publishing: the pull request's title and
    body, written through `github-writing`, and each issue edit and comment
    that it brings, such as an open issue that names a function the change
-   renames. Then push, open one pull request against `develop`, and make
+   renames or that `pnpm issues` reports. Then push, open one pull request against `develop`, and make
    those edits.
 5. End with a recap: the pull request, each issue's Done when with its
    evidence, every finding with its outcome, and the open proposals.

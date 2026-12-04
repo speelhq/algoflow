@@ -169,40 +169,67 @@ function unknownHeadings(text: string, start: number, among: readonly Heading[])
   }
 }
 
-/** Checks the references in `files` (paths relative to `root`, as `repoFiles` lists them). */
-export function checkReferences(opts: { root: string; files: readonly string[] }): Broken[] {
-  const read = (file: string) => readFileSync(join(opts.root, file), "utf8");
+/** The spec files and guides that a reference may cite: each one's text and headings. */
+export type Citable = {
+  texts: ReadonlyMap<string, string>;
+  headings: ReadonlyMap<string, readonly Heading[]>;
+  /** Each file by the name a reference gives it: its base name, or a guide's whole path. */
+  byName: ReadonlyMap<string, string>;
+};
+
+/** A heading that a reference names and the cited file doesn't hold, at an offset of its text. */
+export type Unknown = { offset: number; cited: string; heading: string };
+
+/** Reads the citable files among `files` (paths relative to `root`, as `repoFiles` lists them). */
+export function readCitable(opts: { root: string; files: readonly string[] }): Citable {
   const citable = opts.files.filter((file) => SPEC.test(file) || GUIDES.has(file));
-  const headingsByFile = new Map(citable.map((file) => [file, headings(read(file))]));
+  const texts = new Map(citable.map((file) => [file, readFileSync(join(opts.root, file), "utf8")]));
   // `README.md` alone names the spec's, so `docs/design/README.md` is named by its whole path.
   const byName = new Map(
-    citable
-      .filter((file) => !file.startsWith("docs/design/"))
-      .map((file) => [basename(file), file]),
+    citable.map((file) => [file.startsWith("docs/design/") ? file : basename(file), file]),
   );
+  return {
+    texts,
+    headings: new Map([...texts].map(([file, text]) => [file, headings(text)])),
+    byName,
+  };
+}
 
+/** The heading that starts at `pos` of `flat`, up to what may follow a heading. */
+function unknownAt(flat: Flat, pos: number, cited: string): Unknown {
+  let end = pos;
+  while (end < flat.text.length && !AFTER.test(flat.text.slice(end, end + 2))) end += 1;
+  return { offset: flat.at[pos] ?? 0, cited, heading: flat.text.slice(pos, end).trim() };
+}
+
+/**
+ * The headings that the references of `text` name and the cited files don't hold: each name of a
+ * spec file or a guide followed by a comma and a heading. `code` reads `text` as TypeScript, where
+ * a reference may wrap only from one comment line to the next.
+ */
+export function unknownReferences(text: string, code: boolean, citable: Citable): Unknown[] {
+  const flat = flatten(text, code);
+  const found: Unknown[] = [];
+  for (const match of flat.text.matchAll(FILE)) {
+    const name = match[1] ?? "";
+    // A name that neither a spec file nor a guide has names a file the check doesn't read.
+    const among = citable.headings.get(citable.byName.get(name) ?? name);
+    if (among)
+      for (const pos of unknownHeadings(flat.text, match.index + match[0].length, among))
+        found.push(unknownAt(flat, pos, name));
+  }
+  return found;
+}
+
+/** Checks the references in `files` (paths relative to `root`, as `repoFiles` lists them). */
+export function checkReferences(opts: { root: string; files: readonly string[] }): Broken[] {
+  const citable = readCitable(opts);
   const broken: Broken[] = [];
   for (const file of opts.files.filter((f) => CITING.test(f))) {
-    const original = read(file);
+    const original = citable.texts.get(file) ?? readFileSync(join(opts.root, file), "utf8");
     const starts = lineStarts(original);
-    /** Records the heading that starts at `pos` of `flat`, up to what may follow a heading. */
-    const report = (flat: Flat, pos: number, cited: string) => {
-      let end = pos;
-      while (end < flat.text.length && !AFTER.test(flat.text.slice(end, end + 2))) end += 1;
-      const heading = flat.text.slice(pos, end).trim();
-      broken.push({ file, line: lineAt(starts, flat.at[pos] ?? 0), cited, heading });
-    };
-
-    const flat = flatten(original, !file.endsWith(".md"));
-    for (const match of flat.text.matchAll(FILE)) {
-      const name = match[1] ?? "";
-      // A name that neither a spec file nor a guide has names a file the check doesn't read.
-      const among = headingsByFile.get(byName.get(name) ?? name);
-      if (among)
-        for (const pos of unknownHeadings(flat.text, match.index + match[0].length, among))
-          report(flat, pos, name);
-    }
-    const own = SPEC.test(file) ? headingsByFile.get(file) : undefined;
+    const found = unknownReferences(original, !file.endsWith(".md"), citable);
+    const own = SPEC.test(file) ? citable.headings.get(file) : undefined;
     if (own) {
       // Prose only: a parenthesis in fenced code or in a code span, `print(None)`, isn't read.
       const prose = flatten(withoutFences(original), false);
@@ -213,9 +240,11 @@ export function checkReferences(opts: { root: string; files: readonly string[] }
       for (const match of prose.text.matchAll(/\((?=[A-Z])/g)) {
         if (spans.some(([from = 0, to = 0]) => match.index > from && match.index < to)) continue;
         for (const pos of unknownHeadings(prose.text, match.index + 1, own))
-          report(prose, pos, basename(file));
+          found.push(unknownAt(prose, pos, basename(file)));
       }
     }
+    for (const { offset, cited, heading } of found)
+      broken.push({ file, line: lineAt(starts, offset), cited, heading });
   }
   return broken;
 }

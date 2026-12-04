@@ -13,6 +13,7 @@
     "format": "oxfmt",
     "check": "tsx scripts/check.ts",
     "commits": "tsx scripts/commits.ts",
+    "issues": "tsx scripts/issues.ts",
     "size": "tsx scripts/size.ts"
   },
   "dependencies": {

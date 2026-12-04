@@ -48,6 +48,8 @@ issue waits. Write every text as `CLAUDE.md`, Writing, says.
 - Write Done when as a list, one condition per item.
 - When a fact changes, edit the body, and add a comment that says what
   changed, so the body stays the one place a reader reads.
+  `pnpm issues <n>` checks that the issue's citations still find their
+  statements.
 - Close an issue that a change only makes moot as not planned, with a
   comment that names the change, because `Closes` records an issue as
   completed.

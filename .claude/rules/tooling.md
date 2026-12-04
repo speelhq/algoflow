@@ -22,6 +22,10 @@ spec. Read them before you change it:
 - the checks in `docs/spec/ui/pages.md`, Catalogs
 - the reference check in `docs/spec/README.md`, References
 
+`scripts/issues.ts` implements the check of the issues' citations in
+`docs/spec/README.md`, Citations from outside the spec, and shares the
+reading of references with `scripts/check.ts`.
+
 When you change the tooling:
 
 - Keep `@types/node` on the major version in `.node-version`, because types
