@@ -12,6 +12,7 @@ import {
 } from "@/store/program";
 import { playgroundRows, type PlaygroundRow } from "@/store/playground";
 import { Header } from "@/ui/app/Header";
+import { shownTitle } from "@/ui/editor/programs";
 import { ImportButton } from "@/ui/app/ImportButton";
 import { navigate, routeHash } from "@/ui/app/route";
 import { useTitle } from "@/ui/hooks/useTitle";
@@ -85,7 +86,7 @@ export function PlaygroundPage() {
                   href={routeHash({ page: "program", id: row.id })}
                   className="truncate hover:underline"
                 >
-                  {row.title || t("playground.untitled")}
+                  {shownTitle(row.title)}
                 </a>
                 <span className="text-sm text-muted-foreground">{formatDateTime(row.edited)}</span>
                 <Button
@@ -107,7 +108,7 @@ export function PlaygroundPage() {
         <DialogContent showCloseButton={false} data-testid="delete-dialog">
           <DialogHeader>
             <DialogTitle>
-              {t("playground.deleteTitle", { title: doomed?.title || t("playground.untitled") })}
+              {t("playground.deleteTitle", { title: shownTitle(doomed?.title ?? "") })}
             </DialogTitle>
             <DialogDescription>{t("playground.deleteText")}</DialogDescription>
           </DialogHeader>

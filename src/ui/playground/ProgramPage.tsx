@@ -5,7 +5,7 @@ import { t } from "@/i18n/t";
 import { canEdit, useMode } from "@/store/mode";
 import { useProgram } from "@/store/program";
 import { applyTyped } from "@/ui/editor/edits";
-import { exportProgram } from "@/ui/editor/programs";
+import { exportProgram, shownTitle } from "@/ui/editor/programs";
 import { useTitle } from "@/ui/hooks/useTitle";
 import { Button } from "@/ui/primitives/button";
 import { Input } from "@/ui/primitives/input";
@@ -36,7 +36,7 @@ function TitleField() {
 
 export function ProgramPage() {
   const title = useProgram((s) => s.program.title);
-  useTitle(title || t("playground.untitled"));
+  useTitle(shownTitle(title));
   usePageKeys();
 
   return (
