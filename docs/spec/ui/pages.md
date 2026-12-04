@@ -364,8 +364,8 @@ The `Result` tab shows one case. In run mode, it holds, from the top:
 - the narration (`run.md`, Narration), under the label `Step`
 - `Variables`: the variables of the shown frame (`run.md`, Call stack),
   with one view each (`views.md`)
-- the verdict (below), over `Output`, the lines printed so far, and
-  `Expected`
+- the verdict (`challenges.md`, Judging), over `Output`, the lines
+  printed so far, and `Expected`
 
 The narration stands above `Variables`, because it names the values that
 `Variables` shows.
@@ -622,8 +622,8 @@ the placeholder or stands in neither place of that list, because one
 that begins with a placeholder would match every key. For example: a
 storage key's `${prefix}${id}`.
 
-The keys built from data are built in `src/i18n/t.ts`, and the check
-names them with the same functions:
+The check names the keys built from data with the functions that build
+them:
 
 - `block.<key>.<part>` (`blockKey`), under `blockPrefix(key)` for each
   key the registry holds
@@ -634,13 +634,15 @@ A template literal passed to `t()` with a cast to `MessageKey` names no
 key, because TypeScript doesn't check what it yields, and its pattern
 would match a whole namespace.
 
-The check doesn't report a key left behind when a member leaves a
-family whose template literal remains, or when a named value list entry
-or a slot's name leaves a registered block definition, because a
-family's members are a type, which the check doesn't read without the
-type checker, and naming a block definition's keys one by one would copy
-`blocks.md`, Catalog keys, into the check, beside the code that builds
-them.
+The check doesn't report a key left behind in two cases:
+
+- a member leaves a family whose template literal remains, because a
+  family's members are a type, which the check doesn't read without the
+  type checker
+- a named value list entry or a slot's name leaves a registered block
+  definition, because naming a block definition's keys one by one would
+  copy `blocks.md`, Catalog keys, into the check, beside the code that
+  builds them
 
 The check does report a removed block definition's keys.
 
@@ -698,8 +700,8 @@ texts change.
 
 ### `t()`
 
-`t(key, params?)` in `src/i18n/t.ts` accepts only keys of `en.json`,
-whose type `MessageKey` is derived from the file. It does three things:
+`t(key, params?)` accepts only keys of `en.json`, whose type
+`MessageKey` is derived from the file. It does three things:
 
 - replaces `{name}` placeholders from `params`
 - falls back from the current locale to `en`
@@ -771,7 +773,7 @@ The typefaces tell a program's code from the words around it:
   code: a notation, a value line, a value list entry's symbol, a value on
   one line (Values on one line), the `Python` tab, a challenge text's
   `` `code` `` (Panel, Problem tab), and the code in the narration and in
-  the explanation line (below).
+  the explanation line (`editor.md`, Explanation line).
 - Geist draws words: a catalog's text, a caption in its field, and the
   words of a sentence that holds code, such as the narration and the
   explanation line.

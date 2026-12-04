@@ -155,9 +155,9 @@ In build mode, a click edits and sets no breakpoint.
 In run mode, the chart shows the path and the marks of the shown
 frame's current pass.
 
-`toPath()` in `src/ui/chart/path.ts` gives the path, the marks, the
-current chart node, and the breakpoint from the published state
-(`interpreter.md`, Published state). Each of them is keyed on a chart
+`toPath()` gives the path, the marks, the current chart node, and the
+breakpoint from the published state (`interpreter.md`, Published
+state). Each of them is keyed on a chart
 node, so nothing maps an event back to a chart node.
 
 A diamond's mark is the `✓` or `✗` that it shows after its check.

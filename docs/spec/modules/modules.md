@@ -249,10 +249,10 @@ which both engines check, find what the problem's tests don't.
 
 ## Storage
 
-`src/store/modules.ts` is the only reader and writer of learner modules.
-It exposes `list()`, `get(name)`, `put(module)`, and `remove(name)`, and
-nothing else accesses `algoflow:modules`. One store lets the storage
-change without changing its callers.
+One store is the only reader and writer of learner modules. It exposes
+`list()`, `get(name)`, `put(module)`, and `remove(name)`, and nothing
+else accesses `algoflow:modules`. One store lets the storage change
+without changing its callers.
 
 The store persists learner modules under the `localStorage` key
 `algoflow:modules`, as `Record<Name, Module>`, 500 ms after the last

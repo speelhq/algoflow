@@ -209,9 +209,9 @@ and `0` of `i % 15 == 0` don't show where the 3 came from.
 
 When a `cond` diamond has evaluated its condition, the runner emits a
 `compare` that carries the condition's node id and the condition's truth
-value (`language.md`, Semantics, Values and the run), because the driver
-can't infer the truth value from the chart node the run visits next: an
-empty region's edge leads to the merge, which both edges reach, and a
+value (`language.md`, Semantics, Values and the run). The driver can't
+infer the truth value from the chart node the run visits next, because
+an empty region's edge leads to the merge, which both edges reach, and a
 loop's `No` edge leads to whatever follows the loop.
 
 When the last event of evaluating the condition is already a `compare`
@@ -416,9 +416,9 @@ visits, a module's included (`run.md`, Submission, Accepted). Visible steps
 count one more for each call of a program function, because the call
 splits its visit, and leave out a module function's visits.
 
-`src/store/steps.ts` reads a runner one visible step at a time. The
-pre-run, Step, Seek, and Skip all read through it, so every count of
-visible steps agrees.
+`createSteps()` reads a runner one visible step at a time. The pre-run,
+Step, Seek, and Skip all read through it, so every count of visible
+steps agrees.
 
 To find where a step ends, the driver reads the event after it, unless
 the step ends at a `call` or a `return`. That event is a `visit` or the
