@@ -278,6 +278,9 @@ and the notation of its chart node, such as `Running break`.
 | `next` | the check's question and answer (Conditions) |
 | `write` | `i is now 3`; for a loop's take, `Pass 3: i is 3`, with the number of the loop's passes since it was entered (`interpreter.md`, Published state, `pass`) |
 | the last two events, when they are two `write` events that exchange their places, each carrying in `from` the place the other writes | `Swapped nums[1] and nums[2]` |
+| the last events, when they are three or more `write` events that move values between places of one list (`views.md`, Highlight) | `Reordered nums` |
+| `insert` | `Added 5 at nums[3]` |
+| `remove` | `Removed 7 from nums[2]` |
 | `print` | `Printed "Fizz"` |
 | `call` | `Calling f(2)` |
 | `return` | `f returned 4` |

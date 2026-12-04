@@ -127,7 +127,9 @@ the order Python does those things.
 export type Event =
   | { type: "visit"; node: ChartNodeId; nodeId: NodeId } // `nodeId`: the chart node's block
   | { type: "read"; nodeId: NodeId; refs: Ref[] }
-  | { type: "write"; nodeId: NodeId; ref: Ref; value: Value; from?: Ref } // `from`: `swap`
+  | { type: "write"; nodeId: NodeId; ref: Ref; value: Value; from?: Ref } // `from`: `swap`, `sort`
+  | { type: "insert"; nodeId: NodeId; ref: Ref; value: Value } // `ref`: the new item's place
+  | { type: "remove"; nodeId: NodeId; ref: Ref; value: Value } // `ref`: the removed item's place, `value`: its value
   | { type: "compare"; nodeId: NodeId; result: boolean }
   | { type: "next"; nodeId: NodeId; value?: Value } // `value`: absent when none is left
   | { type: "call"; nodeId: NodeId; fn: Name; args: Value[] }
@@ -156,7 +158,8 @@ A visit emits its events in this order:
 1. its `visit`
 2. the events of its expressions: `read`, `compare`, and `call` with its
    `return`
-3. the events of its effect: `write`, `print`, or `next`
+3. the events of its effect: `write`, `insert`, `remove`, `print`, or
+   `next`
 
 A `swap` emits the events of its two places in Python's order
 (`language.md`, Semantics, Lists):
@@ -186,15 +189,34 @@ These block definitions emit `write`, directly or through the context's
 - `assign`
 - the take of a loop over values
 - `swap`
-- `append`, with the new index
-- `insert`
-- `pop`, with the removed index and value
-- `delete`
+- `sort`, one `write` for each place whose value it changes, in the
+  order of the places
 - `new`, one `write` for each attribute it sets
 
-The `write` of a `swap` carries in `from` the place where the `swap` read
-the value it writes, so the `Result` tab can tell an exchange of two
-places from two writes (`views.md`, Highlight).
+The `write` of a `swap` or a `sort` carries in `from` the place where the
+value it writes stood before the statement, so the `Result` tab can tell
+values that move between places from values that are set (`views.md`,
+Highlight). Of equal values, a `sort` moves each to its place in the
+order Python's stable sort keeps them, so `from` names one place for each
+write.
+
+A `sort` emits no event of its own, because it only moves values between
+places that already exist, which a `write` with `from` records as it does
+for a `swap`.
+
+### `insert` and `remove`
+
+`append` and `insert` emit an `insert`, whose `ref` is the new item's
+place and whose `value` is its value. `pop` and `delete` emit a `remove`,
+whose `ref` is the place the item leaves and whose `value` is the item.
+In a list, the items after that place move one place on, and no event
+records them, because the `insert` or the `remove` already says that
+they move.
+
+An insertion and a removal are events of their own, not forms of `write`,
+because a reader that checks only `type` would read such a form as
+setting an item, while a `switch` over `type` that misses a new event
+fails the type check.
 
 ### `compare`
 
