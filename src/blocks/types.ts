@@ -72,6 +72,8 @@ export type Slot =
       optional?: true;
       /** Its value binds as an atom: an operation there is parenthesized (the list of an item). */
       atom?: true;
+      /** The side of its operator it stands on, in a block definition with a precedence. */
+      side?: Side;
       /** A loop takes its values one at a time (`each`'s `values`; `emitter.md`, Block definitions). */
       iterated?: true;
     })
@@ -168,9 +170,10 @@ export type PyLine = string | { region: Stmt[] } | { stmt: Stmt; lines: PyLine[]
 export type Side = "left" | "right";
 export type EmitContext = {
   expr(expr: Expr): string;
-  /** `expr` wrapped in parentheses when the operator table requires it under a parent of `precedence`. */
-  operand(expr: Expr, precedence: number, side: Side): string;
-  /** The value of slot `name` of `block`, parenthesized as an atom where the slot declares one. */
+  /**
+   * The value of slot `name` of `block`, parenthesized as an atom where the slot declares one, and
+   * as the child on its side of the block's precedence where it declares `side`.
+   */
   slot(block: Stmt | Expr, name: string): string;
   region(stmts: Stmt[]): PyLine;
   /**

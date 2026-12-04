@@ -116,8 +116,8 @@ export const binop = defineExpr<"binop">({
   category: "basic",
   slots: [
     { name: "op", role: "operator" },
-    { name: "left", role: "expr" },
-    { name: "right", role: "expr" },
+    { name: "left", role: "expr", side: "left" },
+    { name: "right", role: "expr", side: "right" },
   ],
   precedence: (block) => binopPrecedence((block as Binop).op),
   create: () => ({
@@ -151,10 +151,7 @@ export const binop = defineExpr<"binop">({
     }
     return evaluateArithmetic(block, left, right, ctx);
   },
-  python: (block, ctx) => {
-    const precedence = binopPrecedence(block.op);
-    return `${ctx.operand(block.left, precedence, "left")} ${block.op} ${ctx.operand(block.right, precedence, "right")}`;
-  },
+  python: (block, ctx) => `${ctx.slot(block, "left")} ${block.op} ${ctx.slot(block, "right")}`,
   notation: () => "{left} {op} {right}",
   yields: (block, findKind) => {
     if (isComparison(block.op)) return "truefalse";

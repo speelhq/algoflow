@@ -47,15 +47,19 @@ function createContext(everywhere: boolean): EmitContext {
     expr(expr: Expr) {
       return getBlockDef(registryKey(expr)).python(expr, ctx) as string;
     },
-    operand(expr: Expr, parent: number, side) {
-      return parenthesize(expr, ctx.expr(expr), parent, side);
-    },
     slot(block, name) {
       const expr = (block as unknown as Record<string, Expr>)[name];
       if (!expr) throw new Error(`no expression in slot ${name}`);
       const found = findSlot(block, name);
       if (found?.role !== "expr") return ctx.expr(expr);
-      if (found.atom) return ctx.operand(expr, PRECEDENCE.atom, "left");
+      // An atom binds tighter than every operation, so no side decides its parentheses.
+      if (found.atom) return parenthesize(expr, ctx.expr(expr), PRECEDENCE.atom, "left");
+      if (found.side) {
+        const parent = getBlockDef(registryKey(block)).precedence?.(block as Expr);
+        if (parent === undefined)
+          throw new Error(`slot ${name} declares a side, with no precedence`);
+        return parenthesize(expr, ctx.expr(expr), parent, found.side);
+      }
       if (!found.iterated) return ctx.expr(expr);
       return getBlockDef(registryKey(expr)).python(expr, { ...ctx, iterated: true }) as string;
     },

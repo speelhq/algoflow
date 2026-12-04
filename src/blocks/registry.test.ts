@@ -99,6 +99,27 @@ describe("registry", () => {
     }
   });
 
+  it("each expr slot of a block definition with a precedence declares its side", () => {
+    for (const def of BLOCK_DEFS.values()) {
+      if (def.shape !== "expr" || !def.precedence) continue;
+      for (const slot of def.slots) {
+        if (slot.role === "expr") expect(slot.side, `${def.key}.${slot.name}`).toBeDefined();
+      }
+    }
+  });
+
+  it("each block definition declares its value slots in the order its notation shows them", () => {
+    for (const def of BLOCK_DEFS.values()) {
+      const valued = def.slots
+        .filter((slot) => slot.role === "expr" || slot.role === "exprs" || slot.role === "target")
+        .map((slot) => slot.name);
+      const shown = [...def.notation(def.create()).matchAll(/\{(\w+)\}/g)]
+        .map((match) => match[1])
+        .filter((name) => name !== undefined && valued.includes(name));
+      expect(shown, def.key).toEqual(valued.filter((name) => shown.includes(name)));
+    }
+  });
+
   it("each statement declares the editor's lines as blocks.md, Editor lines, gives them", () => {
     const rows = [...BLOCK_DEFS.values()].flatMap((def) =>
       (def.lines ?? []).map((line) => `${def.key} | ${line.label} | ${line.notation}`),
