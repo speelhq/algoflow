@@ -9,6 +9,7 @@ learning algorithms that runs entirely in the browser (`README.md`).
 pnpm dev · pnpm test [path] · pnpm lint · pnpm format · pnpm build
 pnpm check [challenge.json]   # schema, interpreter, CPython 3.12+ (python3 or $PYTHON), i18n, references
 pnpm commits <base>..<head>   # each commit's message, as CI checks a pull request
+pnpm issues [n …]             # the citations of the open issues, or of issues n
 pnpm size [base]              # the lines a branch changes since develop, without generated files
 pnpm test:e2e · pnpm screenshots   # after build; screenshots rewrites e2e/screenshots/
 ```
@@ -18,8 +19,7 @@ changed (`pnpm test <path>`). Every pull request must pass `pnpm check` and
 the other checks CI runs (`.github/workflows/ci.yml`).
 
 When you report a result, show the command output rather than describing
-it, so the developer can see what happened without running the command
-again.
+it, so the developer needn't run the command again.
 
 ## Sources of truth
 
