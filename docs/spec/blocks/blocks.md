@@ -69,7 +69,6 @@ export type ValueEntry = {
   group: "values" | "conditions" | "calculate" | "items" | "compare" | "convert"; // `editor.md`, Value list
   on?: Kind[]; // offered after a value of these kinds, which it takes as its first expression
   preset?: Record<string, unknown>; // slot values set on the block's create() (binop `op`)
-  symbol?: string; // shown before the name in the value list (`*`)
   typed?: string; // its keys, which the explanation line shows and a typed word matches (`editor.md`, Explanation line; Value line, Words)
 };
 ```
@@ -596,47 +595,53 @@ where a value is expected. Kinds are those of `language.md`, Kinds, and
 its own entries, because one block definition serves several groups:
 `binop` is `Add`, `Equals`, and `And`.
 
-| key               | name       | label                   | group      | on                   | symbol | typed |
-| ----------------- | ---------- | ----------------------- | ---------- | -------------------- | ------ | ----- |
-| `str`             |            | Text                    | values     |                      |        |       |
-| `bool`            | `true`     | True                    | values     |                      |        |       |
-| `bool`            | `false`    | False                   | values     |                      |        |       |
-| `none`            |            | None                    | values     |                      |        |       |
-| `list`            | `empty`    | Empty list              | values     |                      |        | `[]`  |
-| `dict`            |            | Empty dict              | values     |                      |        |       |
-| `unop`            | `not`      | Not                     | conditions |                      | `not`  | `not` |
-| `binop`           | `and`      | And                     | conditions | truefalse            | `and`  | `and` |
-| `binop`           | `or`       | Or                      | conditions | truefalse            | `or`   | `or`  |
-| `call:randint`    |            | Random whole number     | calculate  |                      |        | `randint` |
-| `call:range`      |            | Whole numbers in a range | calculate |                      |        | `range` |
-| `binop`           | `add`      | Add                     | calculate  | number, text         | `+`    | `+`   |
-| `binop`           | `sub`      | Subtract                | calculate  | number               | `-`    | `-`   |
-| `binop`           | `mul`      | Multiply                | calculate  | number               | `*`    | `*`   |
-| `binop`           | `div`      | Divide                  | calculate  | number               | `/`    | `/`   |
-| `binop`           | `mod`      | Remainder               | calculate  | number               | `%`    | `%`   |
-| `binop`           | `floorDiv` | Whole-number quotient   | calculate  | number               | `//`   | `//`  |
-| `binop`           | `pow`      | Power                   | calculate  | number               | `**`   | `**`  |
-| `call:abs`        |            | Absolute value          | calculate  | number               |        | `abs` |
-| `call:max`        |            | Larger of two           | calculate  | number, text         |        | `max` |
-| `call:min`        |            | Smaller of two          | calculate  | number, text         |        | `min` |
-| `index`           |            | Item at a position      | items      | list                 |        | `[`   |
-| `method:pop`      |            | Take the last item      | items      | list                 |        |       |
-| `call:len`        |            | Count                   | items      | list, text, dict     |        | `len` |
-| `call:sum`        |            | Sum                     | items      | list                 |        | `sum` |
-| `method:copy`     |            | Copy                    | items      | list                 |        |       |
-| `binop`           | `join`     | Join with another list  | items      | list                 | `+`    |       |
-| `key`             |            | Value at a key          | items      | dict                 |        |       |
-| `attribute`       |            | Attribute               | items      | object               |        |       |
-| `binop`           | `eq`       | Equals                  | compare    | any                  | `==`   | `==`  |
-| `binop`           | `ne`       | Does not equal          | compare    | any                  | `!=`   | `!=`  |
-| `binop`           | `lt`       | Less than               | compare    | number, text         | `<`    | `<`   |
-| `binop`           | `le`       | At most                 | compare    | number, text         | `<=`   | `<=`  |
-| `binop`           | `gt`       | Greater than            | compare    | number, text         | `>`    | `>`   |
-| `binop`           | `ge`       | At least                | compare    | number, text         | `>=`   | `>=`  |
-| `binop`           | `in`       | Is in a list            | compare    | any                  | `in`   | `in`  |
-| `call:str`        |            | As text                 | convert    | any                  |        | `str` |
-| `call:int`        |            | As whole number         | convert    | number, text         |        | `int` |
-| `call:float`      |            | As decimal              | convert    | number, text         |        | `float` |
+| key               | name       | label                   | group      | on                   | typed |
+| ----------------- | ---------- | ----------------------- | ---------- | -------------------- | ----- |
+| `str`             |            | Text                    | values     |                      |       |
+| `bool`            | `true`     | True                    | values     |                      |       |
+| `bool`            | `false`    | False                   | values     |                      |       |
+| `none`            |            | None                    | values     |                      |       |
+| `list`            | `empty`    | Empty list              | values     |                      | `[]`  |
+| `dict`            |            | Empty dict              | values     |                      |       |
+| `unop`            | `not`      | Not                     | conditions |                      | `not` |
+| `binop`           | `and`      | And                     | conditions | truefalse            | `and` |
+| `binop`           | `or`       | Or                      | conditions | truefalse            | `or`  |
+| `call:randint`    |            | Random whole number     | calculate  |                      | `randint` |
+| `call:range`      |            | Whole numbers in a range | calculate |                      | `range` |
+| `binop`           | `add`      | Add                     | calculate  | number, text         | `+`   |
+| `binop`           | `sub`      | Subtract                | calculate  | number               | `-`   |
+| `binop`           | `mul`      | Multiply                | calculate  | number               | `*`   |
+| `binop`           | `div`      | Divide                  | calculate  | number               | `/`   |
+| `binop`           | `mod`      | Remainder               | calculate  | number               | `%`   |
+| `binop`           | `floorDiv` | Whole-number quotient   | calculate  | number               | `//`  |
+| `binop`           | `pow`      | Power                   | calculate  | number               | `**`  |
+| `call:abs`        |            | Absolute value          | calculate  | number               | `abs` |
+| `call:max`        |            | Larger of two           | calculate  | number, text         | `max` |
+| `call:min`        |            | Smaller of two          | calculate  | number, text         | `min` |
+| `index`           |            | Item at a position      | items      | list                 | `[`   |
+| `method:pop`      |            | Take the last item      | items      | list                 |       |
+| `call:len`        |            | Number of items         | items      | list, text, dict     | `len` |
+| `call:sum`        |            | Sum                     | items      | list                 | `sum` |
+| `method:copy`     |            | Copy of the list        | items      | list                 |       |
+| `binop`           | `join`     | Join with another list  | items      | list                 |       |
+| `key`             |            | Value at a key          | items      | dict                 |       |
+| `attribute`       |            | Value of an attribute   | items      | object               |       |
+| `binop`           | `eq`       | Equals                  | compare    | any                  | `==`  |
+| `binop`           | `ne`       | Does not equal          | compare    | any                  | `!=`  |
+| `binop`           | `lt`       | Less than               | compare    | number, text         | `<`   |
+| `binop`           | `le`       | At most                 | compare    | number, text         | `<=`  |
+| `binop`           | `gt`       | Greater than            | compare    | number, text         | `>`   |
+| `binop`           | `ge`       | At least                | compare    | number, text         | `>=`  |
+| `binop`           | `in`       | Is in a list            | compare    | any                  | `in`  |
+| `call:str`        |            | As text                 | convert    | any                  | `str` |
+| `call:int`        |            | As whole number         | convert    | number, text         | `int` |
+| `call:float`      |            | As decimal              | convert    | number, text         | `float` |
+
+An entry's label says what the entry does or gives, in words that a
+learner who has never programmed reads. A label that repeats the entry's
+form, such as `len`, was rejected, because the row already writes the
+form beside the label (`editor.md`, Value list). For example: `Add`,
+`Number of items`.
 
 `binop` entries preset `op`, and `bool` entries preset `value`. `list`'s
 `empty` presets no item, so a list with items is named by the block

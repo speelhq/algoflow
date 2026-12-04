@@ -364,7 +364,7 @@ The word being typed is the name that ends at the caret, outside a text:
 a letter or `_` followed by letters, digits, and `_`. It matches a name
 one of whose words starts with it, or an entry's keys, because a match
 inside a word is never the name meant. For example: `multiply` matches
-the entry `* Multiply`, and `i` doesn't match `first`.
+the entry `Multiply`, and `i` doesn't match `first`.
 
 A word matches these names:
 
@@ -460,8 +460,8 @@ Where a value is expected, the value list holds:
 - `Values`: the entries of group `values`, which are `Text`, `True`,
   `False`, `None`, `Empty list`, and `Empty dict`
 - `Conditions`: `Not`
-- `Calculate`: `Random whole number`, then `( )`, a pair of parentheses
-  labeled `editor.parentheses.label`
+- `Calculate`: `Random whole number`, then a pair of parentheses labeled
+  `editor.parentheses.label`
 - `Your functions`: the program's own functions as calls, then
   `Modules ▸`
 
@@ -487,8 +487,20 @@ The expression before the caret is the expression that ends at the caret
 After a value of no known kind, the value list holds every entry that
 takes a value.
 
-An entry with a symbol shows the symbol before its name. For example:
-`* Multiply`.
+A row of an entry or of the parentheses writes what choosing it writes
+(Choosing), with each slot that the choice doesn't fill written as its
+hint (`blocks.md`, Notation, Drawing), and its name beside it. These
+were rejected:
+
+- a row of the name alone, because the name doesn't say what the choice
+  writes into the line, while the line and the `Python` tab write that
+  form
+- a row of the name with the form beside it in smaller type, because the
+  learner would then read the form last
+
+For example: after `nums`, `len(nums)` beside `Number of items`; where a
+value is expected, `not value` beside `Not`, and `(value)` beside
+`Parentheses`.
 
 The groups always come in this order: `Variables`, `Values`,
 `Conditions`, `Calculate`, `Items`, `Compare`, `Convert`,
@@ -510,7 +522,8 @@ The value list ends with no `Show all` in three cases:
 Hovering a row highlights it.
 
 ↑ and ↓ move the highlight one row, and from the last row ↓ goes to the
-first, and from the first ↑ goes to the last.
+first, and from the first ↑ goes to the last. `Show all` is a row too:
+the highlight reaches it, and Enter or a click chooses it.
 
 A value list with no row reads `editor.noItems`, except inside a text.
 
@@ -555,7 +568,7 @@ text when there is none. For example:
 - `random.randint()`, the caret inside the parentheses, where a value is
   expected
 - `""`, the caret between the quotes, for `Text`
-- `()`, the caret inside, for `( )`
+- `()`, the caret inside, for the parentheses
 
 While text is selected, a choice writes the entry in place of the
 selection.
@@ -719,7 +732,8 @@ order:
 
 - a draft that `Run` or `Submit` led to
 - a word that matches nothing
-- what the value list highlights
+- what the value list highlights, other than `Show all`, whose name says
+  what it does
 - the operation one of whose slots holds the caret
 - the editor itself
 - the block definition's help
