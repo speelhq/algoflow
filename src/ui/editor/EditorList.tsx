@@ -1,5 +1,5 @@
-// The list of the editor's focused slot: headed sections of rows, one highlighted,
-// each with an optional symbol before its name and a note after it; `Show all` at its end.
+// The list of the editor's focused slot: headed sections of rows, one highlighted, each with a
+// note after its label; `Show all` as its last row.
 import { useEffect, useRef } from "react";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
@@ -10,11 +10,9 @@ export type ListItem = {
   key: string;
   /** The name, as spans, each drawn in its style: a variable's, a call's with its hints. */
   label: NotationSpan[];
-  /** The name is code, a variable's or a call's, drawn in JetBrains Mono (`pages.md`, Typefaces). */
+  /** The label is code, a variable, a call, or the form a row writes, drawn in JetBrains Mono (`pages.md`, Typefaces). */
   code?: boolean;
-  /** Before the name, in its own column (`*`). */
-  symbol?: string;
-  /** After the name, at the right (a variable's kind). */
+  /** After the name, at the right: a variable's kind, or an entry's name beside its form. */
   note?: string;
   /** Text before the name (`New variable`). */
   lead?: string;
@@ -23,7 +21,7 @@ export type ListSection = { title: string; items: ListItem[] };
 
 type Props = {
   sections: ListSection[];
-  /** The index of the highlighted row across the sections, or null. */
+  /** The index of the highlighted row across the sections, `Show all` last, or null. */
   highlight: number | null;
   /** The highlighted row shows the Enter key that chooses it. */
   enter: boolean;
@@ -71,8 +69,6 @@ export function EditorList(props: Props) {
           )}
           {section.items.map((item, i) => {
             const at = (starts[s] ?? 0) + i;
-            // A section with a symbol keeps a column for symbols.
-            const symbols = section.items.some((row) => row.symbol !== undefined);
             const on = highlight === at;
             return (
               <button
@@ -90,9 +86,6 @@ export function EditorList(props: Props) {
                 onMouseMove={() => props.onHighlight(at)}
                 onClick={() => props.onChoose(at)}
               >
-                {symbols && (
-                  <span className="w-7 shrink-0 text-center font-mono">{item.symbol}</span>
-                )}
                 {item.lead && <span>{item.lead}</span>}
                 <span className={cn(item.code && "font-mono")}>
                   <Spans spans={item.label} />
@@ -110,10 +103,16 @@ export function EditorList(props: Props) {
       ))}
       {props.onShowAll && (
         <button
+          ref={highlight === rows ? highlighted : undefined}
           type="button"
           tabIndex={-1}
-          className="mt-1 self-start rounded-md px-2 py-1 text-selection hover:underline"
+          data-row="show-all"
+          className={cn(
+            "mt-1 w-full rounded-md px-2 py-1 text-left text-selection",
+            highlight === rows && "bg-selection/10",
+          )}
           onMouseDown={(event) => event.preventDefault()}
+          onMouseMove={() => props.onHighlight(rows)}
           onClick={props.onShowAll}
         >
           {t("editor.showAll")}

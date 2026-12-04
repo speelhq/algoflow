@@ -393,7 +393,7 @@
       "help": "One item of a list, found by its position. Positions start at 0, and -1 is the last item. Example: [4, 9, 2][0] is 4."
     },
     "call:len": {
-      "label": "Count",
+      "label": "Number of items",
       "help": "How many items a list or a dict holds, or characters a text holds."
     },
     "call:sum": {
@@ -484,7 +484,6 @@
     "showAll": "Show all",
     "parentheses": {
       "label": "Parentheses",
-      "symbol": "( )",
       "help": "Groups what is inside, so it is worked out first."
     },
     "ownFunction": "One of this program's functions. Choosing it calls it.",

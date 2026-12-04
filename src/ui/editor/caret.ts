@@ -18,7 +18,7 @@ import {
   type SpannedExpr,
 } from "@/python/parse";
 import { PRECEDENCE } from "@/python/precedence";
-import { bindsAt } from "@/ui/chart/text";
+import { bindsAt, VALUE_HINT, type NotationSpan } from "@/ui/chart/text";
 import {
   expectedRows,
   expectedWordRows,
@@ -32,7 +32,7 @@ import {
   type Row,
   type Section,
 } from "./choices";
-import { firstSlot, createEntryExpr, takesValue } from "./entries";
+import { firstSlot, createEntryExpr, takesValue, type Entry } from "./entries";
 
 /** A value line's text and its selection, from `start` to `end`: the caret where they are equal. */
 export type TextLine = { text: string; start: number; end: number };
@@ -103,20 +103,22 @@ type Choice = { line: TextLine; filled: string };
 type Bag = Record<string, unknown>;
 
 /**
- * `expr` with a mark in each slot that holds nothing: each empty slot, and each literal that holds
- * no text; and with `TAKEN` in its first slot when it takes a value.
+ * `expr` with `EMPTY` in each empty slot, `literal` in each literal that holds no text, and
+ * `TAKEN` in its first slot when it takes a value.
  */
-function markEmptySlots(expr: Expr, takes: boolean): Expr {
+function markEmptySlots(expr: Expr, takes: boolean, literal: string): Expr {
   const def = getBlockDef(registryKey(expr));
   const copy: Bag = { ...expr };
   const first = takes ? firstSlot(expr) : undefined;
   const mark = (value: unknown): unknown => {
     if (isEmptyDraft(value)) return createDraft(EMPTY);
-    return value && typeof value === "object" ? markEmptySlots(value as Expr, false) : value;
+    return value && typeof value === "object"
+      ? markEmptySlots(value as Expr, false, literal)
+      : value;
   };
   for (const slot of def.slots) {
     const value = copy[slot.name];
-    if (slot.role === "literal" && value === "") copy[slot.name] = EMPTY;
+    if (slot.role === "literal" && value === "") copy[slot.name] = literal;
     else if (slot.role === "expr" || slot.role === "target") {
       copy[slot.name] = slot === first ? createDraft(TAKEN) : mark(value);
     } else if (slot.role === "exprs" && Array.isArray(value)) {
@@ -135,7 +137,7 @@ function markEmptySlots(expr: Expr, takes: boolean): Expr {
  * the text of the value it takes into its first slot.
  */
 function writeChoice(made: Expr, taken?: string): Choice {
-  const full = unparse(markEmptySlots(made, taken !== undefined));
+  const full = unparse(markEmptySlots(made, taken !== undefined, EMPTY));
   const firstEmpty = full.indexOf(EMPTY);
   const dropped = full.replace(TRAILING, (run: string, offset: number) =>
     offset <= firstEmpty && firstEmpty < offset + run.length ? CARET : "",
@@ -148,6 +150,52 @@ function writeChoice(made: Expr, taken?: string): Choice {
     line: caretLine(plain, at === -1 ? plain.length : at),
     filled: full.replace(TAKEN, () => taken ?? "").replaceAll(EMPTY, "_"),
   };
+}
+
+/**
+ * The expression a choice of an entry makes, the text of the value it takes into its first slot,
+ * if any, and where in the line the text it replaces starts.
+ */
+function entryChoice(
+  line: TextLine,
+  place: Extract<CaretPlace, { place: "expected" | "after" }>,
+  entry: Entry,
+): { made: Expr; taken?: string; from: number } {
+  const made = createEntryExpr(entry);
+  if (place.place !== "after" || !takesValue(entry)) return { made, from: place.word.start };
+  const first = firstSlot(made);
+  const binds = first ? bindsAt(made, first.name) : undefined;
+  // An entry whose first slot binds as an atom takes the value just before the caret; an operator
+  // stands after the value before it, which then binds by its precedence; any other entry takes
+  // the expression whose kind chose the value list into a slot that binds at no precedence. So
+  // the value taken needs no parentheses, and keeps its text as typed.
+  const taken = binds === PRECEDENCE.atom ? place.atom : place.before;
+  return { made, taken: line.text.slice(taken.start, taken.end), from: taken.start };
+}
+
+/**
+ * What a row of an entry or of the parentheses shows: what a choice of it writes, with each slot
+ * the choice doesn't fill written as its hint (`editor.md`, Value list).
+ */
+export function rowForm(
+  line: TextLine,
+  place: Extract<CaretPlace, { place: "expected" | "after" }>,
+  row: Extract<Row, { type: "entry" | "parentheses" }>,
+): NotationSpan[] {
+  if (row.type === "parentheses") return hintSpans(`(${EMPTY})`);
+  const { made, taken } = entryChoice(line, place, row.entry);
+  const full = unparse(markEmptySlots(made, taken !== undefined, ""));
+  return hintSpans(full.replace(TAKEN, () => taken ?? ""));
+}
+
+/** A text as spans, each `EMPTY` in it the hint of an expression's slot. */
+function hintSpans(text: string): NotationSpan[] {
+  return text
+    .split(EMPTY)
+    .flatMap((piece, i): NotationSpan[] => [
+      ...(i > 0 ? [{ text: VALUE_HINT, hint: true }] : []),
+      ...(piece === "" ? [] : [{ text: piece }]),
+    ]);
 }
 
 /** What a row writes, and where in the line the text it replaces starts. */
@@ -166,22 +214,11 @@ function choiceAt(
     case "function": {
       return { ...writeChoice(createCall(row.fn)), from };
     }
-    case "entry":
-      break;
+    case "entry": {
+      const { made, taken, from: start } = entryChoice(line, place, row.entry);
+      return { ...writeChoice(made, taken), from: start };
+    }
   }
-  const made = createEntryExpr(row.entry);
-  if (place.place !== "after" || !takesValue(row.entry)) return { ...writeChoice(made), from };
-  const first = firstSlot(made);
-  const binds = first ? bindsAt(made, first.name) : undefined;
-  // An entry whose first slot binds as an atom takes the value just before the caret; an operator
-  // stands after the value before it, which then binds by its precedence; any other entry takes
-  // the expression whose kind chose the value list into a slot that binds at no precedence. So
-  // the value taken needs no parentheses, and keeps its text as typed.
-  const taken = binds === PRECEDENCE.atom ? place.atom : place.before;
-  return {
-    ...writeChoice(made, line.text.slice(taken.start, taken.end)),
-    from: taken.start,
-  };
 }
 
 /**

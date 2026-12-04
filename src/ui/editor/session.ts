@@ -5,6 +5,7 @@
 import type { Stmt } from "@/lang/types";
 import { choose, wordAt, type TextLine } from "./caret";
 import type { LineContext, Row } from "./choices";
+import type { ValueList } from "./valueList";
 import {
   fieldDraft,
   fieldText,
@@ -199,29 +200,33 @@ export function pickRow(session: Session, row: Row, ctx: LineContext): KeyTransi
  * highlight, Enter chooses the highlighted row or else closes the editor, and ← at the start of
  * the text and → at its end, with no text selected, move to the end of the previous field and the
  * start of the next while `moves` says the lines have one (`editor.md`, Value list; Value line,
- * Keys). `rows` is the value list shown under the line, and every other key is the field's, Tab
- * included, which the editor moves round its controls (`focus.ts`).
+ * Keys). `list` is the value list shown under the line, whose last row may be `Show all`, and
+ * every other key is the field's, Tab included, which the editor moves round its controls
+ * (`focus.ts`).
  */
 export function valueKey(
   session: Session,
   key: { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
-  rows: readonly Row[],
+  list: Pick<ValueList, "rows" | "offersAll">,
   ctx: LineContext,
   moves: (step: 1 | -1) => boolean,
 ): KeyTransition {
   const { line } = session;
+  const { rows } = list;
+  const count = listCount(list);
   const left: KeyTransition = { ...withoutEdits(session), taken: false };
   // A key with Ctrl or Cmd is the page's or the text field's (`editor.md`, Value line, Keys).
   if (!line || key.ctrlKey || key.metaKey) return left;
-  const shown = shownHighlight(session, rows.length);
+  const shown = shownHighlight(session, count);
   switch (key.key) {
     case "ArrowDown":
     case "ArrowUp":
-      if (rows.length === 0) return left;
+      if (count === 0) return left;
       return takeKey(
-        withoutEdits(stepHighlight(session, rows.length, shown, key.key === "ArrowDown" ? 1 : -1)),
+        withoutEdits(stepHighlight(session, count, shown, key.key === "ArrowDown" ? 1 : -1)),
       );
     case "Enter": {
+      if (list.offersAll && shown === rows.length) return takeKey(withoutEdits(showAll(session)));
       const row = shown === null ? undefined : rows[shown];
       return row ? pickRow(session, row, ctx) : takeKey(withoutEdits(session), "close");
     }
@@ -239,7 +244,12 @@ export function valueKey(
   }
 }
 
-/** The value list shows every entry. */
+/** The value list shows every entry, with no row highlighted. */
 export function showAll(session: Session): Session {
-  return { ...session, all: true };
+  return { ...session, all: true, highlight: null };
+}
+
+/** The rows the highlight moves over: the list's rows, and `Show all` when it ends the list. */
+export function listCount(list: Pick<ValueList, "rows" | "offersAll">): number {
+  return list.rows.length + (list.offersAll ? 1 : 0);
 }

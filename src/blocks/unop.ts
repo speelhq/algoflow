@@ -39,7 +39,5 @@ export const unop = defineExpr<"unop">({
   },
   notation: (block) => (block.op === "not" ? "not {operand}" : "-{operand}"),
   yields: (block) => (block.op === "not" ? "truefalse" : "number"),
-  entries: [
-    { name: "not", group: "conditions", preset: { op: "not" }, symbol: "not", typed: "not" },
-  ],
+  entries: [{ name: "not", group: "conditions", preset: { op: "not" }, typed: "not" }],
 });
