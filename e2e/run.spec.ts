@@ -493,7 +493,9 @@ test("a runtime error outlines its chart node and says its message, and playback
   await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeVisible();
 });
 
-test("a run that never ends shows the event limit's message as playback starts", async ({ page }) => {
+test("a run that never ends shows the event limit's message as playback starts", async ({
+  page,
+}) => {
   await seedProgress(page, {});
   const loop = {
     id: "whl-endless1",
