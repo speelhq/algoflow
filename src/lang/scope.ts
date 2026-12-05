@@ -356,6 +356,18 @@ export function findVisibleLoop(program: Program, id: NodeId, name: Name): Stmt 
 export type PlaceContext = { loop: boolean; fn: boolean };
 
 /**
+ * A variable of a routine (`language.md`, Scope, Variables): a loop's, by its loop, because each
+ * loop has its own variable, and any other, by its name, because every other binding of a name in
+ * a routine is one variable. A loop binds one variable, so its loop names it.
+ */
+export type Variable = Stmt | Name;
+
+/** The variable that `name` names in the slots of statement `id`. */
+export function findVariable(program: Program, id: NodeId, name: Name): Variable {
+  return findVisibleLoop(program, id, name) ?? name;
+}
+
+/**
  * Whether a statement at `place` would be inside a loop body and inside a function: inside one
  * when its region is a loop's body or lies inside one, and inside a function when its routine is
  * one. A place whose parent the program doesn't hold is inside neither.

@@ -17,7 +17,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { findChallenge } from "@/challenges";
 import { blockText, t } from "@/i18n/t";
 import { duplicateStmt, removeExpr, removeStmt, setExpr } from "@/lang/edit";
-import { variableKinds } from "@/lang/kinds";
+import { kindsAt } from "@/lang/kinds";
 import { blocksById, findVisibleNames, getHoldingRoutine } from "@/lang/scope";
 import type { NodeId, Program, Stmt } from "@/lang/types";
 import { cn } from "@/lib/utils";
@@ -160,7 +160,7 @@ function Body(props: {
   }, [editor, focus]);
 
   const routine = getHoldingRoutine(program, stmt.id);
-  const kinds = variableKinds(program, routine);
+  const kinds = useMemo(() => kindsAt(program, stmt.id), [program, stmt.id]);
   // The names the problem expects, which a binding target's list offers first (`editor.md`, Name
   // list).
   const asked = useMemo(
