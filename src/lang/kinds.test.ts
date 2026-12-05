@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ast, createTestId } from "@/blocks/testing";
 import { isParseError, parse } from "@/python/parse";
-import { dataKind, exprKind, firstSetters, variableKinds } from "./kinds";
+import { dataKind, exprKind, firstSetters, kindsAt, variableKinds } from "./kinds";
 import type { Expr, Kind } from "./types";
 
 const { assign, bin, num, str, v, each, range, print, program, swap } = ast;
@@ -92,16 +92,20 @@ describe("kinds", () => {
   });
 
   it("an input's declared kind, an assignment's value, a loop's values; a parameter has none", () => {
+    const loopI = each("i", range(v("n")), [assign("twice", bin("*", v("i"), num(2)))]);
+    const loopK = each("k", range(num(2)), []);
+    const loopC = each("c", str("abc"), []);
+    const loopX = each("x", v("words"), []);
     const p = program(
       [
         assign("total", num(0)),
         assign("total", bin("+", v("total"), num(1))),
-        each("i", range(v("n")), [assign("twice", bin("*", v("i"), num(2)))]),
+        loopI,
         assign("unknown", ast.call("f", num(1))),
         assign("copy", v("total")),
-        each("k", range(num(2)), []),
-        each("c", str("abc"), []),
-        each("x", v("words"), []),
+        loopK,
+        loopC,
+        loopX,
       ],
       {
         inputs: [
@@ -112,19 +116,41 @@ describe("kinds", () => {
         functions: [{ id: "fun000000001", name: "f", params: ["x"], body: [print(v("x"))] }],
       },
     );
-    expect(Object.fromEntries(variableKinds(p, "main"))).toEqual({
+    const kinds = variableKinds(p, "main");
+    expect(Object.fromEntries([...kinds].filter(([key]) => typeof key === "string"))).toEqual({
       n: "number",
       words: "list",
       counts: "dict",
       total: "number",
-      i: "number",
       twice: "number",
       copy: "number",
-      k: "number",
-      c: "text",
     });
+    // Each loop's variable is the loop's own (`language.md`, Scope, Variables).
+    expect([loopI, loopK, loopC, loopX].map((loop) => kinds.get(loop))).toEqual([
+      "number",
+      "number",
+      "text",
+      undefined,
+    ]);
     expect(variableKinds(p, "fun000000001").size).toBe(0);
     expect(dataKind({ $float: 2 })).toBe("number");
+  });
+
+  it("gives each of two loops of one name the kind of its own values", () => {
+    const overList = print(v("x"));
+    const overText = print(v("x"));
+    const p = program(
+      [each("x", v("nums"), [overList]), each("x", str("abc"), [overText]), print(v("nums"))],
+      { inputs: [{ name: "nums", kind: "list" }] },
+    );
+    expect(Object.fromEntries(kindsAt(p, overList.id))).toEqual({ nums: "list" });
+    expect(Object.fromEntries(kindsAt(p, overText.id))).toEqual({ x: "text", nums: "list" });
+  });
+
+  it("gives a variable that the routine assigns later its kind, as the name list offers it", () => {
+    const first = assign("total", num(0));
+    const p = program([first, assign("count", num(5))]);
+    expect(Object.fromEntries(kindsAt(p, first.id))).toEqual({ total: "number", count: "number" });
   });
 
   it("gives a variable no kind when its values have two kinds, None included", () => {
@@ -168,8 +194,9 @@ describe("kinds", () => {
     ]);
     expect(variableKinds(unread, "main").size).toBe(0);
     // A range gives numbers whatever its bounds read.
-    const loop = program([assign("n", v("n")), each("i", range(v("n")), [])]);
-    expect(Object.fromEntries(variableKinds(loop, "main"))).toEqual({ i: "number" });
+    const count = each("i", range(v("n")), []);
+    const loop = program([assign("n", v("n")), count]);
+    expect([...variableKinds(loop, "main")]).toEqual([[count, "number"]]);
     // `x` is a number until `y` is decided a text, and then has two kinds.
     const turns = program([assign("x", num(0)), assign("y", str("a")), assign("x", v("y"))]);
     expect(Object.fromEntries(variableKinds(turns, "main"))).toEqual({ y: "text" });

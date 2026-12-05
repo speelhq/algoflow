@@ -67,6 +67,22 @@ describe("explanation line", () => {
     );
   });
 
+  it("a loop's variable has the kind of its own loop's values, not of an earlier loop's", () => {
+    const read = print(v("x"));
+    const p2 = program([each("x", ast.list(), []), each("x", ast.str("abc"), [read])]);
+    expect(joinSpans(explainVariable(p2, read.id, "x"))).toBe(
+      'A text variable. It first gets a value in: for x in "abc".',
+    );
+  });
+
+  it("a variable assigned after the statement still has its kind", () => {
+    const first = assign("total", num(0));
+    const p2 = program([first, assign("count", num(5))]);
+    expect(joinSpans(explainVariable(p2, first.id, "count"))).toBe(
+      "A number variable. It first gets a value in: count ← 5.",
+    );
+  });
+
   it("a variable: its kind and where it first gets a value; an input; a new name", () => {
     const variable = explainVariable(p, target.id, "i");
     expect(joinSpans(variable)).toBe(
