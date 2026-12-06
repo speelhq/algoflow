@@ -550,12 +550,13 @@ may have (`run.md`, Starting a run).
 Allowing `range` only as a loop's values was
 rejected, because Python allows it anywhere.
 
-### Lists (`swap`, `method:copy`)
+### Lists (`swap`, `method:insert`, `method:copy`)
 
 | Rule | Example |
 | --- | --- |
 | `a ↔ b` runs as `a, b = b, a`: `b`'s place is found and its value read, then `a`'s; then `a`'s place is found again and written, then `b`'s | `nums[0] ↔ nums[2]` on `[1, 2, 3]` → `[3, 2, 1]`; `i ↔ nums[i]` with `i = 0`, `nums = [1, 9]` → `i = 1`, `nums = [1, 0]` |
 | `copy()` copies one list level | |
+| `insert(i, x)` puts `x` before position `i`; a negative `i` counts from the end, and an `i` past either end puts `x` at that end; an `i` that isn't an `int` → `E_TYPE` | `[1, 2].insert(-1, 9)` → `[1, 9, 2]`; `[1, 2].insert(5, 9)` → `[1, 2, 9]` |
 
 ### Calls (`call`, `print`, `call:randint`)
 

@@ -274,8 +274,8 @@ lists the codes, what raises each, and its params:
 | `E_INDEX`      | a list index (`language.md`, Semantics, Values and the run) | `index`, `length` |
 | `E_KEY`        | a missing dict key (same)                         | `key`                     |
 | `E_ATTRIBUTE`  | a missing attribute (`language.md`, Semantics, Objects) | `cls`, `attr`       |
-| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
-| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
+| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, an `insert` position that isn't an `int`, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
+| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, a method on a receiver that isn't of its `on` type (`blocks.md`, Methods), and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
 | `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `op`, `text`     |
 | `E_EMPTY_RANGE`| `randint(a, b)` with `a > b`                      | `a`, `b`                  |
 | `E_RANGE_STEP` | `range` with a step of 0 (`language.md`, Semantics, Ranges) |               |
