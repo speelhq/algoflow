@@ -759,6 +759,9 @@ Such a value stands in an Input chart node, a case label, the case menu,
 A list's and a dict's items are written by the same rule and separated
 by `, `.
 
+Every place that writes a value on one line keeps each space of a text,
+so a text that holds two spaces in a row reads the same in each of them.
+
 A list of more than six items is written as its first six items and
 `...`, as Python's `reprlib.repr()` writes it. For example:
 `[4, 9, 2, 7, 1, 8, ...]`. Each list inside a list follows the same rule.
