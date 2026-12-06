@@ -3,7 +3,7 @@
 import { blockText, t } from "@/i18n/t";
 import { parseSlotText } from "@/lang/drafts";
 import type { Expr, Stmt } from "@/lang/types";
-import { draftText, isExpr, type ExprRole } from "@/lang/walk";
+import { childSlots, draftText, isExpr, type ExprRole } from "@/lang/walk";
 import {
   createDraft,
   createEmptyDraft,
@@ -94,11 +94,25 @@ export function stmtFields(stmt: Stmt): Field[] {
   return out;
 }
 
-/** A field's accessible name: the block's label and the slot's name (`Assign, value`). */
+/**
+ * The block definition whose label and help a statement shows (`blocks.md`, Methods): its own, or
+ * for a hidden one, which names no block a learner chose, that of the expression its slot holds,
+ * unless that one is hidden too, as a draft is. `expr` holding `nums.append(5)` shows `append`'s.
+ */
+export function getShownKey(stmt: Stmt): string {
+  const def = getBlockDef(registryKey(stmt));
+  if (!def.hidden) return def.key;
+  const [held, ...more] = childSlots(stmt);
+  if (!held || more.length > 0) return def.key;
+  const shown = getBlockDef(registryKey(held.expr));
+  return shown.hidden ? def.key : shown.key;
+}
+
+/** A field's accessible name: the label that the block shows and the slot's name (`Assign, value`). */
 export function fieldLabel(stmt: Stmt, field: Field): string {
   const { key } = getBlockDef(registryKey(stmt));
   return t("editor.fieldName", {
-    label: blockText(key, "label"),
+    label: blockText(getShownKey(stmt), "label"),
     slot: blockText(key, `slot.${field.slot}`),
   });
 }

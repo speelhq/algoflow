@@ -11,6 +11,7 @@ import {
   fieldHint,
   fieldLabel,
   fieldText,
+  getShownKey,
   stmtFields,
   oneLine,
   startField,
@@ -29,7 +30,18 @@ describe("fieldLabel", () => {
     expect(fieldLabel(set, field("value"))).toBe("Assign, value");
     expect(fieldLabel(print(v("total")), field("args"))).toBe("Print, values");
     expect(fieldLabel(each("i", range(num(3)), []), field("values"))).toBe("For loop, values");
-    expect(fieldLabel(exprStmt(ast.call("max", v("a"), num(1))), field("expr"))).toBe("Call, call");
+    expect(fieldLabel(exprStmt(ast.call("max", v("a"), num(1))), field("expr"))).toBe(
+      "Larger of two, call",
+    );
+  });
+});
+
+describe("getShownKey (blocks.md, Methods)", () => {
+  it("a call statement shows the label of the expression it wraps, its own while that is a draft", () => {
+    expect(getShownKey(assign("total", num(1)))).toBe("assign");
+    expect(getShownKey(exprStmt(ast.method(v("nums"), "append", num(5))))).toBe("method:append");
+    expect(getShownKey(exprStmt(ast.call("f")))).toBe("call");
+    expect(getShownKey(exprStmt(draft(".append()")))).toBe("expr");
   });
 });
 

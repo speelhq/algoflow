@@ -45,6 +45,7 @@ import {
   fieldDraft,
   fieldHint,
   fieldLabel,
+  getShownKey,
   fieldText,
   stmtFields,
   isSameField,
@@ -103,6 +104,7 @@ function Body(props: {
 }) {
   const { stmt, program, initial, editor } = props;
   const def = getBlockDef(registryKey(stmt));
+  const shownKey = getShownKey(stmt);
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const typing = useEditor((s) => s.typing);
   const setTyping = useEditor((s) => s.setTyping);
@@ -297,7 +299,9 @@ function Body(props: {
   const lines = editedLines(stmt).map(({ label, tokens }, l) => (
     // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
     <div key={l} className="flex items-center gap-2">
-      <span className={LINE_LABEL}>{blockText(def.key, label)}</span>
+      <span className={LINE_LABEL}>
+        {label === "label" ? blockText(shownKey, "label") : blockText(def.key, label)}
+      </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 font-mono">
         {tokens.map(({ token, drawn }, i) => {
           if ("text" in token) {
@@ -350,8 +354,8 @@ function Body(props: {
   }
   if (onEditor) explanation ??= explainEditor();
   explanation ??= {
-    name: [{ text: blockText(def.key, "label") }],
-    spans: helpSpans(blockText(def.key, "help")),
+    name: [{ text: blockText(shownKey, "label") }],
+    spans: helpSpans(blockText(shownKey, "help")),
   };
 
   return (
