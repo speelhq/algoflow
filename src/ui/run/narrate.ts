@@ -112,6 +112,24 @@ function isExchange(first: Write, second: Write): boolean {
 }
 
 /**
+ * The list whose places the last events move values between: three or more writes, each carrying
+ * in `from` another place of that one list (`views.md`, Highlight); undefined otherwise.
+ */
+function findReorderedList(told: readonly Event[]): number | undefined {
+  let list: number | undefined;
+  let count = 0;
+  for (const event of told.toReversed()) {
+    if (event.type !== "write" || !event.from) break;
+    const { ref, from } = event;
+    if (!("index" in ref) || !("index" in from) || from.heap !== ref.heap) break;
+    if (list !== undefined && ref.heap !== list) break;
+    list = ref.heap;
+    count += 1;
+  }
+  return count >= 3 ? list : undefined;
+}
+
+/**
  * One visible step in one sentence (`run.md`, Narration): the sentence of its last event other
  * than a `visit` or a `read`, or `Running` and its chart node's notation when it has none. A
  * comparison writes every item that the step read as the value read.
@@ -136,6 +154,13 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
     if (value) reads.set(each.nodeId, valueText(value, heap));
   }
   const writing = comparedWriting(frame, heap, reads);
+  const list = findReorderedList(told);
+  if (list !== undefined) {
+    return {
+      key: "run.narrate.reorder",
+      params: { list: toCodeText(findHolder(list, frame) ?? heapKindText(list, heap)) },
+    };
+  }
   const before = told.at(-2);
   if (event?.type === "write" && before?.type === "write" && isExchange(before, event)) {
     return {
@@ -183,10 +208,12 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
         ? { key: "run.narrate.loop", params: { pass: ctx.pass ?? 1, what, value } }
         : { key: "run.narrate.write", params: { what, value } };
     }
-    case "insert": {
+    case "insert":
+    case "remove": {
       const what = toCodeText(refText(event.ref, frame, heap, ctx.program));
       const value = toCodeText(valueText(event.value, heap));
-      return { key: "run.narrate.insert", params: { value, what } };
+      const key = event.type === "insert" ? "run.narrate.insert" : "run.narrate.remove";
+      return { key, params: { value, what } };
     }
     case "print":
       return { key: "run.narrate.print", params: { text: toCodeText(event.text) } };

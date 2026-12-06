@@ -404,6 +404,18 @@
       "label": "Insert at a position",
       "help": "Puts a value before the item at a position, and moves that item and the ones after it one place on. Example: after nums.insert(0, 5), [1, 2] is [5, 1, 2]."
     },
+    "method:sort": {
+      "label": "Sort",
+      "help": "Puts the items of a list in order, from the smallest to the largest. Example: after nums.sort(), [3, 1, 2] is [1, 2, 3]."
+    },
+    "method:pop": {
+      "label": "Take the last item",
+      "help": "Removes the last item of a list and gives it as its value, or with a position, the item at that position. Example: [4, 9, 2].pop() is 2, and the list becomes [4, 9]."
+    },
+    "method:copy": {
+      "label": "Copy of the list",
+      "help": "A new list with the same items, so changing one list leaves the other as it was."
+    },
     "call:sum": {
       "label": "Sum",
       "help": "The total of the numbers in a list."
@@ -569,6 +581,8 @@
       "swap": "Swapped {a} and {b}",
       "loop": "Pass {pass}: {what} is {value}",
       "insert": "Added {value} at {what}",
+      "remove": "Removed {value} from {what}",
+      "reorder": "Reordered {list}",
       "print": "Printed \"{text}\"",
       "call": "Calling {call}",
       "return": "{fn} returned {value}",
