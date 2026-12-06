@@ -1,9 +1,10 @@
-// The block menu's entries for one connector: the registered statement blocks
-// grouped by category in menu order, each in registration order and as the entries of its `menu`
-// when it declares one, those that can't stand at the place (`findPlacementError`) disabled with
-// the reason that the refused statement's `requires` gives, then the program's functions a call can
-// name, as calls. Reads `shape`, `hidden`, `category`, `requires`, `menu`, and the notation of
-// the block that `create()` makes, never a type.
+// The block menu's entries for one connector: the registered statement blocks, and the
+// expressions that declare `statement` wrapped in an `expr` statement, grouped by category in menu
+// order, each in registration order and as the entries of its `menu` when it declares one, those
+// that can't stand at the place (`findPlacementError`) disabled with the reason that the refused
+// statement's `requires` gives, then the program's functions a call can name, as calls. Reads
+// `shape`, `statement`, `hidden`, `category`, `requires`, `menu`, and the notation of the block
+// that `create()` makes, never a type.
 import { blockText, t } from "@/i18n/t";
 import { findPlacementError } from "@/lang/validate";
 import { allStmts, draftText, isExpr } from "@/lang/walk";
@@ -13,8 +14,8 @@ import type { BlockDef } from "@/blocks/types";
 import { CATEGORIES, type Category } from "@/blocks/categories";
 import { joinSpans, notationWithHints, type NotationSpan } from "@/ui/chart/text";
 import { functionLabel } from "./explain";
-import { choiceLine, type TextLine } from "./caret";
-import { callableFunctions, createCall, type LineFunction } from "./choices";
+import { choiceLine } from "./caret";
+import { callableFunctions, createCall } from "./choices";
 import { findFieldValue, parseFieldText, startField, stmtFields } from "./fields";
 
 export type BlockMenuEntry = {
@@ -48,9 +49,9 @@ export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
   const groups: BlockMenuGroup[] = [];
   for (const category of CATEGORIES) {
     const entries = menuBlockDefs(category)
-      .filter((def) => def.shape === "stmt")
+      .filter((def) => def.shape === "stmt" || def.statement)
       .flatMap((def): BlockMenuEntry[] => {
-        const own = { name: "", create: () => def.create() as Stmt };
+        const own = { name: "", create: () => createStatement(def) };
         return (def.menu ?? [own]).map(({ name, create }) => {
           const part = (text: string) => (name === "" ? text : `${name}.${text}`);
           const entry: BlockMenuEntry = {
@@ -75,8 +76,8 @@ export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
       id: `call:${fn.name}`,
       label: functionLabel(fn),
       help: blockText("call", "help"),
-      create: () => createCallStatement(fn),
-      caret: callText(fn).start,
+      create: () => createExprStatement(createCall(fn)),
+      caret: choiceLine(createCall(fn)).start,
     };
   });
   if (calls.length > 0) groups.push({ id: "program", title: t("menu.program"), entries: calls });
@@ -105,15 +106,21 @@ function openingCaret(stmt: Stmt): number {
   return choiceLine(getBlockDef(registryKey(value)).create() as Expr).start;
 }
 
-/** The text that a choice of a call of `fn` writes, and its caret: `greet()`. */
-function callText(fn: LineFunction): TextLine {
-  return choiceLine(createCall(fn));
+/**
+ * The statement that a block definition's entry inserts: what its `create()` gives, or, for an
+ * expression that the menu lists as a statement, an `expr` statement that wraps it.
+ */
+function createStatement(def: BlockDef): Stmt {
+  return def.shape === "stmt" ? (def.create() as Stmt) : createExprStatement(def.create() as Expr);
 }
 
-/** A statement calling `fn`, its slot holding the text a choice of the call writes. */
-function createCallStatement(fn: LineFunction): Stmt {
+/**
+ * An `expr` statement that wraps `expr`, its slot holding the text that a choice of `expr` writes:
+ * `greet()`, `.append()` (`editor.md`, Block menu).
+ */
+function createExprStatement(expr: Expr): Stmt {
   const statement = getBlockDef("expr").create() as Extract<Stmt, { type: "expr" }>;
-  return { ...statement, expr: parseFieldText(callText(fn).text, "expr") };
+  return { ...statement, expr: parseFieldText(choiceLine(expr).text, "expr") };
 }
 
 /** The groups with only the entries whose label or help contains `query`. */
