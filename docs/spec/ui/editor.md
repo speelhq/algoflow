@@ -402,7 +402,8 @@ short word reach unrelated names. For example: `totl` and `Not`.
 A value line shows a draft's text as typed. Once `Run` or `Submit` leads
 to the draft (`run.md`, Run bar, Starting a run), the line draws a red
 border and ring, and it underlines its text from the error's position
-(`parser.md`, Errors), or all of it for `E_NOT_TARGET`. The explanation
+(`parser.md`, Errors), or all of it for `E_NOT_TARGET` and
+`E_NOT_ITEM`. The explanation
 line then shows the error's message.
 
 The line keeps the red border and ring, in place of the selection
@@ -581,7 +582,9 @@ because a click in a text field places the caret.
 A `target` slot that declares no `names` (Block editor) is a value line
 whose text writes a target (`language.md`, Statements, Targets). Text
 that writes anything else stays a draft, which `validate()` reports as
-`E_NOT_TARGET` (`language.md`, Expressions, Drafts). The line's value
+`E_NOT_TARGET` (`language.md`, Expressions, Drafts). In a slot that
+declares `item` (`blocks.md`, Slots), text that writes a variable stays a
+draft too, which `validate()` reports as `E_NOT_ITEM`. The line's value
 list leaves out the rows whose choice would write no target.
 
 The learner types an item as Python writes it, of a variable of any kind,
@@ -610,10 +613,13 @@ A target's value list, where the line's text is only the word being
 typed, or nothing, ends with no `Show all`, because every name it could
 list is in it.
 
-In a target's line, Enter or a click that chooses a row and leaves a
-target in the line moves the keyboard to the next field, or to the editor
-itself after the last field (Block editor). So `total`,
-Enter, and the value are typed in turn. Staying in the line was rejected,
+In a target's line, Enter or a click that chooses a row and leaves in
+the line a target that the slot keeps moves the keyboard to the next
+field, or to the editor itself after the last field (Block editor). So
+`total`, Enter, and the value are typed in turn. In a slot that declares
+`item`, a chosen variable keeps the keyboard in the line, so `[` and the
+position follow it. The value list still offers the variables there,
+because each item is typed as a variable followed by its position. Staying in the line was rejected,
 because a target is a name far more often than an item, and a second
 Enter there would close the editor before its value.
 

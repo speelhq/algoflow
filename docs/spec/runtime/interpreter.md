@@ -156,10 +156,14 @@ entry, or an object's attribute.
 A visit emits its events in this order:
 
 1. its `visit`
-2. the events of its expressions: `read`, `compare`, and `call` with its
-   `return`
+2. the events of its expressions: `read`, `compare`, `call` with its
+   `return`, and the `remove` of a `pop`
 3. the events of its effect: `write`, `insert`, `remove`, `print`, or
    `next`
+
+The events of the expressions come in the order Python evaluates them, so
+`print(nums.pop(), nums[0])` emits the `remove` of the `pop` before the
+`read` of `nums[0]`, which reads the list without the item.
 
 A `swap` emits the events of its two places in Python's order
 (`language.md`, Semantics, Lists):
@@ -196,9 +200,14 @@ These block definitions emit `write`, directly or through the context's
 The `write` of a `swap` or a `sort` carries in `from` the place where the
 value it writes stood before the statement, so the `Result` tab can tell
 values that move between places from values that are set (`views.md`,
-Highlight). Of equal values, a `sort` moves each to its place in the
-order Python's stable sort keeps them, so `from` names one place for each
-write.
+Highlight). A `sort` takes each `from` from the places it writes, so its
+`from` places are the places it writes, as Highlight requires. Of those
+places, it takes the ones that held the same value in their order. For
+example: `[2, 3, 2, 1, 0]` sorts to `[0, 1, 2, 2, 3]`, so place 2 keeps
+its `2` and gets no `write`, and places 0, 1, 3, and 4 get their values
+from places 4, 3, 0, and 1. Python's sort moves the `2` of place 0 to
+place 2 instead, but the learner can't tell the two orders apart,
+because the same value of the same type looks the same in either place.
 
 A `sort` emits no event of its own, because it only moves values between
 places that already exist, which a `write` with `from` records as it does
@@ -274,7 +283,7 @@ lists the codes, what raises each, and its params:
 | `E_INDEX`      | a list index (`language.md`, Semantics, Values and the run) | `index`, `length` |
 | `E_KEY`        | a missing dict key (same)                         | `key`                     |
 | `E_ATTRIBUTE`  | a missing attribute (`language.md`, Semantics, Objects) | `cls`, `attr`       |
-| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, an `insert` position that isn't an `int`, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
+| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, an `insert` position that isn't an `int`, items that a `sort` can't order, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
 | `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, a method on a receiver that isn't of its `on` type (`blocks.md`, Methods), and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
 | `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `op`, `text`     |
 | `E_EMPTY_RANGE`| `randint(a, b)` with `a > b`                      | `a`, `b`                  |

@@ -60,7 +60,7 @@ export type Callee = {
 };
 export type Slot = // Slots
   | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
-  | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
+  | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true; item?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()`; item: its target is never a variable (Slots)
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
 export type Kind = "number" | "text" | "truefalse" | "none" | "list" | "dict" | "object"; // `language.md`, Kinds
@@ -134,6 +134,11 @@ when its values are a `range(...)` call, and from `x`, `y`, `z`, and
 the letters before `x` otherwise. One list of names for every loop was rejected, because `i`
 reads as a position, and a learner who takes a list's value for its
 position writes `nums[i]` where `i` already holds the item.
+
+`item` marks a `target` slot whose target is an item, never a variable:
+`delete`'s. Deleting a variable, as Python's `del x` does, was rejected,
+because no program of the block language needs it, and a later read of
+the variable would fail far from the `del` that caused it.
 
 `iterated` marks the `expr` slot whose values a loop takes one at a time:
 `each`'s `values`.

@@ -251,7 +251,8 @@ an `index`, a `key`, or an `attribute`. Each of these is a block
 definition that declares `locate` (`blocks.md`, The block definition).
 
 A `target` slot holds one target, or a draft (Expressions, Drafts).
-`migrate()` rejects any other expression in a `target` slot. Text typed
+`migrate()` rejects any other expression in a `target` slot, and a
+variable in one that declares `item` (`blocks.md`, Slots). Text typed
 into a target's field that writes no target stays a draft (`editor.md`,
 Targets).
 
@@ -308,8 +309,10 @@ export type BinOp =
 ### Drafts
 
 A draft is the text typed into a statement's slot that is no value of the
-slot yet: text that doesn't parse (`parser.md`), or, in a `target` slot,
-text that parses as no target (Statements, Targets). A draft holds
+slot yet: text that doesn't parse (`parser.md`), in a `target` slot,
+text that parses as no target (Statements, Targets), or, in a `target`
+slot that declares `item` (`blocks.md`, Slots), text that parses as a
+variable. A draft holds
 `{ type: "draft", text }`, with the text as typed (`editor.md`, Value
 line).
 
@@ -338,8 +341,10 @@ Each consumer handles a draft in its own way:
 
 - `validate()` reports every draft (Validation): one with no text as
   `E_EMPTY_SLOT`, one whose text doesn't parse by
-  the error that parsing it gives (`parser.md`, Errors), and one in a
-  `target` slot whose text parses as `E_NOT_TARGET`.
+  the error that parsing it gives (`parser.md`, Errors), one in a
+  `target` slot whose text parses as `E_NOT_TARGET`, and one in a
+  `target` slot that declares `item` whose text parses as a variable as
+  `E_NOT_ITEM`.
 - `migrate()` reads a draft whose text is a value of its slot as that
   value, because a later release can register what the text names, and
   rejecting the draft would discard the learner's program. For example: a
@@ -550,12 +555,14 @@ may have (`run.md`, Starting a run).
 Allowing `range` only as a loop's values was
 rejected, because Python allows it anywhere.
 
-### Lists (`swap`, `method:insert`, `method:copy`)
+### Lists (`swap`, `method:insert`, `method:pop`, `method:sort`, `method:copy`)
 
 | Rule | Example |
 | --- | --- |
 | `a ↔ b` runs as `a, b = b, a`: `b`'s place is found and its value read, then `a`'s; then `a`'s place is found again and written, then `b`'s | `nums[0] ↔ nums[2]` on `[1, 2, 3]` → `[3, 2, 1]`; `i ↔ nums[i]` with `i = 0`, `nums = [1, 9]` → `i = 1`, `nums = [1, 0]` |
 | `copy()` copies one list level | |
+| `pop()` takes the last item and `pop(i)` the item at `i`, a negative `i` counted from the end; an `i` out of range → `E_INDEX`; an empty list → `E_POP_EMPTY`, whatever `i` | `[4, 9, 2].pop(0)` → `4`, the list `[9, 2]` |
+| `sort()` orders the items as `<` orders them, and equal items keep their order; items that `<` can't order → `E_TYPE` | `[2, 2.0, 1].sort()` → `[1, 2, 2.0]`; `[1, "a"].sort()` → `E_TYPE` |
 | `insert(i, x)` puts `x` before position `i`; a negative `i` counts from the end, and an `i` past either end puts `x` at that end; an `i` that isn't an `int` → `E_TYPE` | `[1, 2].insert(-1, 9)` → `[1, 9, 2]`; `[1, 2].insert(5, 9)` → `[1, 2, 9]` |
 
 ### Calls (`call`, `print`, `call:randint`)
@@ -788,6 +795,7 @@ run. A `Diagnostic` is `{ nodeId, code, params, fix?: "hoistAssign" }`.
 | `E_PARSE_SYNTAX`   | a draft whose text doesn't parse (`parser.md`, Errors)      | `position`                |
 | `E_PARSE_CHAIN`    | a draft whose text chains a comparison (`parser.md`, Errors) | `position`               |
 | `E_NOT_TARGET`     | a draft in a `target` slot whose text parses (Expressions, Drafts) |                    |
+| `E_NOT_ITEM`       | a draft in a `target` slot that declares `item` whose text parses as a variable (Expressions, Drafts) |  |
 | `E_DEFAULT`        | an attribute default that Semantics, Objects doesn't allow  | `attr`                    |
 | `E_DUPLICATE_ID`   | two nodes share a node id (Program)                         |                           |
 
