@@ -85,6 +85,15 @@ the item's index under its card. One row that scrolls sideways was rejected,
 because it would hide the items that a step reads or writes past the
 panel's edge.
 
+The cards view of an empty list draws `[]`, as its inline text writes
+it, because a view with no card would leave nothing after the
+variable's name.
+
+The summary view draws `length N` over the first five and the last five
+items, each drawn as a card of the cards view with its index under it,
+and `…` between the two groups, because the indexes tell where the last
+five items stand.
+
 The tab draws a list's cards with CSS transforms, each card keyed by the
 item it holds: an `insert` gives its card a new key, a `remove` drops its
 card's key, and every other card keeps its key. Keying the cards by index
