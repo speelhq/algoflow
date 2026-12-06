@@ -208,6 +208,13 @@ describe("choosing (editor.md, Value list, Choosing)", () => {
     expect(lineAfterChoice(textLine("i < n "), entry("As text"))).toBe("str(i < n)|");
   });
 
+  it("offers Take the last item and Copy of the list after a list, each a call of its method", () => {
+    const items = groups(textLine("nums ")).find(([group]) => group === "items")?.[1];
+    expect(items).toEqual(expect.arrayContaining(["Take the last item", "Copy of the list"]));
+    expect(lineAfterChoice(textLine("nums "), entry("Take the last item"))).toBe("nums.pop()|");
+    expect(lineAfterChoice(textLine("nums "), entry("Copy of the list"))).toBe("nums.copy()|");
+  });
+
   it("writes `abs(x)` for `x abs` with `Absolute value` chosen", () => {
     expect(lineAfterChoice(textLine("x abs"), entry("Absolute value"))).toBe("abs(x)|");
   });

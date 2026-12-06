@@ -87,12 +87,13 @@ describe("block menu", () => {
     ]);
   });
 
-  it("lists append and insert under List from their declaration, each inserting a call statement", () => {
+  it("lists the method statements under List from their declaration, each inserting a call statement", () => {
     const list = menuGroups(program([]), MAIN).find((group) => group.id === "list");
     expect(list?.entries.map((entry) => entry.id)).toEqual([
       "swap",
       "method:append",
       "method:insert",
+      "method:sort",
     ]);
     const append = list?.entries.find((entry) => entry.id === "method:append");
     expect(joinSpans(append?.label ?? [])).toBe("Add to the end");

@@ -3,7 +3,7 @@
 // Python gives it, which the notation writes. One used as a statement declares `statement`, and the
 // block menu lists it among the statements of its category, wrapped in an `expr` statement.
 import { createNodeId } from "@/lang/id";
-import type { Expr, HeapId, Value } from "@/lang/types";
+import type { Expr, HeapId, Kind, Value } from "@/lang/types";
 import type { Event } from "@/runtime/types";
 import { getListItems } from "@/runtime/access";
 import type { Category } from "./categories";
@@ -16,6 +16,7 @@ import {
   type BlockDef,
   type Param,
   type RunContext,
+  type ValueEntry,
 } from "./types";
 
 type Method = Extract<Expr, { type: "method" }>;
@@ -31,6 +32,9 @@ export type MethodDef = {
   params: Param[];
   /** The block menu lists it as a statement (`blocks.md`, Methods). */
   statement?: true;
+  /** The call's kind (`blocks.md`, Kinds). */
+  yields?: Kind;
+  entries?: readonly ValueEntry[];
   /** Runs on the receiver with the values of the arguments, and gives the call's value. */
   evaluate(
     receiver: Receiver,
@@ -57,6 +61,8 @@ export function defineMethod(def: MethodDef): BlockDef {
     ],
     params: def.params,
     ...(def.statement ? { statement: true } : {}),
+    ...(def.yields ? { yields: () => def.yields } : {}),
+    ...(def.entries ? { entries: def.entries } : {}),
     callee: (block) => ({
       name: def.name,
       argc: block.type === "method" ? block.args.length : 0,

@@ -199,6 +199,23 @@ describe("narrate", () => {
     expect(narrateNth(p, "insert", 2, inputs)).toBe('Added "a" at nums[1]');
   });
 
+  it("a remove says the value taken and the place it left", () => {
+    const { program: p, inputs } = createProgramWithInputs({ nums: [4, 9, 7] }, [
+      exprStmt(ast.method(v("nums"), "pop", num(2))),
+    ]);
+    expect(narrateNth(p, "remove", 1, inputs)).toBe("Removed 7 from nums[2]");
+  });
+
+  it("three or more writes that move values between places of one list reorder it", () => {
+    const sorted = (nums: Data[]) => {
+      const made = createProgramWithInputs({ nums }, [exprStmt(ast.method(v("nums"), "sort"))]);
+      return narrateNth(made.program, "write", 1, made.inputs);
+    };
+    expect(sorted([3, 1, 2])).toBe("Reordered nums");
+    expect(sorted([2, 3, 2, 1, 0])).toBe("Reordered nums");
+    expect(sorted([2, 1])).toBe("Swapped nums[0] and nums[1]");
+  });
+
   it("two writes that exchange their places are a swap; any other last write is a write", () => {
     const exchange = createProgramWithInputs({ nums: [4, 9, 5] }, [
       swap(item(v("nums"), num(1)), item(v("nums"), num(2))),

@@ -26,6 +26,9 @@ import { index } from "./index";
 import { list } from "./list";
 import { append } from "./method-append";
 import { insert } from "./method-insert";
+import { copy } from "./method-copy";
+import { pop } from "./method-pop";
+import { sort } from "./method-sort";
 import { none } from "./none";
 import { num } from "./num";
 import { print } from "./print";
@@ -52,6 +55,7 @@ const ALL: BlockDef[] = [
   // expressions that the block menu also lists as statements, after `swap` in `List`
   append,
   insert,
+  sort,
   // expressions, in the order of the value list's entries
   draft,
   num,
@@ -65,8 +69,10 @@ const ALL: BlockDef[] = [
   range,
   // the items of a list before `Join with another list`, which `binop` declares
   index,
+  pop,
   len,
   sum,
+  copy,
   binop,
   abs,
   max,
