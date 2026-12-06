@@ -190,3 +190,45 @@ test("a program deleted in another page is left for the Playground and stays del
   const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
   expect(stored).toBeNull();
 });
+
+test("a learner builds a copy of a list, changes the copy, and runs it", async ({ page }) => {
+  await page.goto("/#/play");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const editor = page.getByTestId("block-editor");
+  const insert = async (place: string, entry: string) => {
+    await page.keyboard.press("Escape");
+    await page.locator(`[data-testid="connector"][data-place="${place}"]`).click();
+    await page.getByTestId("block-menu").locator(`[data-entry="${entry}"]`).click();
+    await expect(editor).toBeVisible();
+  };
+  const close = async () => {
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+  };
+  await insert("main/main/0", "assign");
+  await page.keyboard.type("nums");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("[3, 1]");
+  await close();
+  await insert("main/main/1", "assign");
+  await page.keyboard.type("other");
+  await page.keyboard.press("Tab");
+  // The value list offers the copy after a list.
+  await page.keyboard.type("nums ");
+  await editor.getByText("Copy of the list").click();
+  await expect(editor.locator("[data-value-line]").last()).toHaveValue("nums.copy()");
+  await close();
+  // The menu's statement holds `.append()`, its receiver typed before it.
+  await insert("main/main/2", "method:append");
+  await expect(editor.locator("[data-value-line]")).toHaveValue(".append()");
+  await page.keyboard.type("other");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("5");
+  await close();
+  await expect(page.getByTestId("chart")).toContainText("other.append(5)");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await expect(page.getByTestId("variables")).toContainText("nums ← [3, 1]");
+  await expect(page.getByTestId("variables")).toContainText("other ← [3, 1, 5]");
+});
