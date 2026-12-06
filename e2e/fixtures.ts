@@ -1,6 +1,6 @@
 // The `test` every end-to-end spec uses: it fails a test on any uncaught error in the page, which
 // unmounts the page and would otherwise surface only as a missing element, with its own message.
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 export const test = base.extend<{ pageErrors: void }>({
   pageErrors: [
@@ -15,3 +15,8 @@ export const test = base.extend<{ pageErrors: void }>({
 });
 
 export { expect };
+
+/** The values on the cards of the list variable `name` in `Variables`, in order (`views.md`, Drawing). */
+export function cardValues(page: Page, name: string): Locator {
+  return page.locator(`[data-variable="${name}"] [data-testid=card] > :first-child`);
+}

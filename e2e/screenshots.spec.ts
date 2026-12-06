@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   createDeclareFirstProgram,
+  createList,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -154,6 +155,47 @@ test("Playground", async ({ page }) => {
   await expect(page.getByTestId("playground-row")).toHaveCount(4);
   await page.screenshot({ path: shot("playground"), animations: "disabled" });
 });
+
+// One screenshot per view chosen by value (`views.md`, Choosing a view), each of a Playground
+// program that gives one variable its value, after the run.
+for (const { view, value } of [
+  {
+    view: "inline",
+    value: { id: "vwi-num0-001", type: "num", value: 15, float: false, raw: "15" },
+  },
+  {
+    view: "cards",
+    value: createList(
+      "vwc",
+      Array.from({ length: 24 }, (_, i) => (i * 37) % 100),
+    ),
+  },
+  {
+    view: "summary",
+    value: createList(
+      "vws",
+      Array.from({ length: 50 }, (_, i) => (i * 37) % 100),
+    ),
+  },
+]) {
+  test(`View: ${view}`, async ({ page }) => {
+    await seedProgress(page, {});
+    const id = `play-view-${view.padEnd(7, "0")}`;
+    const assign = {
+      id: "vwv-asgn-001",
+      type: "assign",
+      target: { id: "vwv-targ-001", type: "var", name: "nums" },
+      value,
+    };
+    await seedProgram(page, id, { ...createStoredProgram([assign]), title: "Views" });
+    await seedPlayground(page, { [id]: { edited: 0 } });
+    await page.goto(`/#/play/${id}`);
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+    await expect(page.locator(`[data-view=${view}]`)).toBeVisible();
+    await page.screenshot({ path: shot(`view-${view}`), animations: "disabled" });
+  });
+}
 
 test("Block menu with the program's own functions", async ({ page }) => {
   await seedProgress(page, { fizzbuzz: { status: "attempted", hints: 0, solution: false } });

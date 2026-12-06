@@ -143,6 +143,7 @@
     "case": "Case",
     "step": "Step",
     "variables": "Variables",
+    "length": "length {n}",
     "output": "Output",
     "expected": "Expected",
     "casePassed": "This case passes",

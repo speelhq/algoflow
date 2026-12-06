@@ -71,3 +71,18 @@ export function createDeclareFirstProgram(): Record<string, unknown> {
 export function createStoredProgram(main: unknown[]): Record<string, unknown> {
   return { version: 2, title: "", inputs: [], classes: [], functions: [], main };
 }
+
+/** A list literal of the numbers `values`, its node ids led by the three characters `prefix`. */
+export function createList(prefix: string, values: readonly number[]) {
+  return {
+    id: `${prefix}-lst0-001`,
+    type: "list",
+    items: values.map((value, i) => ({
+      id: `${prefix}-i${String(i).padStart(3, "0")}-001`,
+      type: "num",
+      value,
+      float: false,
+      raw: String(value),
+    })),
+  };
+}

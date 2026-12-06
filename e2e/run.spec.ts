@@ -1,6 +1,6 @@
 // Run mode on the pre-running driver.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { cardValues, expect, test } from "./fixtures";
 import {
   createStoredProgram,
   seedPlayground,
@@ -353,7 +353,7 @@ test("a sort steps one chart node at a time, through both passes of its inner lo
   // The last visit, the outer check that answers No, ends the run.
   await step.click();
   await expect(page.getByTestId("narration")).toHaveText("Finished in 19 steps");
-  await expect(page.getByTestId("variables")).toContainText("nums ← [1, 2, 3]");
+  await expect(cardValues(page, "nums")).toHaveText(["1", "2", "3"]);
 });
 
 test("reopening a problem selects its first case again", async ({ page }) => {

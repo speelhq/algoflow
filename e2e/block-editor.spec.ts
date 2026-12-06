@@ -1,7 +1,7 @@
 // Editing: build FizzBuzz from an empty chart through the + menu and the block editors, by
 // typing and choosing in value lines, and submit it to Accepted.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { cardValues, expect, test } from "./fixtures";
 import {
   createStoredProgram,
   seedPlayground,
@@ -314,7 +314,7 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
-  await expect(page.getByTestId("variables")).toContainText("nums ← [9, 9, 2, 7]");
+  await expect(cardValues(page, "nums")).toHaveText(["9", "9", "2", "7"]);
   await expect(page.getByTestId("variables")).toContainText("x ← 9");
 });
 
@@ -367,7 +367,7 @@ test("an item target is typed by keys alone, as the chart writes it", async ({ p
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
-  await expect(page.getByTestId("variables")).toContainText("nums ← [3, 3, 2]");
+  await expect(cardValues(page, "nums")).toHaveText(["3", "3", "2"]);
 });
 
 test("an item of a variable of no known kind is set by keys alone; no other value is taken", async ({
@@ -406,7 +406,7 @@ test("an item of a variable of no known kind is set by keys alone; no other valu
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
-  await expect(page.getByTestId("variables")).toContainText("grid ← [[1, 9], [3, 4]]");
+  await expect(cardValues(page, "grid")).toHaveText(["[1, 9]", "[3, 4]"]);
 });
 
 test("a swap of two items and one of two variables are typed as the chart writes them and run", async ({
@@ -452,7 +452,7 @@ test("a swap of two items and one of two variables are typed as the chart writes
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   const variables = page.getByTestId("variables");
-  await expect(variables).toContainText("nums ← [3, 2, 1]");
+  await expect(cardValues(page, "nums")).toHaveText(["3", "2", "1"]);
   await expect(variables).toContainText("x ← 2");
   await expect(variables).toContainText("y ← 1");
   // The last step, the visit of x ↔ y, ends the run; one before it, the exchange of the items.

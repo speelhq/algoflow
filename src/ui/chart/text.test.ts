@@ -7,6 +7,7 @@ import { isParseError, parse } from "@/python/parse";
 import { PRECEDENCE } from "@/python/precedence";
 import { run } from "@/runtime/run";
 import {
+  assignmentFrame,
   assignmentText,
   dataText,
   exprSpans,
@@ -351,6 +352,10 @@ describe("diamonds and a loop's check and take", () => {
       { text: "n", variable: true },
       { text: " ← 15" },
     ]);
+  });
+
+  it("a variable shown with its view is the assignment's text around the value's place", () => {
+    expect(assignmentFrame("nums")).toEqual({ before: "nums ← ", after: "" });
   });
 
   it("a variable shown with its value keeps the spaces of a text", () => {

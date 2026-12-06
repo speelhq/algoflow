@@ -527,6 +527,18 @@ export function assignmentText(name: string, value: string): string {
   return joinSpans(assignmentSpans(name, value));
 }
 
+/** The view's place in a variable shown with its view, where `assignmentFrame()` splits the text. */
+const VIEW_PLACE = "\u0000";
+
+/**
+ * A variable shown with its view rather than a value on one line, written as an assignment
+ * writes it: the text before the value's place (`nums ← `) and the text after it.
+ */
+export function assignmentFrame(name: string): { before: string; after: string } {
+  const [before = "", after = ""] = assignmentText(name, VIEW_PLACE).split(VIEW_PLACE);
+  return { before, after };
+}
+
 /** An Input chart node's text, its name a variable (`Input n ← 15`). */
 export function inputSpans(
   name: string,

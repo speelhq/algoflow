@@ -12,7 +12,6 @@ import { mainVars } from "@/runtime/outcome";
 import { isRunMode, useMode } from "@/store/mode";
 import { useRun } from "@/store/run";
 import { useSubmission } from "@/store/submission";
-import { assignmentText, valueText } from "@/ui/chart/text";
 import {
   Select,
   SelectContent,
@@ -27,6 +26,7 @@ import { caseText } from "./caseText";
 import { Narration } from "./Narration";
 import { ResultRows } from "./ResultRows";
 import { SubmissionView } from "./SubmissionView";
+import { VariableView } from "./VariableView";
 
 function CaseSelector({ challenge }: { challenge: Challenge }) {
   const caseIndex = useRun((s) => s.caseIndex);
@@ -94,12 +94,7 @@ function Variables() {
       </h3>
       <ul className="flex flex-wrap gap-1.5" data-testid="variables">
         {[...shown.vars].map(([name, value]) => (
-          <li
-            key={name}
-            className="keep-spaces rounded-full border px-2.5 py-0.5 font-mono text-xs"
-          >
-            {assignmentText(name, valueText(value, state.heap))}
-          </li>
+          <VariableView key={name} name={name} value={value} heap={state.heap} />
         ))}
       </ul>
     </section>

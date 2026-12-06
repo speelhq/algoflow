@@ -1,7 +1,8 @@
 // Playground programs, their page, running one, persistence, Export and Import, and Open in Playground.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { cardValues, expect, test } from "./fixtures";
 import {
+  createList,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -77,6 +78,60 @@ test("a text's two spaces stay in the narration and in Variables", async ({ page
     useInnerText: true,
   });
   await expect(page.getByTestId("variables")).toHaveText(/^s ← "a {2}b"$/, { useInnerText: true });
+});
+
+test("each variable is drawn in the view its value chooses", async ({ page }) => {
+  const id = "play-views0000001";
+  const assign = (name: string, value: object) => ({
+    id: `vws-${name.padEnd(4, "0")}-001`,
+    type: "assign",
+    target: { id: `vws-${name.padEnd(4, "0")}-002`, type: "var", name },
+    value,
+  });
+  const n = assign("n", { id: "vws-num0-001", type: "num", value: 15, float: false, raw: "15" });
+  const nums = assign("nums", createList("vwn", [4, 9, 2, 7]));
+  const big = assign(
+    "big",
+    createList(
+      "vwb",
+      Array.from({ length: 41 }, (_, i) => i * 2),
+    ),
+  );
+  const none = assign("none", createList("vwe", []));
+  await seedProgram(page, id, { ...createStoredProgram([n, nums, big, none]), title: "Views" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  const variables = page.getByTestId("variables");
+  await expect(variables.locator("[data-variable=n]")).toHaveAttribute("data-view", "inline");
+  await expect(variables.locator("[data-variable=n]")).toHaveText("n ← 15");
+  await expect(variables.locator("[data-variable=nums]")).toHaveAttribute("data-view", "cards");
+  await expect(cardValues(page, "nums")).toHaveText(["4", "9", "2", "7"]);
+  await expect(
+    variables.locator("[data-variable=nums] [data-testid=card] > :last-child"),
+  ).toHaveText(["0", "1", "2", "3"]);
+  // An empty list has no card, so its view writes `[]`.
+  await expect(variables.locator("[data-variable=none]")).toHaveAttribute("data-view", "cards");
+  await expect(variables.locator("[data-variable=none]")).toHaveText("none ← []");
+  // Forty-one items pass the cards' forty, so the list is its length and its first and last five.
+  await expect(variables.locator("[data-variable=big]")).toHaveAttribute("data-view", "summary");
+  await expect(variables.getByTestId("summary-length")).toHaveText("length 41");
+  await expect(cardValues(page, "big")).toHaveText([
+    "0",
+    "2",
+    "4",
+    "6",
+    "8",
+    "72",
+    "74",
+    "76",
+    "78",
+    "80",
+  ]);
+  await expect(
+    variables.locator("[data-variable=big] [data-testid=card] > :last-child"),
+  ).toHaveText(["0", "1", "2", "3", "4", "36", "37", "38", "39", "40"]);
 });
 
 test("Delete asks first and then removes the program", async ({ page }) => {
