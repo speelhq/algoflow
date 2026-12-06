@@ -128,7 +128,7 @@ handle alone.
 
 A reference names a heading without the handles in parentheses that end
 it. For example: (`language.md`, Semantics, Lists) names the heading
-Lists (`swap`, `method:copy`).
+Lists (`swap`, `method:insert`, `method:copy`).
 
 A heading in a reference ends at a comma, a semicolon, a colon, a
 period, a closing parenthesis, or the end of a table cell or a line.

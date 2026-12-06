@@ -348,7 +348,10 @@ it only as those method statements and as calls. An `expr` statement
 shows the label and the help of the block definition of the expression
 it wraps, in the block editor and in the names of its fields (`editor.md`,
 Block editor), because the label of the hidden `expr` block definition
-names no block that a learner chose.
+names no block that a learner chose. While it wraps a draft, it shows
+its own label and help, because a draft names no block either. For
+example: a statement that holds `.append()` shows `Call` until its
+receiver is written.
 
 ## Classes
 
