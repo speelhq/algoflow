@@ -7,6 +7,7 @@ import { isFloatData } from "./data";
 import {
   declarationsUnder,
   findVariable,
+  findVisibleLoop,
   findVisibleNames,
   getHoldingRoutine,
   targetVariables,
@@ -57,11 +58,11 @@ type Put = {
 };
 
 /** The variables that `expr` reads in the slots of statement `at`, by their names. */
-function readVariables(program: Program, at: Stmt, expr: Expr): Map<Name, Variable> {
+function readVariables(program: Program, at: NodeId, expr: Expr): Map<Name, Variable> {
   const reads = new Map<Name, Variable>();
   for (const each of allExprs(expr)) {
     const name = findVariableName(each);
-    if (name !== undefined) reads.set(name, findVariable(program, at.id, name));
+    if (name !== undefined) reads.set(name, findVariable(program, at, name));
   }
   return reads;
 }
@@ -88,7 +89,7 @@ function routinePuts(program: Program, routine: Routine): Put[] {
     for (const { name, stores, binds } of targetVariables(stmt)) {
       if (stores) {
         const variable = findVariable(program, stmt.id, name);
-        const reads = readVariables(program, stmt, stores);
+        const reads = readVariables(program, stmt.id, stores);
         puts.push({ variable, reads, kind: (names) => exprKind(stores, names) });
       } else if (binds) {
         // A binding slot that stores no slot is a loop's, whose variable is its own: each pass
@@ -96,7 +97,8 @@ function routinePuts(program: Program, routine: Routine): Put[] {
         // as a number for `range(n)`.
         const values = iteratedValues(stmt);
         const items = values && getBlockDef(registryKey(values)).items;
-        const reads = values && items === undefined ? readVariables(program, stmt, values) : none;
+        const reads =
+          values && items === undefined ? readVariables(program, stmt.id, values) : none;
         puts.push({ variable: stmt, reads, kind: (names) => itemsKind(stmt, names) });
       }
     }
@@ -164,7 +166,7 @@ function decideKinds(puts: readonly Put[]): Map<Variable, Kind> {
 const memo = new WeakMap<Program, Map<Routine, ReadonlyMap<Variable, Kind>>>();
 
 /** The kind of each variable of `main` or of one function, by its id, that has one. */
-export function variableKinds(program: Program, routine: Routine): ReadonlyMap<Variable, Kind> {
+function variableKinds(program: Program, routine: Routine): ReadonlyMap<Variable, Kind> {
   let routines = memo.get(program);
   if (!routines) {
     routines = new Map();
@@ -188,9 +190,9 @@ export function kindsAt(program: Program, id: NodeId): Kinds {
   const names = new Map<Name, Kind>();
   for (const [variable, kind] of kinds) if (typeof variable === "string") names.set(variable, kind);
   for (const name of findVisibleNames(program, id) ?? []) {
-    const kind = kinds.get(findVariable(program, id, name));
+    const loop = findVisibleLoop(program, id, name);
+    const kind = loop && kinds.get(loop);
     if (kind) names.set(name, kind);
-    else names.delete(name);
   }
   return names;
 }
