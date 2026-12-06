@@ -275,8 +275,7 @@ function NodeView({ node, look, draggable }: { node: PlacedNode; look: Look; dra
         <text
           y={node.y + node.h / 2}
           dominantBaseline="central"
-          className="fill-current font-mono text-foreground"
-          style={{ whiteSpace: "pre" }}
+          className="keep-spaces fill-current font-mono text-foreground"
         >
           {node.spans.map((span, i) => (
             <tspan
@@ -346,7 +345,7 @@ function InputMenu(props: { label: string; cases: NonNullable<Props["cases"]> })
           {cases.labels.map((text, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- a case is its index in the tests
             <DropdownMenuItem key={index} className="font-mono" onClick={() => cases.choose(index)}>
-              {text}
+              <span className="keep-spaces">{text}</span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

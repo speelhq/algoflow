@@ -19,7 +19,7 @@ type Props = {
   printed?: number;
 };
 
-const cell = "min-w-0 px-2 py-0.5 font-mono text-xs whitespace-pre-wrap break-words";
+const cell = "min-w-0 px-2 py-0.5 font-mono text-xs keep-spaces break-words";
 
 /** A variable row's cell: `name ← value`, or blank when the program never gave it a value. */
 function assignment(name: string, value: Data | undefined): string {

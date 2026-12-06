@@ -30,7 +30,10 @@ function Example({ challenge }: { challenge: Challenge }) {
   return (
     <section>
       <Heading>{t("problem.example")}</Heading>
-      <div className="rounded-lg border p-3 font-mono text-xs leading-5" data-testid="example">
+      <div
+        className="keep-spaces rounded-lg border p-3 font-mono text-xs leading-5"
+        data-testid="example"
+      >
         {Object.entries(test.inputs).map(([name, value]) => (
           <div key={name}>{joinSpans(inputSpans(name, value, { whole: true }))}</div>
         ))}
@@ -84,7 +87,7 @@ export function ProblemTab({ challenge }: { challenge: Challenge }) {
       <Example challenge={challenge} />
       <section>
         <Heading>{t("problem.cases")}</Heading>
-        <p className="font-mono text-xs" data-testid="cases">
+        <p className="keep-spaces font-mono text-xs" data-testid="cases">
           {challenge.tests.map((test) => caseText(test.inputs)).join(t("problem.caseSeparator"))}
         </p>
       </section>

@@ -49,12 +49,12 @@ function CaseSelector({ challenge }: { challenge: Challenge }) {
         onValueChange={(value) => typeof value === "number" && value >= 0 && selectCase(value)}
       >
         <SelectTrigger className="font-mono text-xs" data-testid="case-selector">
-          <SelectValue />
+          <SelectValue className="keep-spaces" />
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value} className="font-mono text-xs">
-              {item.label}
+              <span className="keep-spaces">{item.label}</span>
             </SelectItem>
           ))}
         </SelectContent>
@@ -94,7 +94,10 @@ function Variables() {
       </h3>
       <ul className="flex flex-wrap gap-1.5" data-testid="variables">
         {[...shown.vars].map(([name, value]) => (
-          <li key={name} className="rounded-full border px-2.5 py-0.5 font-mono text-xs">
+          <li
+            key={name}
+            className="keep-spaces rounded-full border px-2.5 py-0.5 font-mono text-xs"
+          >
             {assignmentText(name, valueText(value, state.heap))}
           </li>
         ))}
