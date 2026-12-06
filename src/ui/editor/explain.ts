@@ -2,9 +2,9 @@
 // is in, as a name and spans of text, each span marked when it is code; undefined leaves the
 // block's help.
 import { errorText, t, toCodeText, tParts, type MessageKey, type Params } from "@/i18n/t";
-import { firstSetters, variableKinds, type Kinds } from "@/lang/kinds";
+import { firstSetters, kindsAt, type Kinds } from "@/lang/kinds";
 import type { Diagnostic, Expr, Name, Kind, NodeId, Program } from "@/lang/types";
-import { findVariable, findVisibleLoop, getHoldingRoutine } from "@/lang/scope";
+import { findVisibleLoop, getHoldingRoutine } from "@/lang/scope";
 import { getRoutineDef, isEmptyDraft } from "@/lang/walk";
 import {
   isParenthesized,
@@ -77,7 +77,7 @@ export const kindName = (kind: Kind) => t(`editor.kind.${kind}`);
 export function explainVariable(program: Program, at: NodeId, name: Name): ExplanationSpan[] {
   const routine = getHoldingRoutine(program, at);
   const def = getRoutineDef(program, routine);
-  const kind = variableKinds(program, routine).get(findVariable(program, at, name));
+  const kind = kindsAt(program, at).get(name);
   if (def === "main") {
     const input = program.inputs.find((candidate) => candidate.name === name);
     if (input) return sentenceSpans("editor.explain.input", { kind: kindName(input.kind) });
