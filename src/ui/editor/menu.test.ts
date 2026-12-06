@@ -87,6 +87,26 @@ describe("block menu", () => {
     ]);
   });
 
+  it("lists append and insert under List from their declaration, each inserting a call statement", () => {
+    const list = menuGroups(program([]), MAIN).find((group) => group.id === "list");
+    expect(list?.entries.map((entry) => entry.id)).toEqual([
+      "swap",
+      "method:append",
+      "method:insert",
+    ]);
+    const append = list?.entries.find((entry) => entry.id === "method:append");
+    expect(joinSpans(append?.label ?? [])).toBe("Add to the end");
+    // The statement's slot holds the text that a choice of append writes, the caret before it,
+    // where the receiver goes (`editor.md`, Block menu).
+    expect(append?.create()).toMatchObject({
+      type: "expr",
+      expr: { type: "draft", text: ".append()" },
+    });
+    expect(append?.caret).toBe(0);
+    const insert = list?.entries.find((entry) => entry.id === "method:insert");
+    expect(insert?.create()).toMatchObject({ expr: { text: ".insert()" } });
+  });
+
   it("opens a count loop's values with the caret inside range(), as a choice of range puts it", () => {
     const entries = menuGroups(program([]), MAIN).flatMap((group) => group.entries);
     expect(entries.find((e) => e.id === "each.count")?.caret).toBe("range(".length);
