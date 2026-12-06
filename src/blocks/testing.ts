@@ -83,6 +83,7 @@ export const ast = {
   }),
   print: (...args: Expr[]): Stmt => ({ id: createTestId(), type: "print", args }),
   swap: (a: Expr, b: Expr): Stmt => ({ id: createTestId(), type: "swap", a, b }),
+  del: (target: Expr): Stmt => ({ id: createTestId(), type: "delete", target }),
   exprStmt: (expr: Expr): Stmt => ({ id: createTestId(), type: "expr", expr }),
   if_: (cond: Expr, then: Stmt[], else_: Stmt[] = []): Stmt => ({
     id: createTestId(),

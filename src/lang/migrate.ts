@@ -11,8 +11,8 @@ import { createNodeId, isNodeId } from "./id";
 import { KINDS, type Expr, type InputDecl, type Program } from "./types";
 import { nameDraftLoops } from "./naming";
 import { isRecord } from "./record";
-import { parseSlotText } from "./drafts";
-import { draftText, isTarget } from "./walk";
+import { findSlotMismatch, parseSlotText } from "./drafts";
+import { draftText } from "./walk";
 
 export class MigrateError extends Error {
   constructor(
@@ -101,7 +101,7 @@ function readDrafts(block: Record<string, unknown>): void {
       delete block[slot.name];
       continue;
     }
-    const read = parseSlotText(slot.role, text);
+    const read = parseSlotText(slot, text);
     if ("value" in read) block[slot.name] = read.value;
   }
 }
@@ -167,12 +167,16 @@ function checkStmts(value: unknown, path: string): void {
     for (const child of rawChildren(stmt, at)) checkExpr(child.value, child.path);
     checkItemDrafts(stmt, at);
     readDrafts(stmt);
-    // A target slot holds a target, or a draft: no edit makes any other value there.
+    // A target slot holds a target, or a draft, and one that declares `item` no variable: no edit
+    // makes any other value there.
     for (const slot of getBlockDef(type).slots) {
       const held = stmt[slot.name] as Expr;
-      if (slot.role === "target" && draftText(held) === undefined && !isTarget(held)) {
+      if (slot.role !== "target" || draftText(held) !== undefined) continue;
+      const mismatch = findSlotMismatch(slot, held);
+      if (mismatch === "E_NOT_TARGET")
         throw new MigrateError(`${at}.${slot.name}`, "expected a target");
-      }
+      if (mismatch === "E_NOT_ITEM")
+        throw new MigrateError(`${at}.${slot.name}`, "expected an item");
     }
     // Every region by the block's slots: `bodyRegions` passes over one that is no array.
     for (const slot of getBlockDef(type).slots) {

@@ -64,7 +64,7 @@ function findLedDiagnostic(program: Program, led: Diagnostic | null): Diagnostic
 /**
  * The draft of `stmt` that Run or Submit led to, while the program still has it, with the part of
  * its text that its value line underlines: from the error's position, or all of it for
- * `E_NOT_TARGET` (`editor.md`, Value line, Drafts).
+ * `E_NOT_TARGET` and `E_NOT_ITEM` (`editor.md`, Value line, Drafts).
  */
 export function ledDraft(
   program: Program,

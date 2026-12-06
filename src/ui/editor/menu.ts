@@ -120,7 +120,7 @@ function createStatement(def: BlockDef): Stmt {
  */
 function createExprStatement(expr: Expr): Stmt {
   const statement = getBlockDef("expr").create() as Extract<Stmt, { type: "expr" }>;
-  return { ...statement, expr: parseFieldText(choiceLine(expr).text, "expr") };
+  return { ...statement, expr: parseFieldText(choiceLine(expr).text, { role: "expr" }) };
 }
 
 /** The groups with only the entries whose label or help contains `query`. */

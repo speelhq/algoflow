@@ -15,7 +15,7 @@ import {
   type Routine,
   type Stmt,
 } from "./types";
-import { parseSlotText } from "./drafts";
+import { getSlotReading, parseSlotText } from "./drafts";
 import {
   declaredBy,
   isBuiltinName,
@@ -227,18 +227,19 @@ class Collector {
   /**
    * Every draft of a statement, at the draft's own node (`language.md`, Expressions, Drafts): one
    * with no text as an empty slot, one whose text doesn't parse as its slot's values by the
-   * parser's error, and one in a target slot whose text parses as no target.
+   * parser's error, one in a target slot whose text parses as no target, and one in a slot that
+   * declares `item` whose text parses as a variable.
    */
   private drafts(stmt: Stmt): void {
-    for (const { role, expr: draft, text } of draftSlots(stmt)) {
+    for (const { slot, expr: draft, text } of draftSlots(stmt)) {
       if (text === "") {
         this.report(draft.id, "E_EMPTY_SLOT");
         continue;
       }
-      const read = parseSlotText(role, text);
+      const read = parseSlotText(getSlotReading(stmt, slot), text);
       if (!("error" in read)) continue;
       const { error } = read;
-      if (error === "E_NOT_TARGET") this.report(draft.id, error);
+      if (error === "E_NOT_TARGET" || error === "E_NOT_ITEM") this.report(draft.id, error);
       else this.report(draft.id, error.code, { ...error.params, position: error.position });
     }
   }

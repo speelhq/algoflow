@@ -105,6 +105,14 @@ describe("migrate", () => {
     expect(migrate(asStored(program([ast.assignTo(ast.empty(), num(2))])))).toBeTruthy();
   });
 
+  it("refuses a variable in a target slot that declares item, and keeps a draft of one there", () => {
+    expect(() => migrate(asStored(program([ast.del(v("nums"))])))).toThrow(
+      /^main\[0\]\.target: expected an item/,
+    );
+    const kept = migrate(asStored(program([ast.del(ast.draft("nums"))])));
+    expect(kept.main[0]).toMatchObject({ target: { type: "draft", text: "nums" } });
+  });
+
   it("reads a stored draft, and keeps one whose text is no value of its slot", () => {
     const typed = asStored(
       program([assign("x", ast.draft("1 +")), ast.assignTo(ast.draft("1"), num(2))]),

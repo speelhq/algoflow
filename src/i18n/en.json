@@ -261,6 +261,13 @@
       },
       "help": "Exchanges the values of two places: two items of a list, or two variables."
     },
+    "delete": {
+      "label": "Delete",
+      "slot": {
+        "target": "item"
+      },
+      "help": "Removes the item at a position of a list, and moves the items after it one place back. Example: after del nums[0], [4, 9, 2] is [9, 2]."
+    },
     "expr": {
       "label": "Call",
       "slot": {
@@ -612,6 +619,7 @@
     "E_PARSE_SYNTAX": "Syntax error at character {position}",
     "E_PARSE_CHAIN": "Write a < b < c as a < b and b < c",
     "E_NOT_TARGET": "Only a variable or an item of a list can be given a value",
+    "E_NOT_ITEM": "Only an item of a list can be deleted",
     "E_INDEX": "Item {index} does not exist (length {length})",
     "E_KEY": "Key {key} does not exist",
     "E_TYPE": "{left} and {right} cannot be used in this operation",

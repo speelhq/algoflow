@@ -140,23 +140,35 @@ describe("a value line's text (editor.md, Value line)", () => {
   it("writes a value as the emitter does and a draft as typed, and reads a text back", () => {
     expect(fieldText(bin("+", v("x"), num(1)))).toBe("x + 1");
     expect(fieldText(draft("x  +"))).toBe("x  +");
-    expect(parseFieldText("x+1", "expr")).toMatchObject({ type: "binop", op: "+" });
-    expect(parseFieldText("x +", "expr")).toMatchObject({ type: "draft", text: "x +" });
-    expect(parseFieldText("", "expr")).toMatchObject({ type: "draft", text: "" });
-    expect(parseFieldText("x + 1", "target")).toMatchObject({ type: "draft", text: "x + 1" });
+    expect(parseFieldText("x+1", { role: "expr" })).toMatchObject({ type: "binop", op: "+" });
+    expect(parseFieldText("x +", { role: "expr" })).toMatchObject({ type: "draft", text: "x +" });
+    expect(parseFieldText("", { role: "expr" })).toMatchObject({ type: "draft", text: "" });
+    expect(parseFieldText("nums", { role: "target", item: true })).toMatchObject({
+      type: "draft",
+      text: "nums",
+    });
+    expect(stmtFields(ast.del(ast.empty()))).toEqual([
+      { slot: "target", role: "target", item: true },
+    ]);
+    expect(parseFieldText("x + 1", { role: "target" })).toMatchObject({
+      type: "draft",
+      text: "x + 1",
+    });
   });
 
   it("writes a list of values separated by commas, and reads values, no item, or one draft back", () => {
     expect(fieldText([v("x"), ast.str("a b"), bin("+", v("x"), num(1))])).toBe('x, "a b", x + 1');
     expect(fieldText([])).toBe("");
     expect(fieldText([draft("x,  y z")])).toBe("x,  y z");
-    expect(parseFieldText("x, 1+2", "exprs")).toMatchObject([
+    expect(parseFieldText("x, 1+2", { role: "exprs" })).toMatchObject([
       { type: "var", name: "x" },
       { type: "binop", op: "+" },
     ]);
-    expect(parseFieldText("", "exprs")).toEqual([]);
-    expect(parseFieldText("x, y z", "exprs")).toMatchObject([{ type: "draft", text: "x, y z" }]);
-    expect(parseFieldText("x,", "exprs")).toMatchObject([{ type: "draft", text: "x," }]);
+    expect(parseFieldText("", { role: "exprs" })).toEqual([]);
+    expect(parseFieldText("x, y z", { role: "exprs" })).toMatchObject([
+      { type: "draft", text: "x, y z" },
+    ]);
+    expect(parseFieldText("x,", { role: "exprs" })).toMatchObject([{ type: "draft", text: "x," }]);
   });
 
   it("reads an optional slot's field with no text as no value, and any other field's as a draft", () => {

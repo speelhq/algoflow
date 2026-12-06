@@ -135,6 +135,7 @@ describe("registry", () => {
       "expr | label | {expr}",
       "return | label | {value}",
       "swap | label | {a} ↔ {b}",
+      "delete | label | {target}",
     ]);
   });
 

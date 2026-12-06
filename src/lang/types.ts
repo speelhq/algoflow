@@ -66,7 +66,8 @@ export type Stmt =
   | (S & { type: "print"; args: Expr[] })
   | (S & { type: "return"; value?: Expr })
   | (S & { type: "expr"; expr: Expr })
-  | (S & { type: "swap"; a: Expr; b: Expr });
+  | (S & { type: "swap"; a: Expr; b: Expr })
+  | (S & { type: "delete"; target: Expr });
 export type StmtType = Stmt["type"];
 
 // ---------------------------------------------------------------- Expressions
@@ -174,6 +175,7 @@ export const DIAGNOSTIC_CODES = [
   "E_PARSE_SYNTAX",
   "E_PARSE_CHAIN",
   "E_NOT_TARGET",
+  "E_NOT_ITEM",
   "E_DUPLICATE_ID",
 ] as const;
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[number];

@@ -1,9 +1,9 @@
 // The lines of a statement in the block editor and their fields: each value, target, or values
 // slot, edited as one text, in the lines' reading order.
 import { blockText, t } from "@/i18n/t";
-import { parseSlotText } from "@/lang/drafts";
+import { parseSlotText, type SlotReading } from "@/lang/drafts";
 import type { Expr, Stmt } from "@/lang/types";
-import { childSlots, draftText, isExpr, type ExprRole } from "@/lang/walk";
+import { childSlots, draftText, isExpr } from "@/lang/walk";
 import {
   createDraft,
   createEmptyDraft,
@@ -20,10 +20,10 @@ import { notationTokens, SEPARATOR, slotHint, type NotationToken } from "@/ui/ch
 
 /**
  * One field of the lines: a slot of a statement, edited as one text (`editor.md`, Block editor),
- * whose role says how its text is read; `optional` as its slot declares it, which then holds no
+ * whose reading says how its text is read; `optional` as its slot declares it, which then holds no
  * value while the field has no text.
  */
-export type Field = { slot: string; role: ExprRole; optional?: true };
+export type Field = SlotReading & { slot: string; optional?: true };
 
 /** What a field holds: a value or a target, or the items of an `exprs` slot. */
 export type FieldValue = Expr | Expr[];
@@ -87,6 +87,8 @@ export function stmtFields(stmt: Stmt): Field[] {
     const slot = findSlot(stmt, token.placeholder);
     if (slot?.role === "expr" && slot.optional)
       out.push({ slot: slot.name, role: "expr", optional: true });
+    else if (slot?.role === "target" && slot.item)
+      out.push({ slot: slot.name, role: "target", item: true });
     else if (slot?.role === "expr" || slot?.role === "target" || slot?.role === "exprs") {
       out.push({ slot: slot.name, role: slot.role });
     }
@@ -140,17 +142,21 @@ export function fieldDraft(value: FieldValue | null): Expr | undefined {
 }
 
 /**
- * The value that a field's text writes in a slot of `role` (`editor.md`, Value line): the value it
- * parses as, which a target's line keeps only when it is a target, or else the text as a draft. An
- * `exprs` slot's text parses as values separated by commas, and it holds the draft as its only
- * item (`language.md`, Expressions, Drafts). No text is an empty slot, or no item.
+ * The value that a field's text writes in a slot that `reading` describes (`editor.md`, Value
+ * line): the value it parses as, which a target's line keeps only when it is a target, and an
+ * item's line only when it is no variable, or else the text as a draft. An `exprs` slot's text
+ * parses as values separated by commas, and it holds the draft as its only item (`language.md`,
+ * Expressions, Drafts). No text is an empty slot, or no item.
  */
-export function parseFieldText(text: string, role: "exprs"): Expr[];
-export function parseFieldText(text: string, role: "expr" | "target"): Expr;
-export function parseFieldText(text: string, role: ExprRole): FieldValue;
-export function parseFieldText(text: string, role: ExprRole): FieldValue {
-  const read = parseSlotText(role, text);
-  if (role === "exprs") {
+export function parseFieldText(text: string, reading: { role: "exprs" }): Expr[];
+export function parseFieldText(
+  text: string,
+  reading: SlotReading & { role: "expr" | "target" },
+): Expr;
+export function parseFieldText(text: string, reading: SlotReading): FieldValue;
+export function parseFieldText(text: string, reading: SlotReading): FieldValue {
+  const read = parseSlotText(reading, text);
+  if (reading.role === "exprs") {
     return "value" in read && Array.isArray(read.value) ? read.value : [createDraft(text)];
   }
   if (text === "") return createEmptyDraft();
@@ -162,7 +168,7 @@ export function parseFieldText(text: string, role: ExprRole): FieldValue {
  * slot's field with no text (`editor.md`, Block editor).
  */
 export function parseFieldValue(text: string, field: Field): FieldValue | null {
-  return field.optional && text === "" ? null : parseFieldText(text, field.role);
+  return field.optional && text === "" ? null : parseFieldText(text, field);
 }
 
 /** The word an optional slot's field shows while it has no text, the same in every locale. */

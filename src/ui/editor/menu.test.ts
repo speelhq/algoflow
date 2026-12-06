@@ -91,6 +91,7 @@ describe("block menu", () => {
     const list = menuGroups(program([]), MAIN).find((group) => group.id === "list");
     expect(list?.entries.map((entry) => entry.id)).toEqual([
       "swap",
+      "delete",
       "method:append",
       "method:insert",
       "method:sort",

@@ -266,6 +266,14 @@ describe("the keys a value line acts on (editor.md, Value list; Block editor)", 
     expect(pickRow(list, entry("Item at a position"), targetCtx).after).toBeUndefined();
   });
 
+  it("in an item's line, a choice that leaves a variable stays, so `[` can follow it", () => {
+    const itemTarget: Field = { slot: "target", role: "target", item: true };
+    const itemCtx: LineContext = { ...ctx, target: { asked: [], names: ["nums"], binds: false } };
+    const open = openSession(ast.del(item(v("nums"), num(0))), itemTarget, null);
+    const name = changeText(open, { text: "", start: 0, end: 0 }, false).session;
+    expect(pickRow(name, { type: "variable", name: "nums" }, itemCtx).after).toBeUndefined();
+  });
+
   it("`,` is typed as any other character, in a list of values as in any value", () => {
     const open = typeText(openSession(print(num(1)), args, null), "x").session;
     expect(valueKey(open, key(","), NO_LIST, ctx, movesEitherWay).taken).toBe(false);

@@ -97,6 +97,8 @@ export type Slot =
        * the learner never names it (`each`'s; `language.md`, Edits, Loop variables).
        */
       names?: true;
+      /** Its target is an item, never a variable (`delete`'s; `blocks.md`, Slots). */
+      item?: true;
     })
   | (Hinted & { name: string; role: "exprs" })
   | { name: string; role: "name" | "body" | "literal" | "operator" };

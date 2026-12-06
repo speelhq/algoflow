@@ -18,6 +18,7 @@ import { strCall } from "./call-str";
 import { sum } from "./call-sum";
 import type { Category } from "./categories";
 import { continueStmt } from "./continue";
+import { deleteStmt } from "./delete";
 import { draft } from "./draft";
 import { exprStmt } from "./expr";
 import { each } from "./each";
@@ -52,6 +53,7 @@ const ALL: BlockDef[] = [
   exprStmt,
   returnStmt,
   swap,
+  deleteStmt,
   // expressions that the block menu also lists as statements, after `swap` in `List`
   append,
   insert,

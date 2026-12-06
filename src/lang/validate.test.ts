@@ -1,6 +1,6 @@
 // Every validation code has a failing and a passing case; scope.
 import { describe, expect, it } from "vitest";
-import { ast, runAll } from "@/blocks/testing";
+import { ast, createProgramWithInputs, runAll } from "@/blocks/testing";
 import { isParseError, parse } from "@/python/parse";
 import type { Diagnostic, Program, Stmt } from "./types";
 import { findPlacementError, refusedDefinitions, validate } from "./validate";
@@ -347,6 +347,14 @@ describe("validate (language.md, Validation)", () => {
     expect(validate(program([ast.assignTo(sum, num(2))]))).toEqual([
       { nodeId: sum.id, code: "E_NOT_TARGET", params: {} },
     ]);
+  });
+
+  it("E_NOT_ITEM: a draft in a target slot that declares item whose text parses as a variable", () => {
+    const name = draft("nums");
+    const made = createProgramWithInputs({ nums: [1] }, [ast.del(name)]);
+    expect(validate(made.program)).toEqual([{ nodeId: name.id, code: "E_NOT_ITEM", params: {} }]);
+    const item = createProgramWithInputs({ nums: [1] }, [ast.del(ast.item(v("nums"), num(0)))]);
+    expect(validate(item.program)).toEqual([]);
   });
 
   it("a bound variable is declared, not read; an item's list and position are read", () => {
