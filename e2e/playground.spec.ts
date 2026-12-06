@@ -52,6 +52,33 @@ test("a Playground program runs to its output, with no case selector and no Expe
   await expect(page.getByTestId("result-rows")).not.toContainText("Expected");
 });
 
+test("a text's two spaces stay in the narration and in Variables", async ({ page }) => {
+  const id = "play-spaces000001";
+  const assign = {
+    id: "spc-asgn-001",
+    type: "assign",
+    target: { id: "spc-targ-001", type: "var", name: "s" },
+    value: { id: "spc-text-001", type: "str", value: "a  b" },
+  };
+  const say = {
+    id: "spc-prnt-001",
+    type: "print",
+    args: [{ id: "spc-name-001", type: "var", name: "s" }],
+  };
+  await seedProgram(page, id, { ...createStoredProgram([assign, say]), title: "Spaces" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  // Back from the end shows the assignment, because the print is the last step.
+  await page.keyboard.press("ArrowLeft");
+  // A regular expression, because a string would be compared with its spaces collapsed.
+  await expect(page.getByTestId("narration")).toHaveText(/^s is now "a {2}b"$/, {
+    useInnerText: true,
+  });
+  await expect(page.getByTestId("variables")).toHaveText(/^s ← "a {2}b"$/, { useInnerText: true });
+});
+
 test("Delete asks first and then removes the program", async ({ page }) => {
   await page.goto("/#/play");
   await page.getByRole("button", { name: "New", exact: true }).click();

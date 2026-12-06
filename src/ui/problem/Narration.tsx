@@ -34,7 +34,7 @@ export function Narration() {
         role="status"
         aria-live="polite"
         data-testid={told?.error ? "run-error" : "narration"}
-        className={cn("min-h-6", told?.error && "text-destructive")}
+        className={cn("keep-spaces min-h-6", told?.error && "text-destructive")}
       >
         {told &&
           tParts(told.narration.key, told.narration.params).map((part, i) =>

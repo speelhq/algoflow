@@ -39,7 +39,7 @@ function Chips({ challenge }: { challenge: Challenge }) {
               label={t(pass ? "result.chipPass" : "result.chipFail")}
               className="size-3.5"
             />
-            {caseText(test.inputs)}
+            <span className="keep-spaces">{caseText(test.inputs)}</span>
           </>
         );
         // The chips of an accepted submission select nothing.

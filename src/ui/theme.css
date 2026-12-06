@@ -141,3 +141,11 @@
     @apply font-sans;
   }
 }
+
+/* Keeps each space of a text where a value is written on one line (`pages.md`, Values on one
+   line), and leaves the element's wrapping as it is. Inside a generated primitive, set it on an
+   element of its own around the text, because the primitive's `whitespace-nowrap` collapses
+   spaces too, and a child's own value overrides the one it inherits. */
+@utility keep-spaces {
+  white-space-collapse: preserve;
+}
