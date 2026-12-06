@@ -560,6 +560,7 @@
       "write": "{what} is now {value}",
       "swap": "Swapped {a} and {b}",
       "loop": "Pass {pass}: {what} is {value}",
+      "insert": "Added {value} at {what}",
       "print": "Printed \"{text}\"",
       "call": "Calling {call}",
       "return": "{fn} returned {value}",
