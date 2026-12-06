@@ -11,6 +11,7 @@ import {
   builtinKey,
   defineExpr,
   expectedArgs,
+  givenParams,
   type ValueEntry,
   type BlockDef,
   type Param,
@@ -92,8 +93,7 @@ export function defineBuiltin(def: BuiltinDef): BlockDef {
       return iterate && !ctx.iterated ? `list(${text})` : text;
     },
     notation: (block) => {
-      // An optional parameter is written only when its argument is given.
-      const given = def.params.filter((param, i) => !param.optional || i < block.args.length);
+      const given = givenParams(def.params, block.args.length);
       return `${def.name}(${given.map((param) => `{${param.name}}`).join(", ")})`;
     },
   });
