@@ -177,6 +177,18 @@ describe("Loops (language.md, Semantics)", () => {
     expect(varData(runAll(made.program, made.inputs), "acc")).toBe(1 + 20 + 3);
   });
 
+  it("each check reads the list's length, so appending in the body adds a pass", () => {
+    const made = createProgramWithInputs({ nums: [1, 2] }, [
+      each("x", v("nums"), [
+        print(v("x")),
+        if_(bin("==", v("x"), num(1)), [ast.exprStmt(ast.method(v("nums"), "append", num(3)))]),
+      ]),
+    ]);
+    const result = runAll(made.program, made.inputs);
+    expect(result.stdout).toEqual(["1", "2", "3"]);
+    expect(countPasses(result.events)).toBe(3);
+  });
+
   it("a text gives its characters in order", () => {
     expect(runAll(program([each("x", str("ab"), [print(v("x"))])])).stdout).toEqual(["a", "b"]);
   });

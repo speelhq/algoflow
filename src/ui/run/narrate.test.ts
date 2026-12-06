@@ -190,6 +190,15 @@ describe("narrate", () => {
     expect(narrateNth(p, "write", 2, inputs)).toBe("Pass 2: nums[1] is 8");
   });
 
+  it("an insert says the value added and the place it went to", () => {
+    const { program: p, inputs } = createProgramWithInputs({ nums: [4, 9, 5] }, [
+      exprStmt(ast.method(v("nums"), "append", num(5))),
+      exprStmt(ast.method(v("nums"), "insert", num(1), str("a"))),
+    ]);
+    expect(narrateNth(p, "insert", 1, inputs)).toBe("Added 5 at nums[3]");
+    expect(narrateNth(p, "insert", 2, inputs)).toBe('Added "a" at nums[1]');
+  });
+
   it("two writes that exchange their places are a swap; any other last write is a write", () => {
     const exchange = createProgramWithInputs({ nums: [4, 9, 5] }, [
       swap(item(v("nums"), num(1)), item(v("nums"), num(2))),

@@ -45,6 +45,11 @@ export function methodKey(name: string): string {
 /** A builtin's or method's parameter, `name` as its notation writes it. */
 export type Param = { name: string; optional?: true };
 
+/** The parameters a call's notation writes: an optional one only when its argument is given. */
+export function givenParams(params: readonly Param[], argc: number): Param[] {
+  return params.filter((param, i) => !param.optional || i < argc);
+}
+
 /**
  * The argument count `params` expect when `got` is not one they take: the fewest when too few,
  * the most when too many; undefined when `got` fits.
@@ -230,6 +235,8 @@ export type BlockDef = {
   precedence?: (block: Expr) => number;
   /** Not in the block menu (`draft`, `expr`). */
   hidden?: boolean;
+  /** An expression that the block menu also lists as a statement (`blocks.md`, Methods). */
+  statement?: true;
   /** For literal blocks: the zero-like literal of the same type. */
   createZero?(block: Expr): Expr;
   /** For call-like expressions: what is called and with how many arguments. */

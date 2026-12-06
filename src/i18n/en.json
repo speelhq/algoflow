@@ -396,6 +396,14 @@
       "label": "Number of items",
       "help": "How many items a list or a dict holds, or characters a text holds."
     },
+    "method:append": {
+      "label": "Add to the end",
+      "help": "Adds a value after the last item of a list. Example: after nums.append(5), [1, 2] is [1, 2, 5]."
+    },
+    "method:insert": {
+      "label": "Insert at a position",
+      "help": "Puts a value before the item at a position, and moves that item and the ones after it one place on. Example: after nums.insert(0, 5), [1, 2] is [5, 1, 2]."
+    },
     "call:sum": {
       "label": "Sum",
       "help": "The total of the numbers in a list."
