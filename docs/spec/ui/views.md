@@ -1,14 +1,15 @@
 # Views
 
-A view is the rendering of one variable in the `Result` tab
-(`pages.md`, Panel, Result tab). This file states how the tab chooses a view,
-what the object graph draws, how a view shows what the current step
-read and wrote, how the tab draws views, and which views the learner
-may switch a list to.
+A view draws one variable's value as a picture, such as a list as cards.
+This file states how a value chooses its view, what the object graph
+draws, how a view shows what the current step read and wrote, how views
+are drawn, and which views the learner may switch a list to.
 
 ## Choosing a view
 
-The `Result` tab chooses one view per variable by its value:
+`Variables` in the `Result` tab writes every value on one line
+(`pages.md`, Values on one line). Each value has one view, chosen by its
+value:
 
 | Value                       | View                                       |
 | --------------------------- | ------------------------------------------ |
@@ -23,7 +24,7 @@ The `Result` tab chooses one view per variable by its value:
 Inline text is a value written on one line (`pages.md`, Values on one
 line).
 
-The tab draws a list as cards, not as bars, although bars are the
+A list's view draws it as cards, not as bars, although bars are the
 usual picture of sorting, because every problem needs the numbers
 themselves, and no list of the curriculum holds more than 40 values.
 For example: a problem compares `9 > 7`, tests evenness, or reads `dp`
@@ -35,18 +36,17 @@ override.
 
 ## Object graph
 
-When any variable of the shown frame references an object, the tab also
-draws one graph of every object reachable from the frame. The graph
-holds:
+When any variable of the shown frame references an object, one graph
+draws every object reachable from the frame. The graph holds:
 
 - one card per object, with its class name and its scalar attributes
 - one edge per attribute or list item whose value is a reference
 
-The tab lays the graph out top-down and places each object at the depth
+The graph lays its objects out top-down, and it places each object at the depth
 of its longest path from the roots.
 
-When the graph holds more than 200 objects, the tab draws only the
-objects that the last 20 events touched, and it shows `N objects`.
+When the graph holds more than 200 objects, it draws only the objects
+that the last 20 events touched, and it shows `N objects`.
 
 ## Highlight
 

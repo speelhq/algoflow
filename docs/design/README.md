@@ -37,6 +37,7 @@ The Design artifact holds these pages:
 | `Chart branches`     | the chart's branches and conditions, in build mode and in run mode |
 | `Loops and steps`    | the loop over values, its check and take, and a step as one visit of a chart node |
 | `Touch`              | a long press that shows a block menu entry's help or an icon's name, and today's touch targets beside 44 px |
+| `Variables`          | each variable on one row in `Variables`, a row cut at the panel's edge, and a list's row opened into its items |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
@@ -144,3 +145,15 @@ A design with no screenshot draws a screen that isn't built yet.
 
 Loops 5 replaces the For loop card of the design on the page
 `Block editor lines` once it is built.
+
+## Variables
+
+| Design                                                     | Screenshot      | Spec (`docs/spec/`) |
+| ---------------------------------------------------------- | --------------- | ------------------- |
+| Variables 1 Run: a swap in bubble sort, each variable on one line |          | `pages.md`, Result tab; Values on one line |
+| Variables 2 Run: the sieve, a long list cut at the panel edge |              | `pages.md`, Values on one line |
+| Variables 3 Run: the toggle opens nums into one line per item | `variables.png` | `pages.md`, Result tab |
+
+Variables 1 and 2 draw a closed row and a row cut at the panel's edge,
+which `variables.png` doesn't hold, so the end-to-end tests check them
+instead of a screenshot.

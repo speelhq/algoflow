@@ -372,12 +372,67 @@ The `Result` tab shows one case. In run mode, it holds, from the top:
   beside it on a Problem page
 - the narration (`run.md`, Narration), under the label `Step`
 - `Variables`: the variables of the shown frame (`run.md`, Call stack),
-  with one view each (`views.md`)
+  each on one row (Values on one line)
 - the verdict (`challenges.md`, Judging), over `Output`, the lines
   printed so far, and `Expected`
 
 The narration stands above `Variables`, because it names the values that
 `Variables` shows.
+
+`Variables` shows one row per variable of the shown frame that holds a
+value. The rows follow the order in which the frame's routine declares
+its variables: its inputs or parameters, then the names that its
+statements declare, in program order. A step changes the rows' values
+and never their order. Ordering the rows by when the frame first gave
+each one a value was rejected, because a loop's variable that its loop
+gives again on the next pass of an outer loop would come back below the
+rows of later variables.
+
+A loop's variable has a row only while its loop runs, because no
+statement after the loop can read it (`language.md`, Scope,
+Visibility).
+
+The row of a list, a dict, or an object starts with a toggle that opens
+the value's items under the row, one line each:
+
+- a list's item as `index: value`
+- a dict's entry as `key: value`
+- an object's attribute as `name: value`
+
+An item that is itself a list, a dict, or an object has its own toggle,
+which opens it one level further. The toggle exists because a row shows
+at most six items of a list and is cut at the panel's edge (Values on
+one line). Opening every level at once was rejected, because a list of
+lists would then fill the panel with lines that the learner didn't ask
+for.
+
+A value of more than 100 items opens into ranges, such as `[0 … 99]`,
+each a line with a toggle that opens its items. A range holds 100 items,
+or 100 ranges of the level inside it, so no opened level holds more than
+100 lines. Showing every item was rejected, because a list of
+`range(1000)` would push every other variable out of the panel.
+
+Each step highlights, for each place that it read or wrote, the
+innermost line of `Variables` that shows the place: the item's line
+while every line around it is open, or else the closest line around it
+that shows, a range or the variable's row. Comparing each value with the
+step before was rejected, because a step that only compares items would
+then highlight nothing.
+
+An opened line stays open across steps, Back, frames, and runs, until
+the learner closes it or a program is opened (`challenges.md`, Opening
+and bundling). The application keeps each opened line by its routine and
+its path of names, indexes, keys, and ranges. Each choice has its
+reason:
+
+- across steps and Back, because the learner opened the line to watch
+  its items change
+- across frames, because every call of one function holds the same
+  variables, so its rows open alike in each frame
+- across runs, because a learner runs a program again after an edit to
+  watch the same values
+- closed when a program is opened, because its variables are another
+  program's
 
 In build mode, the tab holds the case selector with `Submit`, and
 `Output` beside `Expected`. `Step` and `Variables` show only in run mode,
@@ -752,9 +807,23 @@ Such a value stands in an Input chart node, a case label, the case menu,
 
 - a number as Python's `str()` writes it: `3`, `2.0`
 - `True`, `False`, `None`
-- a text in quotes
+- a text as the `str` block's notation writes it: in double quotes, with
+  `\\ \" \n \t \r` escaped (`emitter.md`, Literals)
 - a list as `[1, "a"]`
 - a dict as `{"a": 1, 3: 2}`
+- an object as its class name and its attributes, such as
+  `Node(val=1, next=Node(...))`, with each object inside it written as
+  its class name and `(...)`
+
+Writing a text as it stands was rejected, because a line break inside
+it would break its line, and a quote inside it would hide where the text
+ends. The escapes are the ones that the learner types in a value line
+and meets in Python.
+
+Python's default `repr()` of an object, such as `<Node object at 0x10>`,
+was rejected, because it shows no attribute. Writing the objects inside
+an object in full was rejected, because a chain of objects that refer to
+each other would never end.
 
 A list's and a dict's items are written by the same rule and separated
 by `, `.
@@ -770,6 +839,12 @@ a learner which case a value is, and the learner meets the same form in
 Python.
 
 `Example` writes the whole value, because its lines wrap.
+
+`Variables` writes each variable's value by these rules. A row of
+`Variables` wider than the panel is cut at the panel's edge and ends in
+`…`, so every row stays one line. Wrapping a long row was rejected,
+because a value that grows during a run would push the rows under it
+down while the learner reads them.
 
 A variable shown with its value or its view (`views.md`) in
 `Variables`, a `Result` row, a case label, the case menu, an Input
@@ -841,7 +916,7 @@ The end-to-end suite draws, in each locale:
   function, Playground, a Playground program, a branch whose condition
   has `and` and `or` in build mode, that branch's answer where a
   comparison decides it and where a comparison is never checked,
-  Modules, and Module
+  Modules, Module, and `Variables` with a list's row open
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while
