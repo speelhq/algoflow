@@ -159,6 +159,12 @@ const endAt = (pos: number): Token => ({ type: "end", text: "", value: "", pos }
 const isOpToken = (token: Token | undefined, op: string): boolean =>
   token?.type === "op" && token.text === op;
 
+/** The registry key of the method that `.name(` calls, or undefined when no method has the name. */
+function findMethodKey(name: string): string | undefined {
+  const key = methodKey(name);
+  return hasBlockDef(key) ? key : undefined;
+}
+
 // ---------------------------------------------------------------- aliases
 
 function aliasTable(): Map<string, string> {
@@ -407,7 +413,7 @@ class Parser {
       const fn = this.aliases.get(`${obj.name}.${name.text}`);
       if (fn) return { id: createNodeId(), type: "call", fn, args };
     }
-    if (hasBlockDef(methodKey(name.text))) {
+    if (findMethodKey(name.text)) {
       return { id: createNodeId(), type: "method", obj, name: name.text, args };
     }
     return fail("E_UNKNOWN_CALL", name.pos, { name: name.text });
@@ -500,8 +506,7 @@ export function parse(text: string): Expr | ParseError {
 export function findMethodWithoutReceiver(text: string): string | undefined {
   const [dot, name, open] = scan(text).tokens;
   if (!isOpToken(dot, ".") || name?.type !== "name" || !isOpToken(open, "(")) return undefined;
-  const key = methodKey(name.text);
-  return hasBlockDef(key) ? key : undefined;
+  return findMethodKey(name.text);
 }
 
 /** The text of an `exprs` slot as its values separated by commas (`parser.md`, Grammar). */
