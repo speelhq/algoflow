@@ -299,8 +299,8 @@ The params hold:
   would give
 
 A `bool` isn't a number for arithmetic, ordering, a list index, an
-`insert` position, or `sum`, because no program of the block language needs Python's reading of
-`True` as `1` in those places.
+`insert` position, or `sum`, because no program of the block language
+needs Python's reading of `True` as `1` in those places.
 
 `E_VALUE` is a code of its own, not an `E_TYPE`, because `E_TYPE` names
 two operand types, which fits an operator but names neither the
