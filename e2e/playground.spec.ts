@@ -79,6 +79,76 @@ test("a text's two spaces stay in the narration and in Variables", async ({ page
   await expect(page.getByTestId("variables")).toHaveText(/^s ← "a {2}b"$/, { useInnerText: true });
 });
 
+test("Variables opens a list inside a list one level at a time, and writes a text on one line", async ({
+  page,
+}) => {
+  const id = "play-nested000001";
+  const num = (key: string, value: number) => ({
+    id: `nst-num${key}-001`,
+    type: "num",
+    value,
+    float: false,
+    raw: String(value),
+  });
+  const list = (key: string, items: unknown[]) => ({
+    id: `nst-lst${key}-001`,
+    type: "list",
+    items,
+  });
+  const grid = {
+    id: "nst-asgn-001",
+    type: "assign",
+    target: { id: "nst-targ-001", type: "var", name: "grid" },
+    value: list("0", [
+      list("1", [num("1", 1), num("2", 9)]),
+      list("2", [num("3", 3), list("3", [num("4", 4), num("5", 5)])]),
+    ]),
+  };
+  const text = {
+    id: "nst-asgn-002",
+    type: "assign",
+    target: { id: "nst-targ-002", type: "var", name: "s" },
+    value: { id: "nst-text-001", type: "str", value: 'say "hi"\nbye' },
+  };
+  const long = {
+    id: "nst-asgn-003",
+    type: "assign",
+    target: { id: "nst-targ-003", type: "var", name: "line" },
+    value: { id: "nst-text-002", type: "str", value: "a long line of words ".repeat(4) },
+  };
+  await seedProgram(page, id, { ...createStoredProgram([grid, text, long]), title: "Nested" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await expect(page.getByTestId("variable")).toHaveText([
+    "grid ← [[1, 9], [3, [4, 5]]]",
+    's ← "say \\"hi\\"\\nbye"',
+    /^line ← "a long line/,
+  ]);
+  // A row wider than the panel stays one line, cut at the panel's edge with an ellipsis.
+  const cut = page.getByTestId("variable").nth(2);
+  expect((await cut.boundingBox())?.height).toBe(32);
+  expect(
+    await cut
+      .locator(":scope > span")
+      .last()
+      .evaluate((written) => ({
+        overflows: written.scrollWidth > written.clientWidth,
+        ellipsis: getComputedStyle(written).textOverflow,
+      })),
+  ).toEqual({ overflows: true, ellipsis: "ellipsis" });
+  const items = page.getByTestId("variable-item");
+  await page.getByRole("button", { name: "Items of grid" }).click();
+  await expect(items).toHaveText(["0: [1, 9]", "1: [3, [4, 5]]"]);
+  await page.getByRole("button", { name: "Items of grid[1]" }).click();
+  await expect(items).toHaveText(["0: [1, 9]", "1: [3, [4, 5]]", "0: 3", "1: [4, 5]"]);
+  await expect(page.getByRole("button", { name: "Items of grid[1][1]" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
 test("Delete asks first and then removes the program", async ({ page }) => {
   await page.goto("/#/play");
   await page.getByRole("button", { name: "New", exact: true }).click();

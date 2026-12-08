@@ -16,7 +16,16 @@ import type {
   Stmt,
 } from "./types";
 import { endsInJump, findBranch } from "./flow";
-import { allStmts, bodyRegions, findRoutineDef, findVariableName, isExpr, stmtExprs } from "./walk";
+import {
+  allStmts,
+  bodyRegions,
+  findRoutineDef,
+  findVariableName,
+  getRoutineDef,
+  isExpr,
+  routineStmts,
+  stmtExprs,
+} from "./walk";
 
 type Bag = Record<string, unknown>;
 
@@ -84,6 +93,17 @@ export function declarationsUnder(stmts: readonly Stmt[]): Declaration[] {
   return [...allStmts(stmts)].flatMap((stmt) =>
     declaredBy(stmt).map((declared) => ({ ...declared, stmt })),
   );
+}
+
+/**
+ * The names of the variables of `routine`, once each, in the order that it declares them: its
+ * inputs or parameters, then the names that its statements declare, in program order.
+ */
+export function routineVariableNames(program: Program, routine: Routine): Name[] {
+  const def = getRoutineDef(program, routine);
+  const names = new Set(def === "main" ? program.inputs.map((input) => input.name) : def.params);
+  for (const { name } of declarationsUnder(routineStmts(program, def))) names.add(name);
+  return [...names];
 }
 
 /**

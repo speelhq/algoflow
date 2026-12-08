@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   createDeclareFirstProgram,
+  createSortProgram,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -174,6 +175,25 @@ test("Diagnostic", async ({ page }) => {
   await page.locator('[data-block="dgn-prnt-001"][data-part="stmt"]').hover();
   await expect(page.getByTestId("diagnostic-message")).toBeVisible();
   await page.screenshot({ path: shot("diagnostic"), animations: "disabled" });
+});
+
+test("Variables with a list's row open", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-sort00001";
+  await seedProgram(page, id, createSortProgram());
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const slider = page.getByTestId("position").getByRole("slider");
+  await slider.focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 7; i += 1) await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[1]");
+  await page.getByRole("button", { name: "Items of nums" }).click();
+  await expect(page.getByTestId("variable-item")).toHaveCount(3);
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: shot("variables"), animations: "disabled" });
 });
 
 test("Playground program", async ({ page }) => {
