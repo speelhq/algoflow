@@ -334,6 +334,14 @@ Every method block definition has `shape: "expr"`, and its receiver is
 the `method` expression's `obj` slot, which binds as an atom (Notation,
 The form of an expression), as `index`'s `list` does.
 
+A method whose receiver isn't of its `on` type fails with `E_VALUE`
+(`interpreter.md`, Errors), where Python raises `AttributeError`. It
+doesn't fail with `E_ATTRIBUTE`, as an attribute of a value that isn't an
+object does (`language.md`, Semantics, Objects), because the learner chose
+the method's block and typed no attribute, and `E_VALUE`'s message names
+that block's label and the receiver's type. For example: `Add to the end
+cannot be used on int`.
+
 A method used as `stmt` (`append`, `insert`, `sort`) declares
 `statement: true`. The block menu lists such a block definition among the
 statements of its category, and its entry inserts an `expr` statement
@@ -348,10 +356,15 @@ it only as those method statements and as calls. An `expr` statement
 shows the label and the help of the block definition of the expression
 it wraps, in the block editor and in the names of its fields (`editor.md`,
 Block editor), because the label of the hidden `expr` block definition
-names no block that a learner chose. While it wraps a draft, it shows
-its own label and help, because a draft names no block either. For
-example: a statement that holds `.append()` shows `Call` until its
-receiver is written.
+names no block that a learner chose. While it wraps a draft whose text
+calls a method with no receiver (`parser.md`, Calls), it shows that
+method's label and help, because that text is what the method's entry
+inserts (`editor.md`, Block menu), so the label that the learner chose
+stays while they write the receiver. For example: a statement that holds
+`.append()` shows `Add to the end`. While it wraps any other draft, it
+shows its own label and help, because such a draft names no block.
+Showing `Call` until the receiver is written was rejected, because the
+label would change from the one that the learner had just chosen.
 
 ## Classes
 

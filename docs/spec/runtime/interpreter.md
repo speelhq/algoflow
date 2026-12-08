@@ -209,6 +209,8 @@ for a `swap`.
 `append` and `insert` emit an `insert`, whose `ref` is the new item's
 place and whose `value` is its value. `pop` and `delete` emit a `remove`,
 whose `ref` is the place the item leaves and whose `value` is the item.
+Each carries in `nodeId` the block that makes it: the `method`
+expression of `append`, `insert`, or `pop`, and the `delete` statement.
 In a list, the items after that place move one place on, and no event
 records them, because the `insert` or the `remove` already says that
 they move.
@@ -296,8 +298,8 @@ The params hold:
 - `count`, of `E_RANGE_SIZE`: the number of values that the `range`
   would give
 
-A `bool` isn't a number for arithmetic, ordering, a list index, or `sum`,
-because no program of the block language needs Python's reading of
+A `bool` isn't a number for arithmetic, ordering, a list index, an
+`insert` position, or `sum`, because no program of the block language needs Python's reading of
 `True` as `1` in those places.
 
 `E_VALUE` is a code of its own, not an `E_TYPE`, because `E_TYPE` names
