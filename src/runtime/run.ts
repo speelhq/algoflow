@@ -19,7 +19,7 @@ import type {
   Stmt,
   Value,
 } from "@/lang/types";
-import { findCondition, isExpr } from "@/lang/walk";
+import { findCondition, findVariableName, isExpr } from "@/lang/walk";
 import { getBlockDef, registryKey } from "@/blocks/registry";
 import type { ExprRunner, RunContext, StmtRunner } from "@/blocks/types";
 import { decide } from "./condition";
@@ -65,6 +65,12 @@ function getEachSlots(block: Stmt): { values: Expr; target: Expr } {
     values: getSlotExpr(block, flow.each.values),
     target: getSlotExpr(block, flow.each.var),
   };
+}
+
+/** The variable that a loop over values takes its values into, or none for another loop or target. */
+function findLoopVariable(block: Stmt): Name | undefined {
+  const flow = getBlockDef(registryKey(block)).flow;
+  return flow && "each" in flow ? findVariableName(getSlotExpr(block, flow.each.var)) : undefined;
 }
 
 export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed: number): Runner {
@@ -171,6 +177,12 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
           }
         }
       }
+      // The loop's variable is visible only inside the loop (`language.md`, Scope, Visibility),
+      // and its exit is where its `No` and every `break` leave it.
+      if (node.part === "exit") {
+        const name = findLoopVariable(getStmt(node.block));
+        if (name !== undefined) top().vars.delete(name);
+      }
       const edges = out.get(node.id) ?? [];
       const label = answer === undefined ? undefined : answer ? "yes" : "no";
       const edge = edges.find((each) => each.label === label);
@@ -196,7 +208,6 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
       const ref = yield* ctx.locate(target, at);
       const value = valueAt(ref, top().vars, heap);
       if ("var" in ref) {
-        // A loop variable is visible after its loop yet unbound when the loop ran no iteration.
         if (value === undefined) return ctx.fail(at, "E_UNDEFINED", { name: ref.var });
         return { ref, value };
       }
