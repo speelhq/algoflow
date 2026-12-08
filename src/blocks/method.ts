@@ -6,11 +6,11 @@ import { createNodeId } from "@/lang/id";
 import type { Expr, HeapId, Value } from "@/lang/types";
 import type { Event } from "@/runtime/types";
 import { getListItems } from "@/runtime/access";
+import { createArgs, evaluateArgs } from "./args";
 import type { Category } from "./categories";
 import { createEmptyDraft } from "./draft";
 import {
   defineExpr,
-  expectedArgs,
   givenParams,
   methodKey,
   type BlockDef,
@@ -67,19 +67,14 @@ export function defineMethod(def: MethodDef): BlockDef {
       type: "method",
       obj: createEmptyDraft(),
       name: def.name,
-      args: def.params.filter((param) => !param.optional).map(() => createEmptyDraft()),
+      args: createArgs(def.params),
     }),
     *run(block, ctx) {
       // Python looks the method up on the receiver before it evaluates the arguments.
       const obj = yield* ctx.eval(block.obj);
       if (obj.t !== def.on) return ctx.valueError(block, obj);
       const items = getListItems(ctx.heap, obj.ref);
-      // Validation reports a wrong count before any run.
-      const expected = expectedArgs(def.params, block.args.length);
-      if (expected !== undefined)
-        throw new Error(`${def.name} takes ${expected} arguments, given ${block.args.length}`);
-      const args: Value[] = [];
-      for (const arg of block.args) args.push(yield* ctx.eval(arg));
+      const args = yield* evaluateArgs(def.name, def.params, block.args, ctx);
       return yield* def.evaluate({ ref: obj.ref, items }, args, block, ctx);
     },
     python: (block, ctx) =>
