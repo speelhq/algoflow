@@ -5,6 +5,7 @@ import { mulberry32 } from "@/runtime/random";
 import { unparse } from "./emit";
 import {
   endsInText,
+  findMethodWithoutReceiver,
   isParseError,
   parse,
   parseArgs,
@@ -131,6 +132,22 @@ describe("call resolution", () => {
 
   it("calling a non-name is a syntax error", () => {
     expect(err("(a + b)(1)")).toMatchObject({ code: "E_PARSE_SYNTAX", position: 7 });
+  });
+});
+
+describe("findMethodWithoutReceiver (parser.md, Calls)", () => {
+  it("reads a text that starts as `.b(` as a call of the method b, which doesn't parse", () => {
+    expect(findMethodWithoutReceiver(".append()")).toBe("method:append");
+    expect(findMethodWithoutReceiver(" .insert(0, ")).toBe("method:insert");
+    expect(isParseError(parse(".append()"))).toBe(true);
+  });
+
+  it("gives none for a text with a receiver, for any other text, and for no method named b", () => {
+    expect(findMethodWithoutReceiver("nums.append()")).toBeUndefined();
+    expect(findMethodWithoutReceiver(".append")).toBeUndefined();
+    expect(findMethodWithoutReceiver(".frobnicate()")).toBeUndefined();
+    expect(findMethodWithoutReceiver(".randint(1, 6)")).toBeUndefined();
+    expect(findMethodWithoutReceiver("")).toBeUndefined();
   });
 });
 

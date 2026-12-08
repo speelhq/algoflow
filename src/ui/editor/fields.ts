@@ -16,6 +16,7 @@ import {
   type Slot,
 } from "@/blocks/registry";
 import { unparse } from "@/python/emit";
+import { findMethodWithoutReceiver } from "@/python/parse";
 import { notationTokens, SEPARATOR, slotHint, type NotationToken } from "@/ui/chart/text";
 
 /**
@@ -97,13 +98,16 @@ export function stmtFields(stmt: Stmt): Field[] {
 /**
  * The block definition whose label and help a statement shows (`blocks.md`, Methods): its own, or
  * for a hidden one, which names no block a learner chose, that of the expression its slot holds,
- * unless that one is hidden too, as a draft is. `expr` holding `nums.append(5)` shows `append`'s.
+ * unless that one is hidden too. Of a draft, it is that of the method its text calls with no
+ * receiver, or else its own. `expr` holding `nums.append(5)` or `.append()` shows `append`'s.
  */
 export function getShownKey(stmt: Stmt): string {
   const def = getBlockDef(registryKey(stmt));
   if (!def.hidden) return def.key;
   const [held, ...more] = childSlots(stmt);
   if (!held || more.length > 0) return def.key;
+  const text = draftText(held.expr);
+  if (text !== undefined) return findMethodWithoutReceiver(text) ?? def.key;
   const shown = getBlockDef(registryKey(held.expr));
   return shown.hidden ? def.key : shown.key;
 }

@@ -156,6 +156,9 @@ function tokenize(text: string): Token[] {
 
 const endAt = (pos: number): Token => ({ type: "end", text: "", value: "", pos });
 
+const isOpToken = (token: Token | undefined, op: string): boolean =>
+  token?.type === "op" && token.text === op;
+
 // ---------------------------------------------------------------- aliases
 
 function aliasTable(): Map<string, string> {
@@ -489,6 +492,18 @@ export function parse(text: string): Expr | ParseError {
   return attempt(() => new Parser(tokenize(text)).parseAll());
 }
 
+/**
+ * The registry key of the method that `text` starts to call with no receiver, as `.b(`, or
+ * undefined for any other text and when no method is named `b` (`parser.md`, Calls). For example:
+ * `method:append` for the `.append()` that a method statement's entry inserts.
+ */
+export function findMethodWithoutReceiver(text: string): string | undefined {
+  const [dot, name, open] = scan(text).tokens;
+  if (!isOpToken(dot, ".") || name?.type !== "name" || !isOpToken(open, "(")) return undefined;
+  const key = methodKey(name.text);
+  return hasBlockDef(key) ? key : undefined;
+}
+
 /** The text of an `exprs` slot as its values separated by commas (`parser.md`, Grammar). */
 export function parseArgs(text: string): Expr[] | ParseError {
   return attempt(() => new Parser(tokenize(text)).parseArgsAll());
@@ -670,13 +685,14 @@ export function readBefore(text: string): CaretReading {
 export function variableSpans(text: string): Span[] {
   const { tokens } = scan(text);
   const aliases = aliasTable();
-  const isOp = (token: Token | undefined, op: string) => token?.type === "op" && token.text === op;
   return tokens.flatMap((token, i): Span[] => {
-    if (token.type !== "name" || KEYWORDS.has(token.text) || isOp(tokens[i - 1], ".")) return [];
+    if (token.type !== "name" || KEYWORDS.has(token.text) || isOpToken(tokens[i - 1], ".")) {
+      return [];
+    }
     const next = tokens[i + 1];
     const member = tokens[i + 2];
-    if (isOp(next, "(")) return [];
-    if (isOp(next, ".") && member && aliases.has(`${token.text}.${member.text}`)) return [];
+    if (isOpToken(next, "(")) return [];
+    if (isOpToken(next, ".") && member && aliases.has(`${token.text}.${member.text}`)) return [];
     return [{ start: token.pos, end: token.pos + token.text.length }];
   });
 }

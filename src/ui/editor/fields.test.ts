@@ -37,11 +37,17 @@ describe("fieldLabel", () => {
 });
 
 describe("getShownKey (blocks.md, Methods)", () => {
-  it("a call statement shows the label of the expression it wraps, its own while that is a draft", () => {
+  it("a call statement shows the label of the expression it wraps", () => {
     expect(getShownKey(assign("total", num(1)))).toBe("assign");
     expect(getShownKey(exprStmt(ast.method(v("nums"), "append", num(5))))).toBe("method:append");
     expect(getShownKey(exprStmt(ast.call("f")))).toBe("call");
-    expect(getShownKey(exprStmt(draft(".append()")))).toBe("expr");
+  });
+
+  it("of a draft, the method's label while its receiver isn't written, and else its own", () => {
+    expect(getShownKey(exprStmt(draft(".append()")))).toBe("method:append");
+    expect(getShownKey(exprStmt(draft("nums +")))).toBe("expr");
+    expect(getShownKey(exprStmt(draft(".nope()")))).toBe("expr");
+    expect(getShownKey(exprStmt(draft("")))).toBe("expr");
   });
 });
 
