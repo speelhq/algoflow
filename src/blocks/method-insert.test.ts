@@ -4,7 +4,7 @@ import { emit } from "@/python/emit";
 import { ast, createProgramWithInputs, runAll, varData } from "./testing";
 import { blockNotation, getBlockDef } from "./registry";
 
-const { bin, exprStmt, float, method, neg, num, str, v, program } = ast;
+const { bin, bool, exprStmt, float, method, neg, num, str, v, program } = ast;
 
 /** Runs `nums.insert(i, x)` on `nums`. */
 const runInsert = (nums: Data[], i: Expr, x: Expr) => {
@@ -63,6 +63,14 @@ describe("method:insert, Semantics (language.md, Lists)", () => {
     expect(result.done).toMatchObject({
       type: "error",
       error: { nodeId: insert.id, code: "E_TYPE", params: { left: "list", right: "float" } },
+    });
+  });
+
+  it("a bool isn't a number for a position → E_TYPE (interpreter.md, Errors)", () => {
+    const { insert, result } = runInsert([1, 2], bool(true), num(9));
+    expect(result.done).toMatchObject({
+      type: "error",
+      error: { nodeId: insert.id, code: "E_TYPE", params: { left: "list", right: "bool" } },
     });
   });
 });
