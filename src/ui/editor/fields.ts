@@ -97,19 +97,19 @@ export function stmtFields(stmt: Stmt): Field[] {
 
 /**
  * The block definition whose label and help a statement shows (`blocks.md`, Methods): its own, or
- * for a hidden one, which names no block a learner chose, that of the expression its slot holds,
- * unless that one is hidden too. Of a draft, it is that of the method its text calls with no
+ * for a hidden one, which names no block a learner chose, that of the expression its slot holds.
+ * Of a draft, which is hidden too, it is that of the method its text starts to call with no
  * receiver, or else its own. `expr` holding `nums.append(5)` or `.append()` shows `append`'s.
  */
 export function getShownKey(stmt: Stmt): string {
   const def = getBlockDef(registryKey(stmt));
   if (!def.hidden) return def.key;
-  const [held, ...more] = childSlots(stmt);
-  if (!held || more.length > 0) return def.key;
+  // `expr`, the one hidden statement, has one slot, which always holds an expression.
+  const [held] = childSlots(stmt);
+  if (!held) throw new Error(`${def.key} holds no expression`);
   const text = draftText(held.expr);
   if (text !== undefined) return findMethodWithoutReceiver(text) ?? def.key;
-  const shown = getBlockDef(registryKey(held.expr));
-  return shown.hidden ? def.key : shown.key;
+  return getBlockDef(registryKey(held.expr)).key;
 }
 
 /** A field's accessible name: the label that the block shows and the slot's name (`Assign, value`). */
