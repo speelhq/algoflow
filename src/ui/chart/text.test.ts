@@ -371,6 +371,11 @@ describe("valueText", () => {
     expect(value && valueText(value, heap)).toBe('{"a": [True, None, "x", 2.0], 3: 1}');
   });
 
+  it("writes a text on one line, its line breaks and quotes escaped as the str block writes them", () => {
+    expect(dataText('say "hi"\nbye')).toBe('"say \\"hi\\"\\nbye"');
+    expect(dataText(["a\tb", "c\\d"])).toBe('["a\\tb", "c\\\\d"]');
+  });
+
   it("writes a list of six items whole", () => {
     expect(dataText([4, 9, 2, 7, 1, 8])).toBe("[4, 9, 2, 7, 1, 8]");
   });
