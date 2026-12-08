@@ -4,7 +4,8 @@
 // keeps it open across steps: its variable's name and the items down to it, or for a range the
 // value that holds it and its first item and size, none of which a growing value changes.
 import { keyValue } from "@/lang/data";
-import type { Heap, Name, Value } from "@/lang/types";
+import type { Heap, HeapId, Name, Value } from "@/lang/types";
+import type { Ref } from "@/runtime/types";
 import { getHeapEntry } from "@/runtime/values";
 import { valueText } from "@/ui/chart/text";
 
@@ -28,11 +29,17 @@ export type Toggle = "open" | "closed" | null;
 
 export type VariableLine =
   /** A variable's row: its name and its value on one line. */
-  | (Line & { kind: "row"; name: Name; value: string })
+  | (ValueLine & { kind: "row"; name: Name })
   /** An item or an entry: its label is `0` or `"a"`. */
-  | (Line & { kind: "item"; depth: number; label: string; value: string })
-  /** Items `first` to `last` of a value too long for one level. */
-  | (Line & { kind: "range"; depth: number; first: number; last: number });
+  | (ValueLine & { kind: "item"; depth: number; label: string })
+  /** Items `first` to `last` of the list or dict `of`, too long for one level. */
+  | (Line & { kind: "range"; depth: number; of: HeapId; first: number; last: number });
+
+/**
+ * A line that shows one place, `shows`, and its value on one line; `holds` is the value's heap
+ * entry when the value is a list or a dict, whose items the line opens.
+ */
+type ValueLine = Line & { shows: Ref; value: string; holds: HeapId | null };
 
 /**
  * What every line has: its place, whether it opens, and where its value stands as a block would
@@ -40,15 +47,20 @@ export type VariableLine =
  */
 type Line = { place: Place; toggle: Toggle; where: string };
 
-/** One item of a value, before it becomes a line. */
-type Item = { step: ItemStep; label: string; value: Value };
+/** One item of a value, before it becomes a line: `shows` is its place. */
+type Item = { step: ItemStep; label: string; value: Value; shows: Ref };
 
 /** The items of a list or a dict, in order; none for any other value. */
 function toItems(value: Value, heap: Heap): Item[] {
   if (value.t === "list") {
     const entry = getHeapEntry(heap, value.ref);
     if (entry.type !== "list") return [];
-    return entry.items.map((item, index) => ({ step: index, label: String(index), value: item }));
+    return entry.items.map((item, index) => ({
+      step: index,
+      label: String(index),
+      value: item,
+      shows: { heap: value.ref, index },
+    }));
   }
   if (value.t === "dict") {
     const entry = getHeapEntry(heap, value.ref);
@@ -57,14 +69,15 @@ function toItems(value: Value, heap: Heap): Item[] {
       step: { key },
       label: valueText(keyValue(key), heap),
       value: item,
+      shows: { heap: value.ref, key },
     }));
   }
   return [];
 }
 
-/** Whether a value has items that its line opens: a list or a dict. */
-function isContainer(value: Value): boolean {
-  return value.t === "list" || value.t === "dict";
+/** The heap entry of a list or a dict, whose items its line opens; null for any other value. */
+function findHolds(value: Value): HeapId | null {
+  return value.t === "list" || value.t === "dict" ? value.ref : null;
 }
 
 /** A range of items as its line writes it: `0 … 99`. */
@@ -105,6 +118,7 @@ export function variableLines(
   const addItems = (
     place: ValuePlace,
     where: string,
+    of: HeapId,
     items: readonly Item[],
     offset: number,
     depth: number,
@@ -120,29 +134,34 @@ export function variableLines(
           kind: "range",
           place: at,
           depth,
+          of,
           first,
           last,
           toggle: toggle(at, true),
           where: `${where}[${rangeText(first, last)}]`,
         });
-        if (isOpen(at)) addItems(place, where, items.slice(start, end), first, depth + 1);
+        if (isOpen(at)) addItems(place, where, of, items.slice(start, end), first, depth + 1);
       }
       return;
     }
     for (const item of items) {
       const at: ValuePlace = [...place, item.step];
-      const opens = isContainer(item.value);
+      const holds = findHolds(item.value);
       const itemWhere = `${where}[${item.label}]`;
       lines.push({
         kind: "item",
         place: at,
         depth,
         label: item.label,
+        shows: item.shows,
         value: valueText(item.value, heap),
-        toggle: toggle(at, opens),
+        holds,
+        toggle: toggle(at, holds !== null),
         where: itemWhere,
       });
-      if (opens && isOpen(at)) addItems(at, itemWhere, toItems(item.value, heap), 0, depth + 1);
+      if (holds !== null && isOpen(at)) {
+        addItems(at, itemWhere, holds, toItems(item.value, heap), 0, depth + 1);
+      }
     }
   };
 
@@ -150,16 +169,18 @@ export function variableLines(
     const value = vars.get(name);
     if (value === undefined) continue;
     const place: ValuePlace = [name];
-    const opens = isContainer(value);
+    const holds = findHolds(value);
     lines.push({
       kind: "row",
       place,
       name,
+      shows: { var: name },
       value: valueText(value, heap),
-      toggle: toggle(place, opens),
+      holds,
+      toggle: toggle(place, holds !== null),
       where: name,
     });
-    if (opens && isOpen(place)) addItems(place, name, toItems(value, heap), 0, 1);
+    if (holds !== null && isOpen(place)) addItems(place, name, holds, toItems(value, heap), 0, 1);
   }
   return lines;
 }

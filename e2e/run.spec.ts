@@ -307,6 +307,50 @@ test("Variables writes each variable on one row, and a list's row opens its item
   await expect(items).toHaveText(["0: 1", "1: 2", "2: 3"]);
 });
 
+test("Variables highlights what each step read in blue and wrote in orange", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-sort00001";
+  await seedProgram(page, id, createSortProgram());
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await runPaused(page);
+  const slider = page.getByTestId("position").getByRole("slider");
+  const seek = async (step: number) => {
+    await slider.focus();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < step; i += 1) await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("position-text")).toHaveText(`step ${step} of 19`);
+  };
+  const highlighted = page.locator("[data-testid=variables] [data-highlight]");
+  const row = (name: string) => page.getByTestId("variable").filter({ hasText: `${name} ←` });
+  const item = (index: number) => page.getByTestId("variable-item").nth(index);
+
+  // The take of the inner loop assigns j.
+  await seek(5);
+  await expect(highlighted).toHaveCount(1);
+  await expect(row("j")).toHaveAttribute("data-highlight", "write");
+
+  // The comparison reads two items: the row while it is closed, each item's line once it is open.
+  await seek(6);
+  await expect(highlighted).toHaveCount(1);
+  await expect(row("nums")).toHaveAttribute("data-highlight", "read");
+  // Opened after the step's 300 ms, the items' lines show the step's highlight and don't light.
+  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: "Items of nums" }).click();
+  await expect(highlighted).toHaveCount(2);
+  await expect(item(0)).toHaveAttribute("data-highlight", "read");
+  await expect(item(1)).toHaveAttribute("data-highlight", "read");
+  expect(await item(0).evaluate((line) => line.getAnimations().length)).toBe(0);
+
+  // The swap reads and writes both items, so both are orange.
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[1]");
+  await expect(highlighted).toHaveCount(2);
+  await expect(item(0)).toHaveAttribute("data-highlight", "write");
+  await expect(item(1)).toHaveAttribute("data-highlight", "write");
+});
+
 test("reopening a problem selects its first case again", async ({ page }) => {
   await seedProgress(page, {});
   await page.goto("/#/p/fizzbuzz");
