@@ -143,7 +143,6 @@
     "case": "Case",
     "step": "Step",
     "variables": "Variables",
-    "items": "Items of {where}",
     "output": "Output",
     "expected": "Expected",
     "casePassed": "This case passes",

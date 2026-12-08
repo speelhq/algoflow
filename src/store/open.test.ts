@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Opening a program loads it, chooses the first case, and discards any run; the page opens on its
-// first tab with nothing selected and every line of `Variables` closed.
+// first tab with nothing selected.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findChallenge } from "@/challenges";
 import { useEditor } from "./editor";
@@ -8,7 +8,6 @@ import { openProgram } from "./open";
 import { createPlaygroundProgram, createProgram, useProgram } from "./program";
 import { useRun } from "./run";
 import { settle } from "./testing";
-import { useVariables } from "./variables";
 
 describe("openProgram", () => {
   beforeEach(() => {
@@ -44,12 +43,6 @@ describe("openProgram", () => {
       selectedId: null,
       solution: false,
     });
-  });
-
-  it("closes every line of Variables that the learner opened", () => {
-    useVariables.getState().toggle("main", '["nums"]');
-    openProgram(createPlaygroundProgram(createProgram("Other")));
-    expect(useVariables.getState().opened.size).toBe(0);
   });
 
   it("a Playground program opens on the Result tab", () => {

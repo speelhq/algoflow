@@ -19,7 +19,6 @@ Before you change a store, read the spec it implements:
 - `editor.ts`: `docs/spec/ui/pages.md`, Panel, and
   `docs/spec/ui/chart.md`, Editing on the chart.
 - `open.ts`: `docs/spec/challenges/challenges.md`, Opening and bundling.
-- `variables.ts`: `docs/spec/ui/pages.md`, Result tab.
 - `storage.ts`: the spec that names each `algoflow:` key it reads or
   writes.
 

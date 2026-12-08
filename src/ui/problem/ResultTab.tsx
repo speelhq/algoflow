@@ -12,6 +12,7 @@ import { mainVars } from "@/runtime/outcome";
 import { isRunMode, useMode } from "@/store/mode";
 import { useRun } from "@/store/run";
 import { useSubmission } from "@/store/submission";
+import { assignmentText, valueText } from "@/ui/chart/text";
 import {
   Select,
   SelectContent,
@@ -26,7 +27,6 @@ import { caseText } from "./caseText";
 import { Narration } from "./Narration";
 import { ResultRows } from "./ResultRows";
 import { SubmissionView } from "./SubmissionView";
-import { Variables } from "./Variables";
 
 function CaseSelector({ challenge }: { challenge: Challenge }) {
   const caseIndex = useRun((s) => s.caseIndex);
@@ -79,6 +79,30 @@ function CaseBar({ challenge }: { challenge: Challenge }) {
         {t("result.submit")}
       </Button>
     </div>
+  );
+}
+
+function Variables() {
+  const state = useRun((s) => s.state);
+  const frame = useRun((s) => s.frame);
+  const shown = state?.frames[frame];
+  if (!state || !shown) return null;
+  return (
+    <section>
+      <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">
+        {t("result.variables")}
+      </h3>
+      <ul className="flex flex-wrap gap-1.5" data-testid="variables">
+        {[...shown.vars].map(([name, value]) => (
+          <li
+            key={name}
+            className="keep-spaces rounded-full border px-2.5 py-0.5 font-mono text-xs"
+          >
+            {assignmentText(name, valueText(value, state.heap))}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

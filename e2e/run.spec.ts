@@ -2,7 +2,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
-  createSortProgram,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -215,6 +214,91 @@ test("while running, the case and the solution stay put", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Show solution" })).toBeEnabled();
 });
 
+/** A bubble sort of `nums ← [3, 1, 2]`: two passes, the inner loop re-entered on each. */
+function createSortProgram(): Record<string, unknown> {
+  // A part of a node takes the node's id with its last character replaced, so both ids are 12 long.
+  const part = (id: string, mark: string) => `${id.slice(0, -1)}${mark}`;
+  const num = (id: string, value: number) => ({
+    id,
+    type: "num",
+    value,
+    float: false,
+    raw: String(value),
+  });
+  const nums = (id: string) => ({ id, type: "var", name: "nums" });
+  const j = (id: string) => ({ id, type: "var", name: "j" });
+  const at = (id: string, index: unknown) => ({
+    id,
+    type: "index",
+    list: nums(part(id, "l")),
+    index,
+  });
+  const next = (id: string) => ({
+    id,
+    type: "binop",
+    op: "+",
+    left: j(part(id, "j")),
+    right: num(part(id, "n"), 1),
+  });
+  const swap = {
+    id: "srt-swap-001",
+    type: "swap",
+    a: at("srt-swpa-001", j("srt-swpj-001")),
+    b: at("srt-swpb-001", next("srt-swpn-001")),
+  };
+  const check = {
+    id: "srt-ifgt-001",
+    type: "if",
+    cond: {
+      id: "srt-gt00-001",
+      type: "binop",
+      op: ">",
+      left: at("srt-left-001", j("srt-lftj-001")),
+      right: at("srt-rght-001", next("srt-rgtn-001")),
+    },
+    then: [swap],
+    else: [],
+  };
+  const inner = {
+    id: "srt-innr-001",
+    type: "each",
+    var: { id: "srt-jvar-001", type: "var", name: "j" },
+    values: {
+      id: "srt-jrng-001",
+      type: "call",
+      fn: "range",
+      args: [
+        {
+          id: "srt-jstp-001",
+          type: "binop",
+          op: "-",
+          left: num("srt-two0-001", 2),
+          right: { id: "srt-ivar-002", type: "var", name: "i" },
+        },
+      ],
+    },
+    body: [check],
+  };
+  const outer = {
+    id: "srt-outr-001",
+    type: "each",
+    var: { id: "srt-ivar-001", type: "var", name: "i" },
+    values: { id: "srt-irng-001", type: "call", fn: "range", args: [num("srt-two0-002", 2)] },
+    body: [inner],
+  };
+  const start = {
+    id: "srt-nums-001",
+    type: "assign",
+    target: nums("srt-tgt0-001"),
+    value: {
+      id: "srt-list-001",
+      type: "list",
+      items: [num("srt-itm0-001", 3), num("srt-itm1-001", 1), num("srt-itm2-001", 2)],
+    },
+  };
+  return { ...createStoredProgram([start, outer]), title: "Sort" };
+}
+
 test("a sort steps one chart node at a time, through both passes of its inner loop", async ({
   page,
 }) => {
@@ -270,41 +354,6 @@ test("a sort steps one chart node at a time, through both passes of its inner lo
   await step.click();
   await expect(page.getByTestId("narration")).toHaveText("Finished in 19 steps");
   await expect(page.getByTestId("variables")).toContainText("nums ← [1, 2, 3]");
-});
-
-test("Variables writes each variable on one row, and a list's row opens its items", async ({
-  page,
-}) => {
-  await seedProgress(page, {});
-  const id = "play-sort00001";
-  await seedProgram(page, id, createSortProgram());
-  await seedPlayground(page, { [id]: { edited: 0 } });
-  await page.goto(`/#/play/${id}`);
-  await runPaused(page);
-  const slider = page.getByTestId("position").getByRole("slider");
-  await slider.focus();
-  await page.keyboard.press("Home");
-  for (let i = 0; i < 7; i += 1) await page.keyboard.press("ArrowRight");
-  await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[1]");
-  const rows = page.getByTestId("variable");
-  const items = page.getByTestId("variable-item");
-  await expect(rows).toHaveText(["nums ← [1, 3, 2]", "i ← 0", "j ← 0"]);
-  await expect(items).toHaveCount(0);
-
-  const toggle = page.getByRole("button", { name: "Items of nums" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(items).toHaveText(["0: 1", "1: 3", "2: 2"]);
-  // An opened row stays open across steps and Back, and its items follow the run.
-  await slider.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(items).toHaveText(["0: 3", "1: 1", "2: 2"]);
-  await page.keyboard.press("End");
-  await expect(page.getByTestId("narration")).toHaveText("Finished in 19 steps");
-  // The loops' variables leave with their loops.
-  await expect(rows).toHaveText(["nums ← [1, 2, 3]"]);
-  await expect(items).toHaveText(["0: 1", "1: 2", "2: 3"]);
 });
 
 test("reopening a problem selects its first case again", async ({ page }) => {
