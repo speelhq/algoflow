@@ -44,6 +44,11 @@ describe("method:insert (blocks.md, Methods)", () => {
 });
 
 describe("method:insert, Semantics (language.md, Lists)", () => {
+  it("puts the item before the position", () => {
+    const { result } = runInsert([1, 2], num(1), num(9));
+    expect(varData(result, "nums")).toEqual([1, 9, 2]);
+  });
+
   it("a negative position counts from the end", () => {
     const { result } = runInsert([1, 2], neg(num(1)), num(9));
     expect(varData(result, "nums")).toEqual([1, 9, 2]);
