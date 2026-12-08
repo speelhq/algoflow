@@ -14,6 +14,7 @@ import {
   isVisible,
   placeContext,
   findVisibleNames,
+  routineVariableNames,
   statementScopes,
 } from "./scope";
 
@@ -195,6 +196,25 @@ describe("scope", () => {
         ["b", inner, pass],
       ],
     );
+  });
+});
+
+describe("routineVariableNames", () => {
+  it("gives main's inputs, then each name its statements declare, once, in program order", () => {
+    const p = program(
+      [
+        each("i", range(num(2)), [assign("total", v("i")), each("j", range(num(2)), [])]),
+        assign("x", v("total")),
+        assign("total", num(0)),
+      ],
+      { inputs: [{ name: "n", kind: "number" }] },
+    );
+    expect(routineVariableNames(p, "main")).toEqual(["n", "i", "total", "j", "x"]);
+  });
+
+  it("gives a function's parameters first", () => {
+    const fn = { id: createTestId(), name: "f", params: ["a"], body: [assign("b", v("a"))] };
+    expect(routineVariableNames(program([], { functions: [fn] }), fn.id)).toEqual(["a", "b"]);
   });
 });
 
