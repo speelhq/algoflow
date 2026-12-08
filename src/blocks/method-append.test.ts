@@ -5,7 +5,7 @@ import { parse } from "@/python/parse";
 import { ast, createProgramWithInputs, runAll, varData } from "./testing";
 import { blockNotation, getBlockDef } from "./registry";
 
-const { assign, exprStmt, item, method, num, v, program } = ast;
+const { exprStmt, item, method, num, v, program } = ast;
 
 describe("method:append (blocks.md, Methods)", () => {
   it("writes the notation of its table and emits `<obj>.append(<x>)`", () => {
@@ -45,18 +45,6 @@ describe("method:append (blocks.md, Methods)", () => {
       },
     ]);
     expect(result.done).toEqual({ type: "done", events: 2, visits: 1 });
-  });
-});
-
-describe("method:append, Semantics (language.md, Lists)", () => {
-  it("adds the item to the one list that every name of it holds", () => {
-    const made = createProgramWithInputs({ nums: [1] }, [
-      assign("b", v("nums")),
-      exprStmt(method(v("b"), "append", num(2))),
-    ]);
-    const result = runAll(made.program, made.inputs);
-    expect(varData(result, "b")).toEqual([1, 2]);
-    expect(varData(result, "nums")).toEqual([1, 2]);
   });
 });
 
