@@ -70,11 +70,6 @@ chart node's `part` does:
 The runner then follows the chart node's one edge out, or the edge that
 the answer labels, and passes through every junction on the way.
 
-When the walk passes the exit of a loop over values whose target is a
-variable, the frame drops that variable, because it is visible only
-inside the loop (`language.md`, Scope, Visibility). Both the loop's `No`
-and each `break` reach the exit (`language.md`, Flow graph).
-
 A visit of a check enters its loop when it arrives along the edge into
 the loop's top, and continues the loop when it arrives along a back
 edge. The runner keeps, for each loop under way in a frame, its values

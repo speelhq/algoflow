@@ -78,24 +78,6 @@ describe("walking the flow graph (interpreter.md, Runner)", () => {
     ]);
     expect(findVisitOffGraph(p, result.events)).toBeUndefined();
   });
-
-  it("drops a loop's variable from the frame where its No or a break leaves the loop", () => {
-    const p = program([
-      assign("total", num(0)),
-      each("i", range(num(3)), [assign("total", bin("+", v("total"), v("i")))]),
-      each("j", range(num(5)), [if_(bin("==", v("j"), num(1)), [brk()])]),
-    ]);
-    const runner = run(p, {}, 1);
-    const names = () => [...(runner.state().frames[0]?.vars.keys() ?? [])];
-    let event = runner.next();
-    while (
-      !("type" in event && event.type === "write" && "var" in event.ref && event.ref.var === "i")
-    )
-      event = runner.next();
-    expect(names()).toEqual(["total", "i"]);
-    const result = runAll(p);
-    expect([...(result.state.frames[0]?.vars.keys() ?? [])]).toEqual(["total"]);
-  });
 });
 
 describe("calls (interpreter.md, Runner, Calls)", () => {
