@@ -19,6 +19,7 @@ import {
 import { getBlockDef, registryKey, findSlot, blockNotation } from "@/blocks/registry";
 import type { BlockDef, Side } from "@/blocks/types";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
+import { pyString } from "@/python/strings";
 import { str, writeValue } from "@/runtime/values";
 
 type Bag = Record<string, unknown>;
@@ -489,14 +490,15 @@ const LIST_ITEMS = 6;
 export type ValueTextOptions = { whole?: boolean };
 
 /**
- * A value as the blocks write it: a text in quotes, the rest as `str()` (`True`, `None`), and a
- * list of more than six items as its first six and `...`, unless `whole`.
+ * A value as the blocks write it: a text as the `str` block's notation writes it, in double quotes
+ * and escaped, so it stays on one line; the rest as `str()` (`True`, `None`); and a list of more
+ * than six items as its first six and `...`, unless `whole`.
  */
 export function valueText(value: Value, heap: Heap, options: ValueTextOptions = {}): string {
   return writeValue(
     value,
     heap,
-    (scalar) => (scalar.t === "str" ? `"${scalar.v}"` : str(scalar, heap)),
+    (scalar) => (scalar.t === "str" ? pyString(scalar.v) : str(scalar, heap)),
     options.whole ? Infinity : LIST_ITEMS,
   );
 }
