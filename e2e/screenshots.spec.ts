@@ -4,7 +4,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  createBubbleSortProgram,
   createDeclareFirstProgram,
+  createNum,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -197,6 +199,58 @@ test("Playground program", async ({ page }) => {
   await page.goto(`/#/play/${id}`);
   await expect(page.getByTestId("chart")).toBeVisible();
   await page.screenshot({ path: shot("playground-program"), animations: "disabled" });
+});
+
+test("Variables, each variable on one row and a list's row open", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-bubblesort01";
+  await seedProgram(page, id, { ...createBubbleSortProgram(), title: "Bubble sort" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const swap = page.locator('[data-block="bbl-swap-001"][data-part="stmt"]');
+  await swap.click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[1]");
+  await swap.click();
+  await expect(page.getByTestId("breakpoint")).toHaveCount(0);
+  await page.screenshot({ path: shot("variables"), animations: "disabled" });
+  await page.getByRole("button", { name: "Show the items of nums", exact: true }).click();
+  await expect(page.getByTestId("item-line")).toHaveText(["0: 1", "1: 3", "2: 2"]);
+  await page.screenshot({ path: shot("variables-open"), animations: "disabled" });
+});
+
+test("Variables, a row cut at the panel's edge", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-longrow00001";
+  const flags = [false, false, true, true, false, true, false, true, false, false, false, true];
+  const isPrime = {
+    id: "lng-asgn-001",
+    type: "assign",
+    target: { id: "lng-targ-001", type: "var", name: "is_prime" },
+    value: {
+      id: "lng-list-001",
+      type: "list",
+      items: flags.map((value, i) => ({
+        id: `lng-bool-${String(i).padStart(3, "0")}`,
+        type: "bool",
+        value,
+      })),
+    },
+  };
+  const n = {
+    id: "lng-asgn-002",
+    type: "assign",
+    target: { id: "lng-targ-002", type: "var", name: "n" },
+    value: createNum("lng-num0-001", 11),
+  };
+  await seedProgram(page, id, { ...createStoredProgram([isPrime, n]), title: "Long row" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await page.screenshot({ path: shot("variables-cut"), animations: "disabled" });
 });
 
 test.describe("Branch on and and or", () => {

@@ -1,0 +1,77 @@
+// `Variables` in the `Result` tab (`pages.md`, Result tab): the variables of the shown frame, one
+// row each, written as an assignment on one line and cut at the panel's edge before its value's
+// closing mark, which stays (`pages.md`, Values on one line). The row of a list
+// or a dict starts with a toggle that opens its items under it, one line each, and an item that
+// holds items opens the same way.
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { useMemo } from "react";
+import { t } from "@/i18n/t";
+import { cn } from "@/lib/utils";
+import { useEditor } from "@/store/editor";
+import { useRun } from "@/store/run";
+import { Spans } from "@/ui/editor/Spans";
+import { variableLines } from "./variableLines";
+
+/** The indent of each opened row around a line, in px. */
+const INDENT = 16;
+
+export function Variables() {
+  const state = useRun((s) => s.state);
+  const frame = useRun((s) => s.frame);
+  const openLines = useEditor((s) => s.openLines);
+  const toggleLine = useEditor((s) => s.toggleLine);
+  const shown = state?.frames[frame];
+  const lines = useMemo(
+    () => (state && shown ? variableLines(shown.vars, state.heap, shown.routine, openLines) : []),
+    [state, shown, openLines],
+  );
+  if (!shown) return null;
+  return (
+    <section>
+      <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">
+        {t("result.variables")}
+      </h3>
+      <ul className="-mx-2 font-mono text-sm" data-testid="variables">
+        {lines.map((line) => (
+          <li
+            key={line.path}
+            className={cn("flex items-center", line.depth === 0 ? "h-8" : "h-[26px]")}
+            style={{ paddingLeft: line.depth * INDENT }}
+            data-testid={line.depth === 0 ? "variable-row" : "item-line"}
+          >
+            {line.opens ? (
+              <button
+                type="button"
+                className="flex h-full w-7 flex-none items-center justify-center text-muted-foreground"
+                aria-expanded={line.open}
+                aria-label={t("result.items.label", { name: line.location })}
+                onClick={() => toggleLine(line.path)}
+              >
+                {line.open ? (
+                  <ChevronDownIcon className="size-4" aria-hidden />
+                ) : (
+                  <ChevronRightIcon className="size-4" aria-hidden />
+                )}
+              </button>
+            ) : (
+              <span className="w-7 flex-none" aria-hidden />
+            )}
+            <span className="min-w-0 flex-1 text-nowrap keep-spaces">
+              {/* At most a whole number of characters wide, each 1ch in the mono typeface, leaving
+                  1ch for the closing mark, so a cut line's `…` meets the mark. The 1px, less than a
+                  character, holds the last one, because the browser can round 1ch below a
+                  character's width. */}
+              <span className="inline-block max-w-[calc(round(down,100%_-_1ch,1ch)_+_1px)] overflow-hidden text-ellipsis align-top">
+                {line.label !== null && (
+                  <span className="text-muted-foreground">{`${line.label}: `}</span>
+                )}
+                <Spans spans={line.spans} />
+              </span>
+              {line.close}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

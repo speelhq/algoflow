@@ -1,7 +1,7 @@
 // Editor-side UI state of a page: the panel tab, the selected node, whether its editor is
 // open and the slot a click on it chose, the node outlined from a hovered Python line,
-// whether the canvas shows the solution, the diagnostic Run or Submit led to, and the statement
-// whose editor has a field with the keyboard.
+// whether the canvas shows the solution, the diagnostic Run or Submit led to, the statement
+// whose editor has a field with the keyboard, and the lines of `Variables` the learner opened.
 import { create } from "zustand";
 import type { Diagnostic, NodeId } from "@/lang/types";
 import { isStatement } from "@/lang/scope";
@@ -39,6 +39,11 @@ export type EditorState = {
    * (`chart.md`, Editing on the chart, Diagnostics).
    */
   typing: NodeId | null;
+  /**
+   * The paths of the lines of `Variables` the learner opened (`variableLines()`), kept across
+   * steps, frames, and runs until the learner closes them (`pages.md`, Result tab).
+   */
+  openLines: ReadonlySet<string>;
   setTab: (tab: PanelTab) => void;
   /** Selects a node and opens its editor, on `slot` when clicked; `edit: false` only selects. */
   select: (id: NodeId | null, slot?: string, edit?: boolean) => void;
@@ -53,7 +58,12 @@ export type EditorState = {
    * its editor, or selects nothing for a function's, whose editor isn't built.
    */
   lead: (owner: NodeId | null, diagnostic: Diagnostic) => void;
-  /** A page opens on its first tab, with nothing selected and its own chart shown. */
+  /** Opens the line of `Variables` at `path`, or closes it when it is open. */
+  toggleLine: (path: string) => void;
+  /**
+   * A page opens on its first tab, with nothing selected, its own chart shown, and every line of
+   * `Variables` closed.
+   */
   open: (tab: PanelTab) => void;
 };
 
@@ -76,6 +86,7 @@ export const useEditor = create<EditorState>()((set) => ({
   solution: false,
   ledDiagnostic: null,
   typing: null,
+  openLines: new Set(),
   setTab: (tab) => set({ tab }),
   select: (id, slot, edit = true) =>
     set({
@@ -95,6 +106,12 @@ export const useEditor = create<EditorState>()((set) => ({
   setTyping: (id) => set({ typing: id }),
   setHovered: (id) => set({ hoveredId: id }),
   showSolution: (shown) => set({ solution: shown }),
+  toggleLine: (path) =>
+    set(({ openLines }) => {
+      const rows = new Set(openLines);
+      if (!rows.delete(path)) rows.add(path);
+      return { openLines: rows };
+    }),
   lead: (owner, diagnostic) =>
     set({
       selectedId: owner === null ? null : requireStatement(owner),
@@ -114,6 +131,7 @@ export const useEditor = create<EditorState>()((set) => ({
       hoveredId: null,
       solution: false,
       ledDiagnostic: null,
+      openLines: new Set(),
     }),
 }));
 
