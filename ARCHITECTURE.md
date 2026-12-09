@@ -115,8 +115,8 @@ tests.
     verdict (`docs/spec/ui/run.md`).
   - `src/ui/problem`: the Problem page. Its canvas follows `chart.md`; its
     run bar, the actions of `Run` and `Submit`, and the submission follow
-    `run.md`; the variables of its `Result` tab follow `views.md`; and its
-    panel, tabs, and keys follow `pages.md`, all in `docs/spec/ui/`.
+    `run.md`; and its panel, its tabs with the variables of its `Result`
+    tab, and its keys follow `pages.md`, all in `docs/spec/ui/`.
   - `src/ui/problems` and `src/ui/playground`: the Problems page and the
     Playground page (`docs/spec/ui/pages.md`).
   - `src/ui/python`: the highlighting and the lines of the `Python` tab
