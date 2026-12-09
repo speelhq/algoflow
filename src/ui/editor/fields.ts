@@ -3,7 +3,7 @@
 import { blockText, t } from "@/i18n/t";
 import { parseSlotText } from "@/lang/drafts";
 import type { Expr, Stmt } from "@/lang/types";
-import { draftText, isExpr, type ExprRole } from "@/lang/walk";
+import { childSlots, draftText, isExpr, type ExprRole } from "@/lang/walk";
 import {
   createDraft,
   createEmptyDraft,
@@ -16,6 +16,7 @@ import {
   type Slot,
 } from "@/blocks/registry";
 import { unparse } from "@/python/emit";
+import { findMethodWithoutReceiver } from "@/python/parse";
 import { notationTokens, SEPARATOR, slotHint, type NotationToken } from "@/ui/chart/text";
 
 /**
@@ -94,11 +95,28 @@ export function stmtFields(stmt: Stmt): Field[] {
   return out;
 }
 
-/** A field's accessible name: the block's label and the slot's name (`Assign, value`). */
+/**
+ * The block definition whose label and help a statement shows (`blocks.md`, Methods): its own, or
+ * for a hidden one, which names no block a learner chose, that of the expression its slot holds.
+ * Of a draft, which is hidden too, it is that of the method its text starts to call with no
+ * receiver, or else its own. `expr` holding `nums.append(5)` or `.append()` shows `append`'s.
+ */
+export function getShownKey(stmt: Stmt): string {
+  const def = getBlockDef(registryKey(stmt));
+  if (!def.hidden) return def.key;
+  // `expr`, the one hidden statement, has one slot, which always holds an expression.
+  const [held] = childSlots(stmt);
+  if (!held) throw new Error(`${def.key} holds no expression`);
+  const text = draftText(held.expr);
+  if (text !== undefined) return findMethodWithoutReceiver(text) ?? def.key;
+  return getBlockDef(registryKey(held.expr)).key;
+}
+
+/** A field's accessible name: the label that the block shows and the slot's name (`Assign, value`). */
 export function fieldLabel(stmt: Stmt, field: Field): string {
   const { key } = getBlockDef(registryKey(stmt));
   return t("editor.fieldName", {
-    label: blockText(key, "label"),
+    label: blockText(getShownKey(stmt), "label"),
     slot: blockText(key, `slot.${field.slot}`),
   });
 }

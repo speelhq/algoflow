@@ -209,6 +209,8 @@ for a `swap`.
 `append` and `insert` emit an `insert`, whose `ref` is the new item's
 place and whose `value` is its value. `pop` and `delete` emit a `remove`,
 whose `ref` is the place the item leaves and whose `value` is the item.
+Each carries in `nodeId` the block that makes it: the `method`
+expression of `append`, `insert`, or `pop`, and the `delete` statement.
 In a list, the items after that place move one place on, and no event
 records them, because the `insert` or the `remove` already says that
 they move.
@@ -274,8 +276,8 @@ lists the codes, what raises each, and its params:
 | `E_INDEX`      | a list index (`language.md`, Semantics, Values and the run) | `index`, `length` |
 | `E_KEY`        | a missing dict key (same)                         | `key`                     |
 | `E_ATTRIBUTE`  | a missing attribute (`language.md`, Semantics, Objects) | `cls`, `attr`       |
-| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
-| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
+| `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, an `insert` position that isn't an `int`, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
+| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, a method on a receiver that isn't of its `on` type (`blocks.md`, Methods), and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
 | `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `op`, `text`     |
 | `E_EMPTY_RANGE`| `randint(a, b)` with `a > b`                      | `a`, `b`                  |
 | `E_RANGE_STEP` | `range` with a step of 0 (`language.md`, Semantics, Ranges) |               |
@@ -296,9 +298,9 @@ The params hold:
 - `count`, of `E_RANGE_SIZE`: the number of values that the `range`
   would give
 
-A `bool` isn't a number for arithmetic, ordering, a list index, or `sum`,
-because no program of the block language needs Python's reading of
-`True` as `1` in those places.
+A `bool` isn't a number for arithmetic, ordering, a list index, an
+`insert` position, or `sum`, because no program of the block language
+needs Python's reading of `True` as `1` in those places.
 
 `E_VALUE` is a code of its own, not an `E_TYPE`, because `E_TYPE` names
 two operand types, which fits an operator but names neither the

@@ -24,6 +24,8 @@ import { each } from "./each";
 import { ifStmt } from "./if";
 import { index } from "./index";
 import { list } from "./list";
+import { append } from "./method-append";
+import { insert } from "./method-insert";
 import { none } from "./none";
 import { num } from "./num";
 import { print } from "./print";
@@ -47,6 +49,9 @@ const ALL: BlockDef[] = [
   exprStmt,
   returnStmt,
   swap,
+  // expressions that the block menu also lists as statements, after `swap` in `List`
+  append,
+  insert,
   // expressions, in the order of the value list's entries
   draft,
   num,

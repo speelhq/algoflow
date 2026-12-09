@@ -6,18 +6,17 @@
 // emitter writes it in `list()` outside an `iterated` slot (`emitter.md`, Block definitions).
 import { createNodeId } from "@/lang/id";
 import type { Expr, Kind, Value } from "@/lang/types";
-import type { Event } from "@/runtime/types";
 import {
   builtinKey,
   defineExpr,
-  expectedArgs,
+  givenParams,
   type ValueEntry,
   type BlockDef,
   type Param,
   type RunContext,
 } from "./types";
 import type { Category } from "./categories";
-import { createEmptyDraft } from "./draft";
+import { createArgs, evaluateArgs } from "./args";
 
 export type BuiltinDef = {
   name: string;
@@ -36,21 +35,6 @@ export type BuiltinDef = {
 };
 
 type Call = Extract<Expr, { type: "call" }>;
-
-/** The values of the arguments of a call of `def`, in order. */
-function* evaluateArgs(
-  def: BuiltinDef,
-  block: Call,
-  ctx: RunContext,
-): Generator<Event, Value[], void> {
-  // Validation reports a wrong count before any run, as it does for a program function.
-  const expected = expectedArgs(def.params, block.args.length);
-  if (expected !== undefined)
-    throw new Error(`${def.name} takes ${expected} arguments, given ${block.args.length}`);
-  const values: Value[] = [];
-  for (const arg of block.args) values.push(yield* ctx.eval(arg));
-  return values;
-}
 
 export function defineBuiltin(def: BuiltinDef): BlockDef {
   const { iterate } = def;
@@ -74,16 +58,16 @@ export function defineBuiltin(def: BuiltinDef): BlockDef {
       id: createNodeId(),
       type: "call",
       fn: def.name,
-      args: def.params.filter((param) => !param.optional).map(() => createEmptyDraft()),
+      args: createArgs(def.params),
     }),
     ...(def.items ? { items: def.items } : {}),
     *run(block, ctx) {
-      return def.evaluate(yield* evaluateArgs(def, block, ctx), block, ctx);
+      return def.evaluate(yield* evaluateArgs(def.name, def.params, block.args, ctx), block, ctx);
     },
     ...(iterate
       ? {
           *iterate(block, ctx) {
-            return iterate(yield* evaluateArgs(def, block, ctx), block, ctx);
+            return iterate(yield* evaluateArgs(def.name, def.params, block.args, ctx), block, ctx);
           },
         }
       : {}),
@@ -92,8 +76,7 @@ export function defineBuiltin(def: BuiltinDef): BlockDef {
       return iterate && !ctx.iterated ? `list(${text})` : text;
     },
     notation: (block) => {
-      // An optional parameter is written only when its argument is given.
-      const given = def.params.filter((param, i) => !param.optional || i < block.args.length);
+      const given = givenParams(def.params, block.args.length);
       return `${def.name}(${given.map((param) => `{${param.name}}`).join(", ")})`;
     },
   });

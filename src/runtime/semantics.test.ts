@@ -118,6 +118,12 @@ describe("values and the run", () => {
     ]);
     const result = runAll(made.program, made.inputs);
     expect(varData(result, "xs")).toEqual([9]);
+    // A method changes the list itself, so every name that holds the list sees the change.
+    const appended = createProgramWithInputs({ xs: [1] }, [
+      assign("ys", v("xs")),
+      exprStmt(ast.method(v("ys"), "append", num(2))),
+    ]);
+    expect(varData(runAll(appended.program, appended.inputs), "xs")).toEqual([1, 2]);
     // A list built by a block is a reference too, and its item reads the list as it is now.
     const built = runAll(
       program([

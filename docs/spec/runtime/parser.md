@@ -92,6 +92,12 @@ The parser resolves `a.b(...)` to one of two things:
 
 An `a.b(...)` that is neither gives `E_UNKNOWN_CALL`.
 
+`findMethodWithoutReceiver(text)` reads a text that starts as `.b(`, a
+call of the method `b` with no receiver, and gives `b`'s registry key,
+`method:b`. It gives none for any other text, or when no method is named
+`b`. The block editor reads it for the label of a method statement whose
+receiver isn't written yet (`blocks.md`, Methods).
+
 ## Reading before a caret
 
 This section states what the parser reads in the text before a caret,
