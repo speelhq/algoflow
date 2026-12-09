@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  createNum,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -77,6 +78,78 @@ test("a text's two spaces stay in the narration and in Variables", async ({ page
     useInnerText: true,
   });
   await expect(page.getByTestId("variables")).toHaveText(/^s ← "a {2}b"$/, { useInnerText: true });
+});
+
+test("Variables writes each variable on one row and opens a list's items one level at a time", async ({
+  page,
+}) => {
+  const id = "play-variables001";
+  const grid = {
+    id: "var-asgn-001",
+    type: "assign",
+    target: { id: "var-targ-001", type: "var", name: "grid" },
+    value: {
+      id: "var-list-001",
+      type: "list",
+      items: [
+        {
+          id: "var-list-002",
+          type: "list",
+          items: [createNum("var-num0-001", 1), createNum("var-num0-002", 9)],
+        },
+        {
+          id: "var-list-003",
+          type: "list",
+          items: [createNum("var-num0-003", 3), createNum("var-num0-004", 4)],
+        },
+      ],
+    },
+  };
+  const n = {
+    id: "var-asgn-002",
+    type: "assign",
+    target: { id: "var-targ-002", type: "var", name: "n" },
+    value: createNum("var-num0-005", 2),
+  };
+  await seedProgram(page, id, { ...createStoredProgram([grid, n]), title: "Grid" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  const variables = page.getByTestId("variables");
+  await expect(variables.getByTestId("variable-row")).toHaveText([
+    "grid ← [[1, 9], [3, 4]]",
+    "n ← 2",
+  ]);
+  await expect(variables.getByTestId("item-line")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Show the items of grid", exact: true }).click();
+  await expect(variables.getByRole("listitem")).toHaveText([
+    "grid ← [[1, 9], [3, 4]]",
+    "0: [1, 9]",
+    "1: [3, 4]",
+    "n ← 2",
+  ]);
+  await page.getByRole("button", { name: "Show the items of grid[1]", exact: true }).click();
+  await expect(variables.getByRole("listitem")).toHaveText([
+    "grid ← [[1, 9], [3, 4]]",
+    "0: [1, 9]",
+    "1: [3, 4]",
+    "0: 3",
+    "1: 4",
+    "n ← 2",
+  ]);
+  await expect(page.getByRole("button", { name: "Show the items of grid[1]" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+
+  // The rows stay open on another run, until the learner closes them.
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await expect(variables.getByTestId("item-line")).toHaveCount(4);
+  await page.getByRole("button", { name: "Show the items of grid", exact: true }).click();
+  await expect(variables.getByRole("listitem")).toHaveText(["grid ← [[1, 9], [3, 4]]", "n ← 2"]);
 });
 
 test("Delete asks first and then removes the program", async ({ page }) => {
