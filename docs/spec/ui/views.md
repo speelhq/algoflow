@@ -1,14 +1,17 @@
 # Views
 
-A view is the rendering of one variable in the `Result` tab
-(`pages.md`, Panel, Result tab). This file states how the tab chooses a view,
-what the object graph draws, how a view shows what the current step
-read and wrote, how the tab draws views, and which views the learner
-may switch a list to.
+A view is the rendering of one variable's value. This file states how a
+view is chosen, what the object graph draws, how a view shows what the
+current step read and wrote, how a view draws each step, and which views
+the learner may switch a list to.
 
 ## Choosing a view
 
-The `Result` tab chooses one view per variable by its value:
+`Variables` in the `Result` tab writes every value as `pages.md`,
+Values on one line, states, and draws none of the views below
+(`pages.md`, Panel, Result tab).
+
+Each variable has one view, chosen by its value:
 
 | Value                       | View                                       |
 | --------------------------- | ------------------------------------------ |
@@ -23,8 +26,8 @@ The `Result` tab chooses one view per variable by its value:
 Inline text is a value written on one line (`pages.md`, Values on one
 line).
 
-The tab draws a list as cards, not as bars, although bars are the
-usual picture of sorting, because every problem needs the numbers
+A list's view draws its items as cards, not as bars, although bars are
+the usual picture of sorting, because every problem needs the numbers
 themselves, and no list of the curriculum holds more than 40 values.
 For example: a problem compares `9 > 7`, tests evenness, or reads `dp`
 values.
@@ -35,9 +38,9 @@ override.
 
 ## Object graph
 
-When any variable of the shown frame references an object, the tab also
-draws one graph of every object reachable from the frame. The graph
-holds:
+When any variable of the shown frame references an object, the object
+graph draws every object reachable from the frame, outside the `Result`
+tab. The graph holds:
 
 - one card per object, with its class name and its scalar attributes
 - one edge per attribute or list item whose value is a reference
@@ -60,7 +63,7 @@ chooses:
 A ref that the step both reads and writes is orange, because the write
 is what the step leaves behind. For example: the two items of a swap.
 
-The tab shows a changed card by the step's events:
+The cards view shows a changed card by the step's events:
 
 - writes that move values between places of one list, each carrying in
   `from` the place its value stood before (`interpreter.md`, Events,
@@ -77,7 +80,7 @@ The tab shows a changed card by the step's events:
 
 ## Drawing
 
-This section states how the tab draws each step's views.
+This section states how a view draws each step.
 
 The cards view (Choosing a view) draws one card per item, each as wide
 as its value's inline text, in rows that wrap at the panel's width, with
@@ -85,11 +88,11 @@ the item's index under its card. One row that scrolls sideways was rejected,
 because it would hide the items that a step reads or writes past the
 panel's edge.
 
-The tab draws a list's cards with CSS transforms, each card keyed by the
-item it holds: an `insert` gives its card a new key, a `remove` drops its
-card's key, and every other card keeps its key. Keying the cards by index
-was rejected, because after an insertion each card after it would show
-another value in place instead of sliding.
+The cards view draws a list's cards with CSS transforms, each card keyed
+by the item it holds: an `insert` gives its card a new key, a `remove`
+drops its card's key, and every other card keeps its key. Keying the
+cards by index was rejected, because after an insertion each card after
+it would show another value in place instead of sliding.
 
 The tab re-renders only the variables that the current step changed.
 
