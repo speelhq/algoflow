@@ -127,11 +127,11 @@ The Problem page, during a run, looks like this:
 │ Step                │                └─────────────────────────────┘ │
 │  3 % 15 == 0 ? No   │                 ● Start                        │
 │ Variables           │                 Input n ← 15 ▾                 │
-│  n ← 15   i ← 3     │                 ◇ next in range(1, n + 1) ✓    │
-│ Output   Expected   │                  │ Yes                         │
-│  1        1         │                 i ← next                       │
-│  2        2         │                 ◇ i % 15 == 0 ✗                │
-│           Fizz      ├────────────────────────────────────────────────┤
+│  n ← 15             │                 ◇ next in range(1, n + 1) ✓    │
+│  i ← 3              │                  │ Yes                         │
+│ Output   Expected   │                 i ← next                       │
+│  1        1         │                 ◇ i % 15 == 0 ✗                │
+│  2        2         ├────────────────────────────────────────────────┤
 │                     │ ▾ main                              −  100%  + │
 └─────────────────────┴────────────────────────────────────────────────┘
 ```
@@ -372,12 +372,64 @@ The `Result` tab shows one case. In run mode, it holds, from the top:
   beside it on a Problem page
 - the narration (`run.md`, Narration), under the label `Step`
 - `Variables`: the variables of the shown frame (`run.md`, Call stack),
-  with one view each (`views.md`)
+  one row each
 - the verdict (`challenges.md`, Judging), over `Output`, the lines
   printed so far, and `Expected`
 
 The narration stands above `Variables`, because it names the values that
 `Variables` shows.
+
+`Variables` gives each variable one row, which writes the variable with
+its value on one line, whatever the value holds (Values on one line).
+
+The row of a list, a dict, or an object starts with a toggle that opens
+the value's items under the row, one line each:
+
+- a list's item as `index: value`
+- a dict's entry as `key: value`
+- an object's attribute as `name: value`
+
+An item that is itself a list, a dict, or an object starts with a toggle
+of its own, so the learner opens a nested value one level at a time. A
+row opens its items because it is cut at the panel's edge (Values on one
+line), so the learner opens it to read every item.
+
+A list or a dict with no items has no toggle, because it has nothing to
+open.
+
+A list of more than 100 items opens into ranges of its items instead of
+one line per item. A range's line writes the indexes it holds, such as
+`[0 … 99]`, and opens as a row does. Each range holds 100 items, or
+100 ranges of 100 for a list of more than 10,000 items, and so on, so no
+opened line holds more than 100 lines under it. One line per item was
+rejected, because a list of thousands of items would push the rows
+under it and `Output` out of sight. Chrome DevTools and the debugger of
+VS Code open a long array the same way, so a learner meets the same form
+there.
+
+An opened line stays open across steps, frames, and runs until the
+learner closes it, because the learner opens it to follow its items
+while the run goes on, and a line that closed at every run would have to
+be opened again. The page keeps each opened line by its routine, its
+variable, and the index or key of each item that leads to it, and it
+closes every line when it opens another program.
+
+A loop's variable has a row only while the run is inside its loop, from
+the loop's first take to the check that ends the loop, because no
+statement elsewhere can read it (`language.md`, Scope, Visibility).
+Keeping the row after the loop, as Python keeps the variable, was
+rejected, because the row would then show the value of whichever loop of
+that name ran last.
+
+Each step highlights (`views.md`, Highlight), for each place that it
+read or wrote, the innermost line of `Variables` that shows the place:
+the item's own line while the rows around it are open, or else the
+innermost closed line around it. A highlight moves no line and opens no
+row. A variable's own row is highlighted only when the step assigns the
+variable, because reading a variable emits no event (`interpreter.md`,
+Events, `read`). Highlighting each value that differs from the step
+before was rejected, because a step that only compares items would then
+highlight nothing.
 
 In build mode, the tab holds the case selector with `Submit`, and
 `Output` beside `Expected`. `Step` and `Variables` show only in run mode,
@@ -752,28 +804,69 @@ Such a value stands in an Input chart node, a case label, the case menu,
 
 - a number as Python's `str()` writes it: `3`, `2.0`
 - `True`, `False`, `None`
-- a text in quotes
+- a text in double quotes: `"Fizz"`
 - a list as `[1, "a"]`
 - a dict as `{"a": 1, 3: 2}`
+- an object as its class name and its attributes:
+  `Node(val=1, next=Node(...))`
 
 A list's and a dict's items are written by the same rule and separated
 by `, `.
 
+A text is written as the emitter writes a text literal, its escapes
+included (`emitter.md`, Literals), so a text that holds a line break
+stays on one line, and a quote inside a text doesn't hide where the text
+ends. Python's `repr()` was rejected, because it writes single quotes,
+which the chart and a value line don't write. For example:
+`"say \"hi\"\n"`.
+
+An object is written as its class name and its attributes in their
+order, each as `name=value`, and every object within its attributes is
+written as its class name and `(...)`, so a value stays short and a chain
+of objects that refer to each other still ends. Python's own form, such
+as `<__main__.Node object at 0x7f3a>`, was rejected, because it shows no
+attribute.
+
 Every place that writes a value on one line keeps each space of a text,
 so a text that holds two spaces in a row reads the same in each of them.
 
-A list of more than six items is written as its first six items and
-`...`, as Python's `reprlib.repr()` writes it. For example:
-`[4, 9, 2, 7, 1, 8, ...]`. Each list inside a list follows the same rule.
-A summary such as `length 25` was rejected, because the first items tell
-a learner which case a value is, and the learner meets the same form in
-Python.
+Every place writes the whole value, every item of a list included, so
+one value reads the same in each place:
 
-`Example` writes the whole value, because its lines wrap.
+- `Example`, `Cases used by Submit`, the narration, and a `Result` row
+  wrap a long value onto more lines.
+- An Input chart node grows with its value, as a chart node grows with
+  its text.
+- A row of `Variables`, the case selector, the case menu, and a case
+  chip each hold one line, and cut a value that doesn't fit at their
+  edge.
 
-A variable shown with its value or its view (`views.md`) in
-`Variables`, a `Result` row, a case label, the case menu, an Input
-chart node, or `Example` is written as an assignment writes it. For
+A cut value ends in `…` and its closing `]`, `}`, `"`, or `)`, so the
+line still shows where the value ends and that `…` stands for the rest
+of it. For example: `is_prime ← [False, False, True…]`.
+
+A case label of several values cuts its longest values first, each to
+the same length, and keeps every value's name, because the value that
+the cut would hide can be the one that tells two cases apart. For
+example: `nums ← [4, 9, 2…], target ← 7`.
+
+These were rejected:
+
+- a list's first six items and `...`, as Python's `reprlib.repr()`
+  writes it, because the line would then hide items that fit, and a
+  value too long for its line would still need a cut at the edge
+- a summary such as `length 25`, because the first items tell a learner
+  which case a value is
+- wrapping a line of `Variables` or a case label, because the lines
+  under it would then move whenever its value grows or shrinks
+- `…` without the closing mark, because the line would then not show
+  that the hidden part lies inside the value
+- a case label cut at its end alone, because it would hide every value
+  after a long one
+
+A variable shown with its value in `Variables`, a `Result` row, a case
+label, the case menu, an Input chart node, or `Example` is written as an
+assignment writes it. For
 example: `n ← 15`.
 
 The variables of a case label and of the case menu are separated by
@@ -841,7 +934,8 @@ The end-to-end suite draws, in each locale:
   function, Playground, a Playground program, a branch whose condition
   has `and` and `or` in build mode, that branch's answer where a
   comparison decides it and where a comparison is never checked,
-  Modules, and Module
+  `Variables` with each variable on one row, with a row cut at the
+  panel's edge, and with a list's row open, Modules, and Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while
