@@ -143,6 +143,8 @@ can produce, and the learner fixes each of those on its node. Some faults
 can only come from editing the file by hand:
 
 - a block of an unknown type
+- a block of the other shape, such as a statement where an expression
+  belongs
 - an input of an unknown kind
 - a missing field
 - a field that the block's definition wouldn't make

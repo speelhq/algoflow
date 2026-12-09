@@ -129,14 +129,20 @@ function checkExpr(value: unknown, path: string): void {
   if (!isRecord(value)) throw new MigrateError(path, "expected an expression");
   expectNodeId(value.id, `${path}.id`);
   const type = expectString(value.type, `${path}.type`);
-  if (!hasBlockDef(registryKey(value as unknown as Expr))) {
+  const key = registryKey(value as unknown as Expr);
+  if (!hasBlockDef(key)) {
     throw new MigrateError(`${path}.type`, `unknown type "${type}"`);
+  }
+  // A statement's definition gives it no value, so no edit puts one in an expression slot
+  // (`language.md`, Data, Faults that `migrate()` rejects).
+  if (getBlockDef(key).shape !== "expr") {
+    throw new MigrateError(`${path}.type`, "expected an expression, not a statement");
   }
   checkFields(value, path);
   // No edit leaves an expression's name holding nothing, and nothing would show the fault, because
   // a field and a chart node write it as no text (`language.md`, Data, Faults that `migrate()`
   // rejects).
-  const nothing = getBlockDef(registryKey(value as unknown as Expr)).slots.find(
+  const nothing = getBlockDef(key).slots.find(
     (slot) => slot.role === "name" && value[slot.name] === "",
   );
   if (nothing) throw new MigrateError(`${path}.${nothing.name}`, "expected the slot filled");

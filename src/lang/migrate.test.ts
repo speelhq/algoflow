@@ -6,8 +6,23 @@ import { emit } from "@/python/emit";
 import { MigrateError, migrate } from "./migrate";
 import type { Expr, Stmt } from "./types";
 
-const { assign, print, num, float, str, bool, not, bin, v, each, range, eachTo, ret, program } =
-  ast;
+const {
+  assign,
+  print,
+  num,
+  float,
+  str,
+  bool,
+  not,
+  bin,
+  v,
+  each,
+  range,
+  eachTo,
+  ret,
+  program,
+  if_,
+} = ast;
 
 function json(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
@@ -97,6 +112,32 @@ describe("migrate", () => {
     const stmt = (keyed.main as Array<Record<string, unknown>>)[0]!;
     stmt.value = { id: "k0000000000k", type: "key", dict: v("d"), key: str("a") };
     expect(() => migrate(keyed)).toThrow(/^main\[0\]\.value\.type: unknown type "key"/);
+  });
+
+  it("refuses a statement where an expression belongs, at its path", () => {
+    // A slot of a statement that holds a block of the other shape: `print(break)`.
+    const held = (of: unknown) => {
+      const stored = asStored(program([print(num(1))]));
+      (stored.main as Array<Record<string, unknown>>)[0]!.args = [json(of)];
+      return () => migrate(stored);
+    };
+    expect(held(ast.brk())).toThrow(
+      /^main\[0\]\.args\[0\]\.type: expected an expression, not a statement/,
+    );
+    expect(held(if_(bool(true), []))).toThrow(/^main\[0\]\.args\[0\]\.type/);
+    // A statement in an expression slot is refused before its regions are read, so a `then` that is
+    // no list is never reached.
+    const badRegion = { id: "i0000000000i", type: "if", cond: bool(true), then: "x", else: [] };
+    expect(held(badRegion)).toThrow(/^main\[0\]\.args\[0\]\.type/);
+    const target = asStored(program([assign("x", num(1))]));
+    (target.main as Array<Record<string, unknown>>)[0]!.target = json(ast.cont());
+    expect(() => migrate(target)).toThrow(
+      /^main\[0\]\.target\.type: expected an expression, not a statement/,
+    );
+    // A block of the slot's own shape still imports.
+    expect(held(num(1))).not.toThrow();
+    expect(held(bin("+", num(1), num(2)))).not.toThrow();
+    expect(held(ast.call("abs", num(1)))).not.toThrow();
   });
 
   it("refuses an expression that is no target in a target slot, which no edit makes", () => {
