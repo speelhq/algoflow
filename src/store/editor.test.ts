@@ -44,6 +44,15 @@ describe("the selection", () => {
     expect(useEditor.getState().ledDiagnostic).toBeNull();
   });
 
+  it("opens a line of Variables, and closes it on a second toggle or with every line", () => {
+    useEditor.getState().toggleLine("nums");
+    useEditor.getState().toggleLine("grid");
+    useEditor.getState().toggleLine("nums");
+    expect([...useEditor.getState().openLines]).toEqual(["grid"]);
+    useEditor.getState().closeLines();
+    expect(useEditor.getState().openLines.size).toBe(0);
+  });
+
   it("clears when an edit or an undo removes the selected statement", () => {
     useProgram.setState({ program: program([shown], { functions: [fn] }) });
     useEditor.getState().select(body.id);

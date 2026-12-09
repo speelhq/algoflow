@@ -143,6 +143,9 @@
     "case": "Case",
     "step": "Step",
     "variables": "Variables",
+    "items": {
+      "label": "Show the items of {name}"
+    },
     "output": "Output",
     "expected": "Expected",
     "casePassed": "This case passes",
