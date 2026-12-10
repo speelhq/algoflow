@@ -34,7 +34,7 @@ export type BlockDef = {
 
   python(block: Stmt | Expr, ctx: EmitContext): PyLine[] | string; // `emitter.md`: stmt → lines, expr → text
   notation(block: Stmt | Expr): string; // Notation
-  lines?: EditorLine[]; // a statement's: the block editor's lines (Editor lines)
+  lines?: EditorLine[]; // a statement's, or a method's that declares `statement`: the block editor's lines (Editor lines)
   fieldsError?(fields: Readonly<Record<string, unknown>>): FieldFault | undefined; // `language.md`, Data
   text?(block: Stmt | Expr, slot: string): string; // Notation
   yields?(block: Expr, findKind: (e: Expr) => Kind | undefined): Kind | undefined; // Kinds
@@ -59,7 +59,7 @@ export type Callee = {
   family: "builtin" | "function" | "class" | "method"; // builtin, method: arity from `params`
 };
 export type Slot = // Slots
-  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
+  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true; kind?: Kind } // hint: the word that a statement's slot shows while it holds no text (Slots); kind: the kind of a receiver (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
   | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
@@ -107,9 +107,15 @@ value of `return` (`editor.md`, Block editor).
 Every other `expr` slot, and every `target` slot, always holds an
 expression.
 
-Every `expr`, `target`, and `exprs` slot of a statement declares `hint`,
-the word written in place of the slot while it holds no text, and no
+Every `expr`, `target`, and `exprs` slot of a statement, and the `obj`
+slot of a method that declares `statement` (Methods), declares `hint`,
+the word written in place of the slot while it holds no text. No other
 slot of an expression declares one (Notation, Drawing).
+
+`kind` marks the `obj` slot of a method that declares `statement` with
+the kind that the method is `on`, such as `list`, and its `hint` is the
+same word. The slot is a receiver, whose value line offers the variables
+that can take the method (`editor.md`, Value list, Receivers).
 
 No statement has a `name` slot, because a statement names a variable in a
 `target` slot, as Python's assignment and `for` do. A `name` slot of a
@@ -152,8 +158,9 @@ parameters. `E_ARITY` gives as `expected`:
   few arguments
 - the number of parameters, when a call passes too many
 
-A builtin's `create()` gives it one empty argument per parameter not
-marked `optional`.
+A builtin's or a method's `create()` gives it one empty argument per
+parameter not marked `optional`, and a method's `create()` gives it an
+empty `obj`.
 
 An optional parameter is marked by `optional`, not in its name, because
 wherever code looks a parameter up by the name that its notation writes,
@@ -177,7 +184,8 @@ provides the same keys:
 - `block.<key>.label`: the block definition's name in the block menu and
   the value list
 - `block.<key>.help`: its help
-- `block.<key>.slot.<slot>`: the name of each slot of a statement that
+- `block.<key>.slot.<slot>`: the name of each slot of a statement, and
+  of each slot and parameter of a method that declares `statement`, that
   the editor shows as a field, which labels the field for assistive
   technology (`editor.md`, Block editor). For example,
   `block.assign.slot.target` is `variable`, and `block.assign.slot.value`
@@ -216,11 +224,14 @@ each `expr`, `target`, and `exprs` slot, in the order of the slots
 | `print`    | basic    | args                   | `values`                    | `print({args})`                                | `print(<a>, <b>)`                                                                        |
 | `return`   | function | value?                 | `value`                     | `return {value}`, drawn `return` with no value | `return <value>` / `return`                                                              |
 | `expr`     | basic    | expr                   | `call`                      | `{expr}`                                       | `<expr>`                                                                                 |
-| `swap`     | list     | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                                    |
-| `delete`   | list     | target                 | `item`                      | `del {target}`                                 | `del <target>`                                                                           |
+| `swap`     | basic    | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                                    |
 
 `if` writes its `else` region as `elif` where `emitter.md`, Block
 definitions, says, and as `else:` otherwise.
+
+`swap` is in `basic` beside `assign`, rather than in `list`, because it
+exchanges the values of two places, variables as well as items, as an
+assignment stores a value into one.
 
 `each` is the loop over values, as Python's `for`. Its `menu` offers it
 as two entries:
@@ -320,21 +331,21 @@ alias, and the emitter adds `import <module>` (`emitter.md`).
 
 The methods:
 
-| name     | on   | category | used as | args       | notation                                      | Python                           |
-| -------- | ---- | -------- | ------- | ---------- | --------------------------------------------- | -------------------------------- |
-| `append` | list | `list`   | stmt    | x          | `{obj}.append({x})`                           | `<obj>.append(<x>)`              |
-| `insert` | list | `list`   | stmt    | i, x       | `{obj}.insert({i}, {x})`                      | `<obj>.insert(<i>, <x>)`         |
-| `pop`    | list | `list`   | expr    | i?         | `{obj}.pop()` / `{obj}.pop({i})`              | `<obj>.pop()` / `<obj>.pop(<i>)` |
-| `copy`   | list | `list`   | expr    |            | `{obj}.copy()`                                | `<obj>.copy()`                   |
-| `sort`   | list | `list`   | stmt    |            | `{obj}.sort()`                                | `<obj>.sort()`                   |
-| `get`    | dict | `dict`   | expr    | k, default | `{obj}.get({k}, {default})`                   | `<obj>.get(<k>, <default>)`      |
-| `keys`   | dict | `dict`   | expr    |            | `{obj}.keys()`                                | `list(<obj>.keys())`             |
+| name     | on   | category | used as    | args            | notation                                      | Python                                         |
+| -------- | ---- | -------- | ---------- | --------------- | --------------------------------------------- | ---------------------------------------------- |
+| `append` | list | `list`   | stmt       | value           | `{obj}.append({value})`                       | `<obj>.append(<value>)`                        |
+| `insert` | list | `list`   | stmt       | position, value | `{obj}.insert({position}, {value})`           | `<obj>.insert(<position>, <value>)`            |
+| `pop`    | list | `list`   | stmt, expr | position?       | `{obj}.pop()` / `{obj}.pop({position})`       | `<obj>.pop()` / `<obj>.pop(<position>)`        |
+| `copy`   | list | `list`   | expr       |                 | `{obj}.copy()`                                | `<obj>.copy()`                                 |
+| `sort`   | list | `list`   | stmt       |                 | `{obj}.sort()`                                | `<obj>.sort()`                                 |
+| `get`    | dict | `dict`   | expr       | k, default      | `{obj}.get({k}, {default})`                   | `<obj>.get(<k>, <default>)`                    |
+| `keys`   | dict | `dict`   | expr       |                 | `{obj}.keys()`                                | `list(<obj>.keys())`                           |
 
 Every method block definition has `shape: "expr"`, and its receiver is
 the `method` expression's `obj` slot, which binds as an atom (Notation,
 The form of an expression), as `index`'s `list` does.
 
-A method used as `stmt` (`append`, `insert`, `sort`) declares
+A method used as `stmt` (`append`, `insert`, `pop`, `sort`) declares
 `statement: true`. The block menu lists such a block definition among the
 statements of its category, and its entry inserts an `expr` statement
 that wraps the block that `create()` gives, as an entry of a program's
@@ -343,12 +354,38 @@ Block menu). Giving a method statement `shape: "stmt"` was rejected,
 because every reader of `shape`, such as the chart's notation and
 `migrate()`, would then take the method expression for a statement.
 
+The block menu labels the method statements by what each does to the
+list:
+
+| name     | label                     |
+| -------- | ------------------------- |
+| `append` | Add an item at the end    |
+| `insert` | Add an item at a position |
+| `pop`    | Remove an item            |
+| `sort`   | Sort a list               |
+
+The two ways to add share the verb `Add` and differ by where the item
+goes, because a learner chooses a step by what it does to the list.
+Naming one `Insert`, after its method, was rejected, because the row
+already writes the method beside the label (`editor.md`, Block menu).
+
+`pop` is also an expression, which the value list offers after a list as
+its entry `take` (Value list entries), because taking out an item to use
+it gives a value. One block definition serves both, because they are
+one method of Python.
+
 The `expr` block definition itself is `hidden`, so the block menu offers
 it only as those method statements and as calls. An `expr` statement
 shows the label and the help of the block definition of the expression
 it wraps, in the block editor and in the names of its fields (`editor.md`,
 Block editor), because the label of the hidden `expr` block definition
 names no block that a learner chose.
+
+An `expr` statement shows the lines of the block definition of the
+expression it wraps when that block definition declares `lines` (Editor
+lines), and its own line otherwise. For example: a call of a function
+reads `Call  greet(name)`, and an `insert` reads
+`Add  list.insert(position, value)`.
 
 ## Classes
 
@@ -479,8 +516,8 @@ For example: `nums[j] ↔ nums[j + 1]`.
 A builtin and a method are written as calls, named as Python names them.
 A builtin is written without its module. For example: `randint`.
 
-`print`, `return`, `break`, `continue`, and `del` are written as Python
-writes them.
+`print`, `return`, `break`, and `continue` are written as Python writes
+them.
 
 The `Python` tab writes Python (`emitter.md`), where `←` becomes `=`.
 
@@ -502,14 +539,16 @@ A hint is gray and never bold, so it never reads as a variable.
 
 A slot's hint is:
 
-- for a slot of a statement: its `hint` (Statements)
-- for an argument of a call of the program's or a module's function: the
-  parameter's name
+- for a slot of a statement, or the `obj` slot of a method that
+  declares `statement`: its `hint` (Statements; Methods)
+- for an argument of a call of the program's or a module's function, or
+  of a method that declares `statement`: the parameter's name
 - for any other slot of an expression: `value`
 
 For example: an assignment whose value is an empty slot is drawn
-`total ← value`, and the explanation line writes `dp[value]`, not
-`dp[position]`.
+`total ← value`, an `insert` just inserted is drawn
+`list.insert(position, value)`, and the explanation line writes
+`dp[value]`, not `dp[position]`.
 
 An expression's slot is written as `value` rather than as a name of its
 own, because the operation's name stands beside it wherever it is
@@ -574,23 +613,27 @@ The chart draws the check as it draws every diamond's condition
 
 ## Editor lines
 
-A statement block definition declares `lines`, the lines of the block
-editor below its caption line (`editor.md`, Block editor). Each line is a
-label and a notation with `{slot}` placeholders. The label is a catalog
-key under `block.<key>.` (Catalog keys): `label`, the block definition's
-own label, or `line.<line>`, a label of the line's own.
+A statement block definition, and a method that declares `statement`,
+declares `lines`, the lines of the block editor below its caption line
+(`editor.md`, Block editor). Each line is a label and a notation with a
+placeholder for each slot, or for each parameter of a method. The label
+is a catalog key under `block.<key>.` (Catalog keys): `label`, the block
+definition's own label, or `line.<line>`, a label of the line's own.
 
-| key       | label            | text          | notation             |
-| --------- | ---------------- | ------------- | -------------------- |
-| `assign`  | `label`          | Assign        | `{target} ← {value}` |
-| `if`      | `line.condition` | Condition     | `{cond}`             |
-| `each`    | `label`          | For loop      | `{var} in {values}`  |
-| `while`   | `line.condition` | Condition     | `{cond}`             |
-| `print`   | `label`          | Print         | `{args}`             |
-| `return`  | `label`          | Return        | `{value}`            |
-| `expr`    | `label`          | Call          | `{expr}`             |
-| `swap`    | `label`          | Swap          | `{a} ↔ {b}`          |
-| `delete`  | `label`          | Delete        | `{target}`           |
+| key             | label            | text          | notation                            |
+| --------------- | ---------------- | ------------- | ----------------------------------- |
+| `assign`        | `label`          | Assign        | `{target} ← {value}`                |
+| `if`            | `line.condition` | Condition     | `{cond}`                            |
+| `each`          | `label`          | For loop      | `{var} in {values}`                 |
+| `while`         | `line.condition` | Condition     | `{cond}`                            |
+| `print`         | `label`          | Print         | `{args}`                            |
+| `return`        | `label`          | Return        | `{value}`                           |
+| `expr`          | `label`          | Call          | `{expr}`                            |
+| `swap`          | `label`          | Swap          | `{a} ↔ {b}`                         |
+| `method:append` | `line.add`       | Add           | `{obj}.append({value})`             |
+| `method:insert` | `line.add`       | Add           | `{obj}.insert({position}, {value})` |
+| `method:pop`    | `line.remove`    | Remove        | `{obj}.pop({position})`             |
+| `method:sort`   | `line.sort`      | Sort          | `{obj}.sort()`                      |
 
 `break` and `continue` declare no line, because they have no slot to
 fill.
@@ -605,6 +648,18 @@ gave it, and its values in a value line (`editor.md`, Block editor).
 Reading the lines from the block's notation was rejected, because the
 notation writes the keywords that a line leaves out, such as `print(` and
 `for`.
+
+A method's line writes its receiver and each parameter as fields, and
+the method's name and its brackets as text between them, as an
+assignment's line writes `←` between its fields. So the learner fills
+only the parts and can't type over the method's name. One field for the
+whole call, which held `.append()` with the caret before it, was
+rejected, because the learner then typed the list before a dot and moved
+into the brackets by hand.
+
+A method's line has a label of its own, the verb of its menu label
+(Methods), because a label such as `Add an item at a position` doesn't
+fit the column of labels (`editor.md`, Block editor).
 
 ## Value list entries
 
@@ -641,7 +696,7 @@ its own entries, because one block definition serves several groups:
 | `call:max`        |            | Larger of two           | calculate  | number, text         | `max` |
 | `call:min`        |            | Smaller of two          | calculate  | number, text         | `min` |
 | `index`           |            | Item at a position      | items      | list                 | `[`   |
-| `method:pop`      |            | Take the last item      | items      | list                 |       |
+| `method:pop`      | `take`     | Take the last item      | items      | list                 |       |
 | `call:len`        |            | Number of items         | items      | list, text, dict     | `len` |
 | `call:sum`        |            | Sum                     | items      | list                 | `sum` |
 | `method:copy`     |            | Copy of the list        | items      | list                 |       |
@@ -664,6 +719,10 @@ learner who has never programmed reads. A label that repeats the entry's
 form, such as `len`, was rejected, because the row already writes the
 form beside the label (`editor.md`, Value list). For example: `Add`,
 `Number of items`.
+
+`method:pop`'s entry has a name of its own, `take`, because the block
+definition's own label names the statement that the block menu inserts
+(Methods).
 
 `binop` entries preset `op`, and `bool` entries preset `value`. `list`'s
 `empty` presets no item, so a list with items is named by the block
