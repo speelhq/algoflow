@@ -130,6 +130,7 @@ export type Event =
   | { type: "write"; nodeId: NodeId; ref: Ref; value: Value; from?: Ref } // `from`: `swap`, `sort`
   | { type: "insert"; nodeId: NodeId; ref: Ref; value: Value } // `ref`: the new item's place
   | { type: "remove"; nodeId: NodeId; ref: Ref; value: Value } // `ref`: the removed item's place, `value`: its value
+  | { type: "sort"; nodeId: NodeId; heap: HeapId } // `heap`: the sorted list
   | { type: "compare"; nodeId: NodeId; result: boolean }
   | { type: "next"; nodeId: NodeId; value?: Value } // `value`: absent when none is left
   | { type: "call"; nodeId: NodeId; fn: Name; args: Value[] }
@@ -158,8 +159,8 @@ A visit emits its events in this order:
 1. its `visit`
 2. the events of its expressions: `read`, `compare`, and `call` with its
    `return`
-3. the events of its effect: `write`, `insert`, `remove`, `print`, or
-   `next`
+3. the events of its effect: `write`, `insert`, `remove`, `sort`,
+   `print`, or `next`
 
 A `swap` emits the events of its two places in Python's order
 (`language.md`, Semantics, Lists):
@@ -200,15 +201,15 @@ Highlight). Of equal values, a `sort` moves each to its place in the
 order Python's stable sort keeps them, so `from` names one place for each
 write.
 
-A `sort` emits no event of its own, because it only moves values between
-places that already exist, which a `write` with `from` records as it does
-for a `swap`.
+A `sort` emits its `write` events, then a `sort` with its list, so the
+narration names the step as the learner chose it, however many values
+it moved (`run.md`, Narration).
 
 ### `insert` and `remove`
 
 `append` and `insert` emit an `insert`, whose `ref` is the new item's
-place and whose `value` is its value. `pop` and `delete` emit a `remove`,
-whose `ref` is the place the item leaves and whose `value` is the item.
+place and whose `value` is its value. `pop` emits a `remove`, whose
+`ref` is the place the item leaves and whose `value` is the item.
 In a list, the items after that place move one place on, and no event
 records them, because the `insert` or the `remove` already says that
 they move.

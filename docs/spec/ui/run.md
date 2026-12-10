@@ -293,14 +293,23 @@ and the notation of its chart node, such as `Running break`.
 | `next` | the check's question and answer (Conditions) |
 | `write` | `i is now 3`; for a loop's take, `Pass 3: i is 3`, with the number of the loop's passes since it was entered (`interpreter.md`, Published state, `pass`) |
 | the last two events, when they are two `write` events that exchange their places, each carrying in `from` the place the other writes | `Swapped nums[1] and nums[2]` |
-| the last events, when they are three or more `write` events that move values between places of one list (`views.md`, Highlight) | `Reordered nums` |
+| the last two events, when they are a `remove` and then a `write` of the value that it removed | `last is now 2, taken from nums[1]` |
 | `insert` | `Added 5 at nums[3]` |
 | `remove` | `Removed 7 from nums[2]` |
+| `sort` | `Sorted nums` |
 | `print` | `Printed "Fizz"` |
 | `call` | `Calling f(2)` |
 | `return` | `f returned 4` |
 | the end of the run | `Finished in 124 steps`, the count of visible steps that the position bar shows |
 | an error | the message (`pages.md`, Messages) |
+
+The row `sort` narrates a sort by the step that the learner chose.
+Narrating it by its writes was rejected, because two writes then read as
+a swap that the learner never wrote, and a list already in order wrote
+nothing, so its step read as `Running nums.sort()`.
+
+The sentence of a value taken with `pop` says where the value came from,
+because `last is now 2` alone doesn't say that the list lost it.
 
 The narration describes what the chart node did, and the `Result` tab
 highlights every place that the step read or wrote (`views.md`,

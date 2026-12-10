@@ -229,7 +229,6 @@ A statement is one of these types:
 type S = { id: NodeId; caption?: string }; // Captions
 export type Stmt =
   | (S & { type: "assign"; target: Expr; value: Expr })
-  | (S & { type: "delete"; target: Expr })
   | (S & { type: "if"; cond: Expr; then: Stmt[]; else: Stmt[] })
   | (S & { type: "each"; var: Expr; values: Expr; body: Stmt[] })
   | (S & { type: "while"; cond: Expr; body: Stmt[] })
@@ -650,8 +649,7 @@ ran last.
 
 A `target` slot that `binds` (`blocks.md`, The block definition) declares
 the variable that its target names, and it doesn't read that variable.
-The slots of `assign` and `each` bind; `delete`'s and `swap`'s slots
-don't.
+The slots of `assign` and `each` bind; `swap`'s slots don't.
 
 Two kinds of target read their expressions before the value is stored:
 

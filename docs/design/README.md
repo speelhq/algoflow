@@ -38,6 +38,7 @@ The Design artifact holds these pages:
 | `Loops and steps`    | the loop over values, its check and take, and a step as one visit of a chart node |
 | `Touch`              | a long press that shows a block menu entry's help or an icon's name, and today's touch targets beside 44 px |
 | `Variables`          | `Variables` in the `Result` tab: one row per variable, a long row cut at the panel's edge, a list's items opened under its row, and the text that a step read or wrote lit |
+| `List methods`       | the list methods in the block menu, their lines in the block editor, and their steps in a run |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
@@ -157,3 +158,16 @@ Loops 5 replaces the For loop card of the design on the page
 | Variables 9 Only the text lit: a swap, nums open, the two items it wrote | `variables-highlight-write.png` | `pages.md`, Result tab; `views.md`, Highlight |
 | Variables 10 Only the text lit: a comparison, nums closed, the row that holds the items it read | `variables-highlight-closed.png` | `pages.md`, Result tab; `views.md`, Highlight |
 | Variables 11 Only the text lit: the sieve, a row cut at the panel's edge, an item written inside it | `variables-highlight.png` | `pages.md`, Result tab; `views.md`, Highlight |
+
+## List methods
+
+| Design                                                                    | Screenshot | Spec (`docs/spec/`) |
+| ------------------------------------------------------------------------- | ---------- | ------------------- |
+| List methods 1 Build: change a list from the + menu, take a value after a list |       | `editor.md`, Block menu; Value list; `blocks.md`, Methods; Value list entries |
+| List methods 2 Build: the method's line, each part a field                |            | `editor.md`, Block editor; Value list, Receivers; Explanation line; `blocks.md`, Editor lines |
+| List methods 3 Run: each method on the chart and in the narration         |            | `blocks.md`, Notation, Drawing; `run.md`, Narration; `interpreter.md`, Events |
+
+List methods 2 sets the editor's width, the padding of every field of the
+lines, and the explanation line's layout for every block, so it replaces
+those parts of the design on the page `Block editor lines` once it is
+built.
