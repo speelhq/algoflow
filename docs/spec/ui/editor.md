@@ -31,7 +31,8 @@ The menu groups the block definitions by category, in this order:
 loops before the block definitions of `List`.
 
 Each category keeps a fixed order, with `assign`, `print`, `if`, `each`,
-and `while` first in their categories.
+and `while` first in their categories, `swap` right after `assign`, and
+`append`, `insert`, `pop`, and `sort` in that order.
 
 An entry reads as its label followed by the notation of the block that
 it inserts, with every empty slot written as its hint (`blocks.md`,
@@ -65,8 +66,8 @@ Learner modules come before built-in ones.
 
 Choosing an entry inserts its block and opens the block editor on it. A
 slot of the block that holds an operation holds the text that a choice of
-that operation writes (Value list, Choosing). For example: a method
-statement holds `.append()`, and a call of a function holds `greet()`.
+that operation writes (Value list, Choosing). For example: a call of a
+function holds `greet()`.
 
 Expression block definitions aren't in this menu: value lines offer them
 (Value list).
@@ -106,13 +107,20 @@ every chart node and hide the statements above the one being built.
 
 The canvas draws the editor at 100 % whatever the chart's zoom.
 
+The editor is 28 rem wide (`w-md`), the narrowest of Tailwind's
+container widths that holds the longest line of any block with every
+hint showing, `insert`'s, so a hint never breaks a line. A width in px
+was rejected, because the editor's text, fields, and padding are sized
+in rem, and a px width would break the line again when a learner
+enlarges the browser's font size.
+
 While a value list is shown (Value list), the editor and its parts keep
 fixed heights:
 
 - The editor is 480 px high, or as high as the canvas less its margins
   when the canvas is lower.
-- The explanation line is four lines high, the height of the longest
-  help.
+- The explanation line is four lines high: one for the name of what it
+  explains and three for the longest help (Explanation line).
 - The value list takes the height that the editor's other parts leave,
   and it scrolls within that height.
 
@@ -183,10 +191,16 @@ name to give it.
 For example: a loop's line reads `For loop  i in range(1, n + 1)`, and
 its values are edited in place.
 
+A line longer than the editor breaks between two of its parts, never
+inside a field. For example: `remainders.insert(0, number % base)` puts
+its value on a second line.
+
 An optional `expr` slot's value line is drawn whether the slot holds a
 value or not, and the slot holds no value while the line has no text. An
 `exprs` slot's value line holds its values separated by commas, and the
-slot holds no item while the line has no text.
+slot holds no item while the line has no text. A method's optional
+parameter has a field in the same way, and the call passes no argument
+while the field has no text. For example: `stack.pop(optional)`.
 
 A field is a place in the editor where the learner types: a field of the
 lines, or the caption field. Each value line of the block's lines is one
@@ -194,6 +208,14 @@ field of the lines.
 
 Every field is drawn as the application's input (`Input`), and only the
 field that has the keyboard draws the selection color's border and ring.
+
+A field of the lines is at least as wide as its text, or as its hint
+while it has no text, with 0.5 rem (`px-2`) inside its border on each
+side, as a row of the value list has. The `Input`'s own 0.625 rem, with
+room for one more character, was rejected, because the space inside each
+field then outweighed the space between the line's parts, and the line
+no longer read as one statement, while the caret needs no room of its
+own.
 
 A loop's editor edits the values of a loop over values, or the condition
 of a `while`. A loop's check and take (`chart.md`, Shapes, Loops) change
@@ -525,7 +547,8 @@ Hovering a row highlights it.
 first, and from the first ↑ goes to the last. `Show all` is a row too:
 the highlight reaches it, and Enter or a click chooses it.
 
-A value list with no row reads `editor.noItems`, except inside a text.
+A value list with no row reads `editor.noItems`, except inside a text
+and in a receiver (Receivers).
 
 Each group's name says what the learner does with a value, not the block
 category. `Combine`, `Other`, `Totals`, `Order`, and `Functions` were
@@ -575,6 +598,31 @@ selection.
 
 A learner switches an operator by typing its keys, not by clicking it,
 because a click in a text field places the caret.
+
+### Receivers
+
+A receiver is a slot that declares `kind`: a method's `obj`
+(`blocks.md`, Slots). Where a value is expected in its value line, the
+value list holds only `Variables`: the visible variables of that kind,
+most recently assigned first, then those of no kind, each with its kind.
+For example: the list of an `insert` offers `evens` and `nums`, then a
+parameter.
+
+Offering every value there was rejected, because the receiver is a
+variable far more often than anything else, and a value of another kind,
+such as `True`, can't take the method.
+
+A receiver's value list ends with no `Show all`, because every row that
+it could hold is in it.
+
+Where no visible variable has that kind or no kind, the value list holds
+no row and reads `editor.noList`, which says to assign a list to a
+variable first. For example:
+`No variable holds a list here yet. Assign a list to one first, such as evens ← [].`
+
+In a receiver's line, Enter or a click that chooses a variable moves the
+keyboard to the next field, as in a target's line (Targets), so `evens`,
+Enter, and the value are typed in turn.
 
 ## Targets
 
@@ -726,6 +774,10 @@ list highlights or the caret is in:
 | a word that matches nothing | the closest name (Value line), or `editor.nothingLike` when none is close |
 | the editor itself (Block editor) | that Enter closes the editor and keeps the selection, that Esc closes it and clears the selection, and that the editor's `Delete`, or Enter and then Delete, removes the block (`editor.explain.editor`) |
 | anything else | the block definition's help (`block.<key>.help`) |
+
+The line writes the name of what it explains, such as an entry's name,
+on a line of its own above the rest. Writing the name beside the rest was
+rejected, because a long name left the help a narrow column beside it.
 
 Where several rows apply, the line shows the first of these, in this
 order:
