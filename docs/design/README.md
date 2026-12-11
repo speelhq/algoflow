@@ -38,6 +38,7 @@ The Design artifact holds these pages:
 | `Loops and steps`    | the loop over values, its check and take, and a step as one visit of a chart node |
 | `Touch`              | a long press that shows a block menu entry's help or an icon's name, and today's touch targets beside 44 px |
 | `List methods`       | the list methods in the block menu, their lines in the block editor, and their steps in a run |
+| `Block menu`         | each block menu row as the step that Python writes, then what it does; every row of the menu and of the value list; one heading style across the app |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
@@ -150,11 +151,23 @@ Loops 5 replaces the For loop card of the design on the page
 
 | Design                                                                    | Screenshot | Spec (`docs/spec/`) |
 | ------------------------------------------------------------------------- | ---------- | ------------------- |
-| List methods 1 Build: change a list from the + menu, take a value after a list |       | `editor.md`, Block menu; Value list; `blocks.md`, Methods; Value list entries |
+| List methods 1 Build: change a list from the block menu, take a value after a list |   | `editor.md`, Block menu; Value list; `blocks.md`, Methods; Value list entries |
 | List methods 2 Build: the method's line, each part a field                |            | `editor.md`, Block editor; Value list, Receivers; Explanation line; `blocks.md`, Editor lines |
 | List methods 3 Run: each method on the chart and in the narration         |            | `blocks.md`, Notation, Drawing; `run.md`, Narration; `interpreter.md`, Events |
 
-List methods 2 sets the editor's width, the padding of every field of the
-lines, and the explanation line's layout for every block, so it replaces
-those parts of the design on the page `Block editor lines` once it is
-built.
+List methods 2 sets the padding of every field of the lines and the
+explanation line's layout for every block, and Block menu 1 sets the
+editor's width and leaves every line without a label, so together they
+replace those parts of the design on the page `Block editor lines` once
+they are built.
+
+## Block menu
+
+| Design                                                                          | Screenshot | Spec (`docs/spec/`) |
+| ------------------------------------------------------------------------------- | ---------- | ------------------- |
+| Block menu 1 Build: each row is the step as Python writes it, then what it does |            | `editor.md`, Block menu; Block editor; `blocks.md`, Statements; Editor lines |
+| Block menu 2 Build: every row, today and proposed                               |            | `editor.md`, Block menu; Value list; Name list; `blocks.md`, Statements; Value list entries |
+| Block menu 3 Build: one heading style across the app                            |            | `pages.md`, Headings and lines; Problem tab; Result tab |
+
+Block menu 1 draws a new look of the block menu, so once it is built it
+takes the place of the designs 3 and 18 on the page `Screens`.
