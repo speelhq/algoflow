@@ -17,7 +17,7 @@ example: `call-abs.ts`, `method-append.ts`.
 export type BlockDef = {
   key: string;
   shape: "stmt" | "expr";
-  category: "basic" | "control" | "list" | "function" | "dict" | "class"; // in menu order (`editor.md`, Block menu)
+  category?: "output" | "variables" | "conditions" | "loops" | "lists" | "functions"; // the block menu's group of a statement that the menu lists, in menu order (`editor.md`, Block menu)
   slots: Slot[];
   params?: Param[]; // builtin and method parameters in order (argument counts below)
   aliases?: string[]; // Python spellings the parser accepts (`parser.md`), e.g. "random.randint"
@@ -34,7 +34,7 @@ export type BlockDef = {
 
   python(block: Stmt | Expr, ctx: EmitContext): PyLine[] | string; // `emitter.md`: stmt → lines, expr → text
   notation(block: Stmt | Expr): string; // Notation
-  lines?: EditorLine[]; // a statement's: the block editor's lines (Editor lines)
+  lines?: string[]; // a statement's, or a method's that declares `statement`: the block editor's lines, each a notation (Editor lines)
   fieldsError?(fields: Readonly<Record<string, unknown>>): FieldFault | undefined; // `language.md`, Data
   text?(block: Stmt | Expr, slot: string): string; // Notation
   yields?(block: Expr, findKind: (e: Expr) => Kind | undefined): Kind | undefined; // Kinds
@@ -50,7 +50,6 @@ export type BlockDef = {
     | { jump: "exit" | "next" | "end" }; // Flow
 };
 export type MenuEntry = { name: string; create(): Stmt }; // label and help: block.<key>.<name>.label / .help
-export type EditorLine = { label: "label" | `line.${string}`; notation: string }; // label: a catalog key under block.<key>. (Catalog keys)
 export type Param = { name: string; optional?: true }; // `name` as the notation writes it
 export type FieldFault = { field: string; message: string }; // a stored field no edit writes
 export type Callee = {
@@ -59,7 +58,7 @@ export type Callee = {
   family: "builtin" | "function" | "class" | "method"; // builtin, method: arity from `params`
 };
 export type Slot = // Slots
-  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
+  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true; kind?: Kind } // hint: the word that a statement's slot shows while it holds no text (Slots); kind: the kind of a receiver (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
   | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
@@ -107,9 +106,15 @@ value of `return` (`editor.md`, Block editor).
 Every other `expr` slot, and every `target` slot, always holds an
 expression.
 
-Every `expr`, `target`, and `exprs` slot of a statement declares `hint`,
-the word written in place of the slot while it holds no text, and no
+Every `expr`, `target`, and `exprs` slot of a statement, and the `obj`
+slot of a method that declares `statement` (Methods), declares `hint`,
+the word written in place of the slot while it holds no text. No other
 slot of an expression declares one (Notation, Drawing).
+
+`kind` marks the `obj` slot of a method that declares `statement` with
+the kind that the method is `on`, such as `list`, and its `hint` is the
+same word. The slot is a receiver, whose value line offers the variables
+that can take the method (`editor.md`, Value list, Receivers).
 
 No statement has a `name` slot, because a statement names a variable in a
 `target` slot, as Python's assignment and `for` do. A `name` slot of a
@@ -152,8 +157,9 @@ parameters. `E_ARITY` gives as `expected`:
   few arguments
 - the number of parameters, when a call passes too many
 
-A builtin's `create()` gives it one empty argument per parameter not
-marked `optional`.
+A builtin's or a method's `create()` gives it one empty argument per
+parameter not marked `optional`, and a method's `create()` gives it an
+empty `obj`.
 
 An optional parameter is marked by `optional`, not in its name, because
 wherever code looks a parameter up by the name that its notation writes,
@@ -177,14 +183,12 @@ provides the same keys:
 - `block.<key>.label`: the block definition's name in the block menu and
   the value list
 - `block.<key>.help`: its help
-- `block.<key>.slot.<slot>`: the name of each slot of a statement that
+- `block.<key>.slot.<slot>`: the name of each slot of a statement, and
+  of each slot and parameter of a method that declares `statement`, that
   the editor shows as a field, which labels the field for assistive
   technology (`editor.md`, Block editor). For example,
   `block.assign.slot.target` is `variable`, and `block.assign.slot.value`
   is `value`.
-- `block.<key>.line.<line>`: the label of a line of the block editor
-  that has a label of its own (Editor lines). For example,
-  `block.while.line.condition` is `Condition`.
 - `block.<key>.<name>.label` and `block.<key>.<name>.help`: the label and
   the help of a value list entry with a `name`, or of an entry of the
   block definition's `menu`
@@ -205,30 +209,64 @@ each `expr`, `target`, and `exprs` slot, in the order of the slots
 (Notation, Drawing). The Python column is the exact emitted text, and
 `<x>` stands for an emitted slot.
 
-| key        | category | slots                  | hints                       | notation                                       | Python                                                                                   |
-| ---------- | -------- | ---------------------- | --------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `assign`   | basic    | target, value          | `variable`, `value`         | `{target} ← {value}`                           | `<target> = <value>`                                                                     |
-| `if`       | control  | cond, then, else       | `condition`                 | `{cond}` (its diamond, `chart.md`, Shapes)     | `if <cond>:` … `elif <cond>:` / `else:` (else omitted when empty; empty region → `pass`) |
-| `each`     | control  | var, values, body      | `variable`, `values`        | `for {var} in {values}`                        | `for <var> in <values>:`                                                                 |
-| `while`    | control  | cond, body             | `condition`                 | `{cond}` (its diamond)                         | `while <cond>:`                                                                          |
-| `break`    | control  |                        |                             | `break`                                        | `break`                                                                                  |
-| `continue` | control  |                        |                             | `continue`                                     | `continue`                                                                               |
-| `print`    | basic    | args                   | `values`                    | `print({args})`                                | `print(<a>, <b>)`                                                                        |
-| `return`   | function | value?                 | `value`                     | `return {value}`, drawn `return` with no value | `return <value>` / `return`                                                              |
-| `expr`     | basic    | expr                   | `call`                      | `{expr}`                                       | `<expr>`                                                                                 |
-| `swap`     | list     | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                                    |
-| `delete`   | list     | target                 | `item`                      | `del {target}`                                 | `del <target>`                                                                           |
+| key        | category   | slots                  | hints                       | notation                                       | Python                                                                                   |
+| ---------- | ---------- | ---------------------- | --------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `assign`   | variables  | target, value          | `variable`, `value`         | `{target} ← {value}`                           | `<target> = <value>`                                                                     |
+| `if`       | conditions | cond, then, else       | `condition`                 | `{cond}` (its diamond, `chart.md`, Shapes)     | `if <cond>:` … `elif <cond>:` / `else:` (else omitted when empty; empty region → `pass`) |
+| `each`     | loops      | var, values, body      | `variable`, `values`        | `for {var} in {values}`                        | `for <var> in <values>:`                                                                 |
+| `while`    | loops      | cond, body             | `condition`                 | `{cond}` (its diamond)                         | `while <cond>:`                                                                          |
+| `break`    | loops      |                        |                             | `break`                                        | `break`                                                                                  |
+| `continue` | loops      |                        |                             | `continue`                                     | `continue`                                                                               |
+| `print`    | output     | args                   | `values`                    | `print({args})`                                | `print(<a>, <b>)`                                                                        |
+| `return`   | functions  | value?                 | `value`                     | `return {value}`, drawn `return` with no value | `return <value>` / `return`                                                              |
+| `expr`     |            | expr                   | `call`                      | `{expr}`                                       | `<expr>`                                                                                 |
+| `swap`     | variables  | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                                    |
 
 `if` writes its `else` region as `elif` where `emitter.md`, Block
 definitions, says, and as `else:` otherwise.
 
+`swap` is in `variables` beside `assign`, rather than in `lists`,
+because it exchanges the values of two places, variables as well as
+items, as an assignment stores a value into one.
+
+`expr` has no category, because the block menu lists it only as the
+method statements and the calls that it wraps (Methods).
+
+The block menu labels each statement by what it does:
+
+| key        | label                                |
+| ---------- | ------------------------------------ |
+| `assign`   | Store a value in a variable          |
+| `swap`     | Swap two values                      |
+| `print`    | Print values to Output               |
+| `if`       | Split into Yes and No by a condition |
+| `each`     | Repeat for each value                |
+| `while`    | Repeat while a condition is true     |
+| `break`    | Leave the loop                       |
+| `continue` | Skip to the next pass                |
+| `return`   | Return a value from the function     |
+
+A label says what the step does, in the words that the problems, the
+chart, and the narration use, because the menu's row already writes the
+step's keyword beside it (`editor.md`, Block menu). A label that names
+the keyword, such as `If` or `Break`, was rejected, because it repeats
+the row's form and tells a learner nothing the form doesn't. `Assign`
+was rejected, because no text that a learner reads says assign, while
+the problems say store.
+
+A statement's help uses the words of its label and of the chart: the
+help of `assign` says that it stores a value, the help of `if` names the
+`Yes` side and the `No` side, as the chart labels a diamond's exits
+(`chart.md`, Shapes), and the help of `continue` names the next pass, as
+the narration counts passes (`run.md`, Narration).
+
 `each` is the loop over values, as Python's `for`. Its `menu` offers it
 as two entries:
 
-| name    | label         | creates                   |
-| ------- | ------------- | ------------------------- |
-| `count` | Count loop    | `for i in range()`        |
-| `list`  | For each loop | `for x in values`, its values an empty slot |
+| name    | label                             | creates                   |
+| ------- | --------------------------------- | ------------------------- |
+| `count` | Repeat for each number in a range | `for i in range()`        |
+| `list`  | Repeat for each item of a list    | `for x in values`, its values an empty slot |
 
 `create()` gives the block of `count`. The values of `count` are a
 `range` call with no argument, as a choice of `range` in the value list
@@ -249,22 +287,22 @@ program, or the `create()` of `assign` makes it.
 
 The expression block definitions:
 
-| key         | category | slots           | notation                                                            | Python                 |
-| ----------- | -------- | --------------- | ------------------------------------------------------------------- | ---------------------- |
-| `num`       | basic    | value           | `{value}`                                                           | `raw`                  |
-| `str`       | basic    | value           | `"{value}"`                                                         | double-quoted, escaped |
-| `bool`      | basic    |                 | `True` / `False`                                                    | `True` / `False`       |
-| `none`      | basic    |                 | `None`                                                              | `None`                 |
-| `var`       | basic    | name            | `{name}`                                                            | `name`                 |
-| `binop`     | basic    | op, left, right | `{left} {op} {right}` (Notation)                                    | infix (`emitter.md`)   |
-| `unop`      | basic    | op, operand     | `-{operand}` / `not {operand}`                                      | `-<x>` / `not <x>`     |
-| `index`     | list     | list, index     | `{list}[{index}]`                                                   | `<list>[<index>]`      |
-| `list`      | list     | items           | `[{items}]`                                                         | `[<a>, <b>]`           |
-| `key`       | dict     | dict, key       | `{dict}[{key}]`                                                     | `<dict>[<key>]`        |
-| `dict`      | dict     | entries         | `{ {entries} }`                                                     | `{<k>: <v>, …}`        |
-| `attribute` | class    | obj, attr       | `{obj}.{attr}`                                                      | `<obj>.<attr>`         |
-| `new`       | class    | cls, args       | `{cls}({args})`                                                     | `<Cls>(<args>)`        |
-| `call`      | function | fn, args        | `{fn}({args})`                                                      | `<fn>(<args>)`         |
+| key         | slots           | notation                                                            | Python                 |
+| ----------- | --------------- | ------------------------------------------------------------------- | ---------------------- |
+| `num`       | value           | `{value}`                                                           | `raw`                  |
+| `str`       | value           | `"{value}"`                                                         | double-quoted, escaped |
+| `bool`      |                 | `True` / `False`                                                    | `True` / `False`       |
+| `none`      |                 | `None`                                                              | `None`                 |
+| `var`       | name            | `{name}`                                                            | `name`                 |
+| `binop`     | op, left, right | `{left} {op} {right}` (Notation)                                    | infix (`emitter.md`)   |
+| `unop`      | op, operand     | `-{operand}` / `not {operand}`                                      | `-<x>` / `not <x>`     |
+| `index`     | list, index     | `{list}[{index}]`                                                   | `<list>[<index>]`      |
+| `list`      | items           | `[{items}]`                                                         | `[<a>, <b>]`           |
+| `key`       | dict, key       | `{dict}[{key}]`                                                     | `<dict>[<key>]`        |
+| `dict`      | entries         | `{ {entries} }`                                                     | `{<k>: <v>, …}`        |
+| `attribute` | obj, attr       | `{obj}.{attr}`                                                      | `<obj>.<attr>`         |
+| `new`       | cls, args       | `{cls}({args})`                                                     | `<Cls>(<args>)`        |
+| `call`      | fn, args        | `{fn}({args})`                                                      | `<fn>(<args>)`         |
 
 A variable is made from its name by `createVariable()` in `var.ts`,
 whether the parser, an edit, or a copy of a program makes it. Writing the
@@ -289,15 +327,15 @@ show that each block definition they make declares one.
 
 The builtins, each an expression:
 
-| name                         | category | args | notation                                           | Python                                 |
-| ---------------------------- | -------- | ---- | -------------------------------------------------- | -------------------------------------- |
-| `len`                        | list     | a    | `len({a})`                                         | `len(<a>)`                             |
-| `abs`                        | basic    | x    | `abs({x})`                                         | `abs(<x>)`                             |
-| `min`, `max`                 | basic    | a, b | `min({a}, {b})` / `max({a}, {b})`                  | `min(<a>, <b>)` / `max(<a>, <b>)`      |
-| `sum`                        | list     | a    | `sum({a})`                                         | `sum(<a>)`                             |
-| `str`, `int`, `float`        | basic    | x    | `str({x})` / `int({x})` / `float({x})`             | `str(<x>)` / `int(<x>)` / `float(<x>)` |
-| `randint`                    | basic    | a, b | `randint({a}, {b})`                                | `random.randint(<a>, <b>)`             |
-| `range`                      | basic    | a, b?, c? | `range({a})` / `range({a}, {b})` / `range({a}, {b}, {c})` | `range(<args>)` in an `iterated` slot, else `list(range(<args>))` |
+| name                         | args | notation                                           | Python                                 |
+| ---------------------------- | ---- | -------------------------------------------------- | -------------------------------------- |
+| `len`                        | a    | `len({a})`                                         | `len(<a>)`                             |
+| `abs`                        | x    | `abs({x})`                                         | `abs(<x>)`                             |
+| `min`, `max`                 | a, b | `min({a}, {b})` / `max({a}, {b})`                  | `min(<a>, <b>)` / `max(<a>, <b>)`      |
+| `sum`                        | a    | `sum({a})`                                         | `sum(<a>)`                             |
+| `str`, `int`, `float`        | x    | `str({x})` / `int({x})` / `float({x})`             | `str(<x>)` / `int(<x>)` / `float(<x>)` |
+| `randint`                    | a, b | `randint({a}, {b})`                                | `random.randint(<a>, <b>)`             |
+| `range`                      | a, b?, c? | `range({a})` / `range({a}, {b})` / `range({a}, {b}, {c})` | `range(<args>)` in an `iterated` slot, else `list(range(<args>))` |
 
 A builtin is named as Python names it. A name of its own, such as
 `random_int`, was rejected because the chart writes the Python name: a
@@ -320,28 +358,49 @@ alias, and the emitter adds `import <module>` (`emitter.md`).
 
 The methods:
 
-| name     | on   | category | used as | args       | notation                                      | Python                           |
-| -------- | ---- | -------- | ------- | ---------- | --------------------------------------------- | -------------------------------- |
-| `append` | list | `list`   | stmt    | x          | `{obj}.append({x})`                           | `<obj>.append(<x>)`              |
-| `insert` | list | `list`   | stmt    | i, x       | `{obj}.insert({i}, {x})`                      | `<obj>.insert(<i>, <x>)`         |
-| `pop`    | list | `list`   | expr    | i?         | `{obj}.pop()` / `{obj}.pop({i})`              | `<obj>.pop()` / `<obj>.pop(<i>)` |
-| `copy`   | list | `list`   | expr    |            | `{obj}.copy()`                                | `<obj>.copy()`                   |
-| `sort`   | list | `list`   | stmt    |            | `{obj}.sort()`                                | `<obj>.sort()`                   |
-| `get`    | dict | `dict`   | expr    | k, default | `{obj}.get({k}, {default})`                   | `<obj>.get(<k>, <default>)`      |
-| `keys`   | dict | `dict`   | expr    |            | `{obj}.keys()`                                | `list(<obj>.keys())`             |
+| name     | on   | category | used as    | args            | notation                                      | Python                                         |
+| -------- | ---- | -------- | ---------- | --------------- | --------------------------------------------- | ---------------------------------------------- |
+| `append` | list | `lists`  | stmt       | value           | `{obj}.append({value})`                       | `<obj>.append(<value>)`                        |
+| `insert` | list | `lists`  | stmt       | position, value | `{obj}.insert({position}, {value})`           | `<obj>.insert(<position>, <value>)`            |
+| `pop`    | list | `lists`  | stmt, expr | position?       | `{obj}.pop()` / `{obj}.pop({position})`       | `<obj>.pop()` / `<obj>.pop(<position>)`        |
+| `copy`   | list |          | expr       |                 | `{obj}.copy()`                                | `<obj>.copy()`                                 |
+| `sort`   | list | `lists`  | stmt       |                 | `{obj}.sort()`                                | `<obj>.sort()`                                 |
+| `get`    | dict |          | expr       | k, default      | `{obj}.get({k}, {default})`                   | `<obj>.get(<k>, <default>)`                    |
+| `keys`   | dict |          | expr       |                 | `{obj}.keys()`                                | `list(<obj>.keys())`                           |
 
 Every method block definition has `shape: "expr"`, and its receiver is
 the `method` expression's `obj` slot, which binds as an atom (Notation,
 The form of an expression), as `index`'s `list` does.
 
-A method used as `stmt` (`append`, `insert`, `sort`) declares
-`statement: true`. The block menu lists such a block definition among the
-statements of its category, and its entry inserts an `expr` statement
+A method used as `stmt` (`append`, `insert`, `pop`, `sort`) declares
+`statement: true` and a category. The block menu lists such a block
+definition among the statements of its category, and its entry inserts
+an `expr` statement
 that wraps the block that `create()` gives, as an entry of a program's
 function inserts an `expr` statement that wraps the call (`editor.md`,
 Block menu). Giving a method statement `shape: "stmt"` was rejected,
 because every reader of `shape`, such as the chart's notation and
 `migrate()`, would then take the method expression for a statement.
+
+The block menu labels the method statements by what each does to the
+list:
+
+| name     | label                     |
+| -------- | ------------------------- |
+| `append` | Add an item at the end    |
+| `insert` | Add an item at a position |
+| `pop`    | Remove an item            |
+| `sort`   | Sort a list               |
+
+The two ways to add share the verb `Add` and differ by where the item
+goes, because a learner chooses a step by what it does to the list.
+Naming one `Insert`, after its method, was rejected, because the row
+already writes the method before the label (`editor.md`, Block menu).
+
+`pop` is also an expression, which the value list offers after a list as
+its entry `take` (Value list entries), because taking out an item to use
+it gives a value. One block definition serves both, because they are
+one method of Python.
 
 The `expr` block definition itself is `hidden`, so the block menu offers
 it only as those method statements and as calls. An `expr` statement
@@ -349,6 +408,12 @@ shows the label and the help of the block definition of the expression
 it wraps, in the block editor and in the names of its fields (`editor.md`,
 Block editor), because the label of the hidden `expr` block definition
 names no block that a learner chose.
+
+An `expr` statement shows the lines of the block definition of the
+expression it wraps when that block definition declares `lines` (Editor
+lines), and its own line otherwise. For example: a call of a function
+reads `greet(name)`, and an `insert` reads
+`list.insert(position, value)`.
 
 ## Classes
 
@@ -479,8 +544,8 @@ For example: `nums[j] ↔ nums[j + 1]`.
 A builtin and a method are written as calls, named as Python names them.
 A builtin is written without its module. For example: `randint`.
 
-`print`, `return`, `break`, `continue`, and `del` are written as Python
-writes them.
+`print`, `return`, `break`, and `continue` are written as Python writes
+them.
 
 The `Python` tab writes Python (`emitter.md`), where `←` becomes `=`.
 
@@ -502,14 +567,16 @@ A hint is gray and never bold, so it never reads as a variable.
 
 A slot's hint is:
 
-- for a slot of a statement: its `hint` (Statements)
-- for an argument of a call of the program's or a module's function: the
-  parameter's name
+- for a slot of a statement, or the `obj` slot of a method that
+  declares `statement`: its `hint` (Statements; Methods)
+- for an argument of a call of the program's or a module's function, or
+  of a method that declares `statement`: the parameter's name
 - for any other slot of an expression: `value`
 
 For example: an assignment whose value is an empty slot is drawn
-`total ← value`, and the explanation line writes `dp[value]`, not
-`dp[position]`.
+`total ← value`, an `insert` just inserted is drawn
+`list.insert(position, value)`, and the explanation line writes
+`dp[value]`, not `dp[position]`.
 
 An expression's slot is written as `value` rather than as a name of its
 own, because the operation's name stands beside it wherever it is
@@ -574,37 +641,50 @@ The chart draws the check as it draws every diamond's condition
 
 ## Editor lines
 
-A statement block definition declares `lines`, the lines of the block
-editor below its caption line (`editor.md`, Block editor). Each line is a
-label and a notation with `{slot}` placeholders. The label is a catalog
-key under `block.<key>.` (Catalog keys): `label`, the block definition's
-own label, or `line.<line>`, a label of the line's own.
+A statement block definition, and a method that declares `statement`,
+declares `lines`, the lines of the block editor below its caption line
+(`editor.md`, Block editor). Each line is a notation with a placeholder
+for each slot, or for each parameter of a method, that writes the step as
+Python writes it, its keyword included.
 
-| key       | label            | text          | notation             |
-| --------- | ---------------- | ------------- | -------------------- |
-| `assign`  | `label`          | Assign        | `{target} ← {value}` |
-| `if`      | `line.condition` | Condition     | `{cond}`             |
-| `each`    | `label`          | For loop      | `{var} in {values}`  |
-| `while`   | `line.condition` | Condition     | `{cond}`             |
-| `print`   | `label`          | Print         | `{args}`             |
-| `return`  | `label`          | Return        | `{value}`            |
-| `expr`    | `label`          | Call          | `{expr}`             |
-| `swap`    | `label`          | Swap          | `{a} ↔ {b}`          |
-| `delete`  | `label`          | Delete        | `{target}`           |
+| key             | notation                            |
+| --------------- | ----------------------------------- |
+| `assign`        | `{target} ← {value}`                |
+| `if`            | `if {cond}`                         |
+| `each`          | `for {var} in {values}`             |
+| `while`         | `while {cond}`                      |
+| `print`         | `print({args})`                     |
+| `return`        | `return {value}`                    |
+| `expr`          | `{expr}`                            |
+| `swap`          | `{a} ↔ {b}`                         |
+| `method:append` | `{obj}.append({value})`             |
+| `method:insert` | `{obj}.insert({position}, {value})` |
+| `method:pop`    | `{obj}.pop({position})`             |
+| `method:sort`   | `{obj}.sort()`                      |
 
 `break` and `continue` declare no line, because they have no slot to
 fill.
 
-A line's notation writes no keyword of its block, such as `print(` or
-`return`. Writing the keyword was rejected, because the
-line's label already says what the line is.
+A line has no label, so it reads as the block menu's row that inserted
+the block, each hint now a field (`editor.md`, Block menu). A label
+before each line, such as `Assign` or `Condition`, was rejected, because
+the line's keyword or its first field already says which step it is, and
+the label repeated the menu's row in a column 4 rem wide.
 
 `each`'s line writes its variable as the text that the application
 gave it, and its values in a value line (`editor.md`, Block editor).
 
 Reading the lines from the block's notation was rejected, because the
-notation writes the keywords that a line leaves out, such as `print(` and
-`for`.
+notation of `if` and `while` is their condition alone, as their diamonds
+draw it (Statements), while their lines start with their keywords.
+
+A method's line writes its receiver and each parameter as fields, and
+the method's name and its brackets as text between them, as an
+assignment's line writes `←` between its fields. So the learner fills
+only the parts and can't type over the method's name. One field for the
+whole call, which held `.append()` with the caret before it, was
+rejected, because the learner then typed the list before a dot and moved
+into the brackets by hand.
 
 ## Value list entries
 
@@ -641,7 +721,7 @@ its own entries, because one block definition serves several groups:
 | `call:max`        |            | Larger of two           | calculate  | number, text         | `max` |
 | `call:min`        |            | Smaller of two          | calculate  | number, text         | `min` |
 | `index`           |            | Item at a position      | items      | list                 | `[`   |
-| `method:pop`      |            | Take the last item      | items      | list                 |       |
+| `method:pop`      | `take`     | Take the last item      | items      | list                 |       |
 | `call:len`        |            | Number of items         | items      | list, text, dict     | `len` |
 | `call:sum`        |            | Sum                     | items      | list                 | `sum` |
 | `method:copy`     |            | Copy of the list        | items      | list                 |       |
@@ -654,7 +734,7 @@ its own entries, because one block definition serves several groups:
 | `binop`           | `le`       | At most                 | compare    | number, text         | `<=`  |
 | `binop`           | `gt`       | Greater than            | compare    | number, text         | `>`   |
 | `binop`           | `ge`       | At least                | compare    | number, text         | `>=`  |
-| `binop`           | `in`       | Is in a list            | compare    | any                  | `in`  |
+| `binop`           | `in`       | Is in                   | compare    | any                  | `in`  |
 | `call:str`        |            | As text                 | convert    | any                  | `str` |
 | `call:int`        |            | As whole number         | convert    | number, text         | `int` |
 | `call:float`      |            | As decimal              | convert    | number, text         | `float` |
@@ -664,6 +744,14 @@ learner who has never programmed reads. A label that repeats the entry's
 form, such as `len`, was rejected, because the row already writes the
 form beside the label (`editor.md`, Value list). For example: `Add`,
 `Number of items`.
+
+`in`'s label names no kind, because its right side may be a list, a
+dict, or a text, and no other label of `compare` names a kind. `Is in a
+list` was rejected, because the entry tests a dict and a text as well.
+
+`method:pop`'s entry has a name of its own, `take`, because the block
+definition's own label names the statement that the block menu inserts
+(Methods).
 
 `binop` entries preset `op`, and `bool` entries preset `value`. `list`'s
 `empty` presets no item, so a list with items is named by the block

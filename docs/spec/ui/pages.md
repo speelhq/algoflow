@@ -5,7 +5,7 @@ This file states the pages and their routes, the layout of the Problem
 page, the modes, Help and `⋯`, the Problems page, the Playground page,
 the panel and its tabs, the first launch, the keyboard, touch, the
 messages, the catalogs and the Japanese texts, how a value is written on
-one line, the typefaces, and the verification.
+one line, the typefaces, headings and lines, and the verification.
 
 ## Pages and routes
 
@@ -296,8 +296,8 @@ The `Problem` tab shows, in order:
 - the problem's description, rendered as Markdown
 - `Example`
 - `Cases used by Submit`
-- the `Hints` section
-- a `Solution` row with `Show solution`
+- `Hints`, with `n of 3 shown` and `Show next hint`
+- `Solution`, with `Show solution`
 
 `Example` shows the first test's inputs and its expected output, one
 line per value. It writes each input as its Input chart node does
@@ -311,15 +311,14 @@ The line gives the count in words, as the call stack's folded segment does
 
 `Cases used by Submit` shows the inputs of every test.
 
-The `Hints` section reveals one hint per click on `Show next hint` and
-shows `n of 3 shown`. The hints are a section of the `Problem` tab,
-because a hint refers to the description, which a tab of their own
-would hide.
+`Hints` reveals one hint per click on `Show next hint` and shows
+`n of 3 shown`. The hints are a section of the `Problem` tab, because a
+hint refers to the description, which a tab of their own would hide.
 
 The application records the number of hints shown (`challenges.md`,
 Progress).
 
-The `Solution` row offers the solution, because hiding it would send
+`Solution` offers the solution, because hiding it would send
 self-learners elsewhere.
 
 `Show solution` shows the solution in the canvas, read-only, under a
@@ -370,7 +369,7 @@ The `Result` tab shows one case. In run mode, it holds, from the top:
 - the case selector, which shows the same choice as the Input chart nodes
   (`chart.md`, Input chart nodes), with `Submit` (`run.md`, Submission)
   beside it on a Problem page
-- the narration (`run.md`, Narration), under the label `Step`
+- the narration (`run.md`, Narration), under the heading `Step`
 - `Variables`: the variables of the shown frame (`run.md`, Call stack),
   with one view each (`views.md`)
 - the verdict (`challenges.md`, Judging), over `Output`, the lines
@@ -473,7 +472,7 @@ A Problem page and a Playground program answer these keys:
 | Ctrl/Cmd+→                   | Skip (run mode)                     |
 | Esc                          | close menu or editor, clear selection; in run mode, clear the breakpoint before the run has ended, else Stop |
 | Tab, Shift+Tab               | next, previous field or control of the block editor, and the editor itself past its last and before its first (`editor.md`, Block editor) |
-| ↑, ↓                         | move the highlight in the editor's list (`editor.md`, Value list) |
+| ↑, ↓                         | move the highlight in the block menu and in the editor's list (`editor.md`, Block menu; Value list) |
 | ←, →                         | previous, next character of a value line's text, and at its ends the previous, next field of the lines (`editor.md`, Value line, Keys) |
 | Enter                        | choose the highlighted entry, and in a target's line, when it leaves a target, go to the next field (`editor.md`, Targets); else close the editor, keeping the selection |
 
@@ -831,6 +830,33 @@ JetBrains Mono follows two more rules:
 Every character of every catalog text lies in a `unicode-range` of a
 face that the page loads, so no catalog text is drawn in a fallback
 font.
+
+## Headings and lines
+
+Every section of the panel and every group of a list starts with a
+heading: 0.75 rem (`text-xs`), uppercase, with wide tracking
+(`tracking-wide`), semibold, in the muted color. For example: `Example`,
+`Hints`, and `Solution` in the `Problem` tab, `Case`, `Step`,
+`Variables`, `Output`, and `Expected` in the `Result` tab, the block
+menu's `Loops`, and the value list's `Calculate`. Semibold is the weight
+of the page's titles, and the small size and the muted color keep a
+heading below what it names. A heading of regular weight was rejected,
+because it read as a hint or a label, which are gray too.
+
+A control that acts on a whole section stands on its heading's row. For
+example: `Hints`, then `n of 3 shown` and `Show next hint`.
+
+A caption inside one box names a part of that box and is no heading, so
+it keeps the box's size and weight. For example: `Variables` inside
+`Example`.
+
+Inside a tab, a section is set apart by its heading and the space above
+it, and no line divides two sections. A line bounds only a region of the
+screen, such as the top bar, the panel's tabs, the canvas's bars, the
+parts of the block editor (`editor.md`, Block editor), and a dialog's
+footer, or divides the rows of a table. A line above some sections, such
+as above `Hints` and `Solution`, was rejected, because it marked those
+sections as a kind apart from the others, which they aren't.
 
 ## Verification
 

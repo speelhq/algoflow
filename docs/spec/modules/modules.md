@@ -37,9 +37,9 @@ programs.
 
 The name `Module` was chosen because it is the Python word that the
 learner meets again in `import`. `Functions` was rejected because it
-collides with the block menu's `Function` category, leaves out classes,
-and can't group a `heap`. `Library` was rejected because it names a
-single flat collection.
+collides with the block menu's and the value list's `Your functions`,
+leaves out classes, and can't group a `heap`. `Library` was rejected
+because it names a single flat collection.
 
 A built-in module is a module that the application ships as
 `modules/<name>.json` (Built-in modules).

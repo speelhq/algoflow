@@ -13,7 +13,13 @@ The block menu lists the statement block definitions, except those marked
 menu per challenge was rejected, because it hides the language and adds
 authoring work.
 
-Enter in the search inserts the first entry that isn't disabled.
+The menu highlights one entry at a time, as the value list does (Value
+list): hovering an entry highlights it, ↑ and ↓ move the highlight, and
+Enter in the search chooses the highlighted entry. While a word is typed,
+the first entry that isn't disabled is highlighted, and the highlighted
+entry shows `Enter`, because Enter then chooses an entry that the learner
+didn't point at. The value list's highlight shows `Enter` by the same
+rule.
 
 Hovering an entry with a mouse, or a long press on it (`pages.md`,
 Touch), shows its help beside the menu. Lifting the finger after a long
@@ -25,35 +31,62 @@ A search that finds no entry reads `menu.empty`.
 A statement block definition has `shape: "stmt"` or declares
 `statement` (`blocks.md`, Methods).
 
-The menu groups the block definitions by category, in this order:
-`Basic`, `Control`, `List`, `Function`, `Dict`, `Class`. The order puts
-`Basic` and `Control` before `List`, because a beginner needs `if` and
-loops before the block definitions of `List`.
+The menu groups the statements by their category, in this order:
+`Output`, `Variables`, `Conditions`, `Loops`, `Lists`, `Your functions`.
+The groups are the topics of the study plans, in the order that the
+plans teach them (`challenges.md`, Values-and-decisions plan; Loops
+plan; Lists plan), so a learner finds a step under the topic of the
+problem that asks for it. Grouping by the kind of block, such as
+`Basic` and `Control`, was rejected, because a learner who has never
+programmed doesn't know which kind a step is.
 
-Each category keeps a fixed order, with `assign`, `print`, `if`, `each`,
-and `while` first in their categories.
+Each group keeps a fixed order:
 
-An entry reads as its label followed by the notation of the block that
-it inserts, with every empty slot written as its hint (`blocks.md`,
-Notation, Drawing). Its label is the block definition's label, or the
-label of the entry of its `menu` (`blocks.md`, Statements). For example:
-`Assign  variable ← value`, `Print  print(values)`,
-`Count loop  for i in range()`, `For each loop  for x in values`.
+- `Variables`: `assign`, then `swap`
+- `Loops`: `each`'s two entries, `while`, `break`, then `continue`
+- `Lists`: `append`, `insert`, `pop`, then `sort`
+- `Your functions`: `return`, then the program's own functions as calls,
+  then `New function…`, then `Modules ▸`
+
+An entry reads as the line of the block that it inserts (`blocks.md`,
+Editor lines), with every empty slot written as its hint and an empty
+optional parameter left out, as Python writes the call without it. On
+the entry's right, in smaller type, stands its label: the block
+definition's label, or the label of the entry of its `menu`
+(`blocks.md`, Statements). For example: `print(values)` beside
+`Print values to Output`, `while condition` beside
+`Repeat while a condition is true`, and `list.pop()` beside
+`Remove an item`. An entry's label first, with its form after it, was
+rejected, because a learner looks for the step that a problem names by
+its keyword, such as a while block, and `If` and `While loop` then both
+wrote `condition` after their label.
+
+An entry of the program's own function reads as its call alone, each
+parameter written as its hint, as the value list's `Your functions`
+writes it (Value list). For example: `greet(name)`.
+
+`New function…` and `Modules ▸` read as their names alone, because
+neither inserts a block: `New function…` prompts for a name, creates the
+function, and inserts a call to it, and `Modules ▸` opens one group per
+module (`modules.md`, Resolution).
+
+In the block menu and the value list, a hint stands in a box of the
+muted color (`bg-muted`, rounded, `px-1`), so a part to fill reads
+neither as a group's heading nor as a label, which are gray as well.
+Gray text alone was rejected, because a hint then looked like a heading.
 
 The menu lists a block definition whose `requires` the connector doesn't
 meet as disabled, with the reason (`menu.requires.loop`,
-`menu.requires.function`). The menu disables the entry rather than hiding
-it, because a disabled entry says that the block definition exists and
-where it applies.
+`menu.requires.function`) in place of its label, and draws the entry at
+half opacity (`opacity-50`), as the application draws every disabled
+control. The menu disables the entry rather than hiding it, because a
+disabled entry says that the block definition exists and where it
+applies. A disabled entry in gray text was rejected, because a hint is
+gray too.
 
-The `Function` category ends with `New function…`, which prompts for a
-name, creates the function, and inserts a call to it.
-
-After the categories, the menu holds:
-
-- `This program`: the program's own functions, as calls, when any exist
-- `Modules ▸`: a last entry that opens one group per module (`modules.md`,
-  Resolution)
+The block menu is 32 rem wide (`w-lg`), as the block editor is (Block
+editor): the narrowest of Tailwind's container widths that holds its
+widest entry, `insert`'s with its boxes and `Enter`, beside a scrollbar.
 
 The modules sit behind one `Modules ▸` entry so that they don't overfill a
 trainee's menu.
@@ -65,16 +98,16 @@ Learner modules come before built-in ones.
 
 Choosing an entry inserts its block and opens the block editor on it. A
 slot of the block that holds an operation holds the text that a choice of
-that operation writes (Value list, Choosing). For example: a method
-statement holds `.append()`, and a call of a function holds `greet()`.
+that operation writes (Value list, Choosing). For example: a call of a
+function holds `greet()`.
 
 Expression block definitions aren't in this menu: value lines offer them
 (Value list).
 
-The block menu's `This program` and the value list's `Your functions` list
-only the program's functions that a call can name. They leave out a
-function whose name a diagnostic refuses, because its entry would insert
-a call that validation refuses, or a call of the builtin. For example: a
+The block menu's and the value list's `Your functions` list only the
+program's functions that a call can name. They leave out a function
+whose name a diagnostic refuses, because its entry would insert a call
+that validation refuses, or a call of the builtin. For example: a
 function named `for` or `abs`.
 
 The diagnostic on that function's `Start` chart node says why (`chart.md`,
@@ -106,13 +139,22 @@ every chart node and hide the statements above the one being built.
 
 The canvas draws the editor at 100 % whatever the chart's zoom.
 
+The editor is 32 rem wide (`w-lg`), the narrowest of Tailwind's
+container widths that holds the widest row of its value list,
+`random.randint(value, value)` with its boxes and `Enter`, beside a
+scrollbar (Value list). That width also holds the longest line of any
+block with every hint showing, `insert`'s, so a hint never breaks a
+line. A width in px was rejected, because the editor's text, fields, and
+padding are sized in rem, and a px width would break the line again when
+a learner enlarges the browser's font size.
+
 While a value list is shown (Value list), the editor and its parts keep
 fixed heights:
 
 - The editor is 480 px high, or as high as the canvas less its margins
   when the canvas is lower.
-- The explanation line is four lines high, the height of the longest
-  help.
+- The explanation line is four lines high: one for the name of what it
+  explains and three for the longest help (Explanation line).
 - The value list takes the height that the editor's other parts leave,
   and it scrolls within that height.
 
@@ -151,13 +193,12 @@ attribute table
 (`chart.md`, Charts and the path bar). For a module's function or class,
 it opens the module's Module page (`modules.md`, Operations).
 
-Each line of the editor is a label followed by what the line edits, and
-the labels of all its lines stand in one column:
-
-- the caption line: `editor.caption.label`, then the caption field
-- each line that the block definition declares (`blocks.md`, Editor
-  lines): the line's label, then its notation, with its slots editable in
-  place
+The caption line is `editor.caption.label` followed by the caption
+field, because the caption holds the learner's own words, which say
+nothing of what the field is for. Each line that the block definition
+declares (`blocks.md`, Editor lines) is its notation alone, with its
+slots editable in place, so it reads as the block menu's row that
+inserted the block (Block menu).
 
 Two alternatives were rejected:
 
@@ -180,13 +221,19 @@ A loop's variable in a value line, which the learner names, was
 rejected, because a learner who has never programmed doesn't know which
 name to give it.
 
-For example: a loop's line reads `For loop  i in range(1, n + 1)`, and
-its values are edited in place.
+For example: a loop's line reads `for i in range(1, n + 1)`, and its
+values are edited in place.
+
+A line longer than the editor breaks between two of its parts, never
+inside a field. For example: `remainders.insert(0, number % base)` puts
+its value on a second line.
 
 An optional `expr` slot's value line is drawn whether the slot holds a
 value or not, and the slot holds no value while the line has no text. An
 `exprs` slot's value line holds its values separated by commas, and the
-slot holds no item while the line has no text.
+slot holds no item while the line has no text. A method's optional
+parameter has a field in the same way, and the call passes no argument
+while the field has no text. For example: `stack.pop(optional)`.
 
 A field is a place in the editor where the learner types: a field of the
 lines, or the caption field. Each value line of the block's lines is one
@@ -194,6 +241,14 @@ field of the lines.
 
 Every field is drawn as the application's input (`Input`), and only the
 field that has the keyboard draws the selection color's border and ring.
+
+A field of the lines is at least as wide as its text, or as its hint
+while it has no text, with 0.5 rem (`px-2`) inside its border on each
+side, as a row of the value list has. The `Input`'s own 0.625 rem, with
+room for one more character, was rejected, because the space inside each
+field then outweighed the space between the line's parts, and the line
+no longer read as one statement, while the caret needs no room of its
+own.
 
 A loop's editor edits the values of a loop over values, or the condition
 of a `while`. A loop's check and take (`chart.md`, Shapes, Loops) change
@@ -254,10 +309,11 @@ keyboard or announces a popup.
 
 For assistive technology, the editor names each field of its lines by
 the block definition's label and the slot's name
-(`block.<key>.slot.<slot>`, `blocks.md`, Catalog keys), because a line's
-label names the line, and a line can hold two fields. For example: the
-field after `←` in an `Assign` block is named `Assign, value`, and a
-`Print` block's field is named `Print, values`.
+(`block.<key>.slot.<slot>`, `blocks.md`, Catalog keys), because a line
+has no label, and a line can hold two fields. For example: the field
+after `←` in an assignment is named
+`Store a value in a variable, value`, and a `print`'s field is named
+`Print values to Output, values`.
 
 The editor itself takes its explanation line as its accessible
 description, so a screen reader reads the ways out when the editor itself
@@ -381,7 +437,7 @@ A name that equals the word comes first among the matches. After a value,
 the entries for the value's kind come next, because Enter chooses the
 first match. For example: `an` after a comparison is `And`.
 
-`New variable <name>` comes last among the matches (Name list), rather
+A new variable's row comes last among the matches (Name list), rather
 than first as the name just typed, because a name that the program
 already has is the likelier one meant.
 
@@ -489,8 +545,8 @@ takes a value.
 
 A row of an entry or of the parentheses writes what choosing it writes
 (Choosing), with each slot that the choice doesn't fill written as its
-hint (`blocks.md`, Notation, Drawing), and its name beside it. These
-were rejected:
+hint in its box (Block menu; `blocks.md`, Notation, Drawing), and its
+name beside it. These were rejected:
 
 - a row of the name alone, because the name doesn't say what the choice
   writes into the line, while the line and the `Python` tab write that
@@ -525,10 +581,11 @@ Hovering a row highlights it.
 first, and from the first ↑ goes to the last. `Show all` is a row too:
 the highlight reaches it, and Enter or a click chooses it.
 
-A value list with no row reads `editor.noItems`, except inside a text.
+A value list with no row reads `editor.noItems`, except inside a text
+and in a receiver (Receivers).
 
-Each group's name says what the learner does with a value, not the block
-category. `Combine`, `Other`, `Totals`, `Order`, and `Functions` were
+Each group's name says what the learner does with a value, not the kind
+of block. `Combine`, `Other`, `Totals`, `Order`, and `Functions` were
 rejected as names, because they mislead or head one or two rows.
 
 `Variables` offers no `v + 1`, because guessing it for an index or a
@@ -576,6 +633,31 @@ selection.
 A learner switches an operator by typing its keys, not by clicking it,
 because a click in a text field places the caret.
 
+### Receivers
+
+A receiver is a slot that declares `kind`: a method's `obj`
+(`blocks.md`, Slots). Where a value is expected in its value line, the
+value list holds only `Variables`: the visible variables of that kind,
+most recently assigned first, then those of no kind, each with its kind.
+For example: the list of an `insert` offers `evens` and `nums`, then a
+parameter.
+
+Offering every value there was rejected, because the receiver is a
+variable far more often than anything else, and a value of another kind,
+such as `True`, can't take the method.
+
+A receiver's value list ends with no `Show all`, because every row that
+it could hold is in it.
+
+Where no visible variable has that kind or no kind, the value list holds
+no row and reads `editor.noList`, which says to store a list in a
+variable first. For example:
+`No variable holds a list here yet. Store a list in one first, such as evens ← [].`
+
+In a receiver's line, Enter or a click that chooses a variable moves the
+keyboard to the next field, as in a target's line (Targets), so `evens`,
+Enter, and the value are typed in turn.
+
 ## Targets
 
 A `target` slot that declares no `names` (Block editor) is a value line
@@ -604,7 +686,7 @@ The value list of a target's line holds:
 - inside the target's slots: a value line's value list, without
   `This problem`
 
-The word typed names that `New variable <name>` row exactly.
+A new variable's row writes the word typed exactly.
 
 A target's value list, where the line's text is only the word being
 typed, or nothing, ends with no `Show all`, because every name it could
@@ -648,23 +730,25 @@ Each name shows its kind (`language.md`, Kinds).
 
 The name list keeps the names that the word typed matches, as a value
 line matches a name (Value line, Words). It also offers a typed name that
-it doesn't hold and that `language.md`, Identifiers, allows, as
-`New variable <name>`.
+it doesn't hold and that `language.md`, Identifiers, allows: a new
+variable's row, which writes the name beside `New variable`, as the row
+of a name that it holds writes the name beside its kind. The name stands
+first, because it is what the row writes into the line. For example:
+`to` beside `New variable`.
 
 ### Renaming a variable
 
 When the learner types a name over the variable that the target names,
 and another statement of the routine reads or assigns that variable, the
-name list offers `Rename <old> to <new>` after the rows that change the
-target alone. For example: typing `s` over `total` in `total ← 0` on
-`sum-to-n` offers `New variable s` and `Rename total to s`.
+name list offers a rename's row after the rows that change the target
+alone. The row writes the new name beside
+`Rename <old> in <n> statements`, where `<n>` counts the statements that
+the rename changes, this one included. For example: typing `s` over
+`total` in `total ← 0` on `sum-to-n` offers `s` beside `New variable`
+and `s` beside `Rename total in 2 statements`.
 
-The row shows the number of statements that the rename changes, this one
-included. For example: `Rename total to s` changes two statements on
-`sum-to-n`.
-
-Choosing `Rename <old> to <new>` renames the variable (`language.md`,
-Edits, Renaming), as one undoable edit.
+Choosing a rename's row renames the variable (`language.md`, Edits,
+Renaming), as one undoable edit.
 
 Choosing any other row changes the target alone, so the assignment then
 stores into another variable.
@@ -719,13 +803,17 @@ list highlights or the caret is in:
 | an input of the problem | its kind (`editor.explain.input`) |
 | a parameter | `editor.explain.parameter` |
 | a name set nowhere yet | that choosing it makes a new variable that gets its value there (`editor.explain.newVariable`) |
-| `Rename <old> to <new>` | that it renames `<old>` to `<new>` wherever the routine uses it, with the other statements that it changes |
+| a rename's row | that it renames `<old>` to `<new>` wherever the routine uses it, with the other statements that it changes |
 | any other variable | its name with its kind and the statement that first gives it a value (`A number variable. It first gets a value in: i ← 1.`, `editor.explain.variablePlain` when it has no kind) |
 | inside an operation's slot, read from the text before the caret as the value list reads it (Value list) | the operation's name (the entry offered after the kind of the value in its first slot, `Join with another list` for `+` after a list) and its notation with every slot as the text in it, parenthesized as the chart parenthesizes it, a slot with no text as its hint (`blocks.md`, Notation, Drawing), and the slot the caret is in underlined (`dp[value]`, its `value` underlined) |
 | a draft that `Run` or `Submit` led to | its error's message (Value line, Drafts) |
 | a word that matches nothing | the closest name (Value line), or `editor.nothingLike` when none is close |
 | the editor itself (Block editor) | that Enter closes the editor and keeps the selection, that Esc closes it and clears the selection, and that the editor's `Delete`, or Enter and then Delete, removes the block (`editor.explain.editor`) |
 | anything else | the block definition's help (`block.<key>.help`) |
+
+The line writes the name of what it explains, such as an entry's name,
+on a line of its own above the rest. Writing the name beside the rest was
+rejected, because a long name left the help a narrow column beside it.
 
 Where several rows apply, the line shows the first of these, in this
 order:
