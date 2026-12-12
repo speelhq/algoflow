@@ -98,14 +98,18 @@ The run bar's first row holds, from its left:
 `Run` and `Play` are one button because both start playback, so the
 button pressed to start is the one that pauses.
 
-`Stop` stands away from the play button, so a press meant for `Pause`
-doesn't end the run.
+`Stop` stands right after `Skip`, so the step buttons stand between it
+and the play button, and a press meant for `Pause` doesn't end the run.
+A space that set `Stop` apart from the step buttons was rejected,
+because `Stop` acts on the run as they do.
 
 `Stop` returns to build mode.
 
-`Back`, `Step`, `Step over`, and `Skip` are icons, and their tooltips
-give their names and keys (`pages.md`, Keyboard). A long press shows the
-same tooltip (`pages.md`, Touch).
+`Back`, `Step`, `Step over`, `Skip`, and `Stop` are icons, and their
+tooltips give their names and keys (`pages.md`, Keyboard). A long press
+shows the same tooltip (`pages.md`, Touch). A `Stop` that shows its word
+was rejected, because the square is the stop symbol of media players,
+and a word set `Stop` apart from the other controls of the run.
 
 The `run.*` labels hold no symbol, because the run bar draws each
 control's symbol as an icon.
@@ -130,8 +134,8 @@ of `Slow`, `Normal`, and `Fast`. It works in build mode too. A button
 that moves to the next speed on each press was rejected, because it
 doesn't show which speed a press leads to.
 
-In a canvas narrower than 800 px, `Stop` and the speed show their icons
-without their words, so the run bar covers less of the chart.
+In a canvas narrower than 800 px, the speed shows its icon without its
+word, so the run bar covers less of the chart.
 
 A `Run` in the taken-path color or the selection color was rejected,
 because those colors mark the path (Path and marks) and the current
