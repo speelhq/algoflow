@@ -3,9 +3,9 @@
 A page is one screen of the application, addressed by a hash route.
 This file states the pages and their routes, the layout of the Problem
 page, the modes, Help and `⋯`, the Problems page, the Playground page,
-the panel and its tabs, the first launch, the keyboard, touch, the
-messages, the catalogs and the Japanese texts, how a value is written on
-one line, the typefaces, headings and lines, and the verification.
+the panel and its tabs, the first launch, the keyboard, touch, buttons,
+the messages, the catalogs and the Japanese texts, how a value is written
+on one line, the typefaces, headings and lines, and the verification.
 
 ## Pages and routes
 
@@ -122,7 +122,7 @@ The Problem page, during a run, looks like this:
 │ ← Problems  FizzBuzz                                         ↶ ↷  ⋯ │
 ├─────────────────────┬────────────────────────────────────────────────┤
 │ Problem Result Py…  │                ┌─────────────────────────────┐ │
-│                     │                │ Pause |◀ ▶| ⤼ ▶▶  Stop  ◔ ▾ │ │
+│                     │                │ Pause |◀ ▶| ⤼ ▶▶ ■  ◔ ▾     │ │
 │ Case n ← 15 ▾ Submit│                │ ━━●━━━━━━━━━  step 23 of 124│ │
 │ Step                │                └─────────────────────────────┘ │
 │  3 % 15 == 0 ? No   │                 ● Start                        │
@@ -562,6 +562,24 @@ Windows design guidelines show a tooltip on a long press.
 The handle between the panel and the canvas takes touches 44 px across,
 drawn at its present width, because Apple's Human Interface Guidelines
 ask for touch targets of 44 pt.
+
+## Buttons
+
+Every button outside the chart takes presses across at least 44 by
+44 px, centered on it, and keeps the size it is drawn at. Apple's Human
+Interface Guidelines ask for a hit region of 44 pt whether a person uses
+a fingertip or a pointer, so the area is the same by touch and by mouse.
+Google's guidelines likewise let a touch target of 48 dp extend beyond
+what is drawn. `chart.md` states the chart's own targets.
+
+Buttons stand far enough apart that their press areas don't overlap, so
+no press falls in the areas of two buttons. Apple asks for about 12 pt
+of padding around a control with a bezel, and Google for 8 dp between
+touch targets, for the same reason.
+
+A button looks the same by touch as by mouse. A larger button on a touch
+screen alone was rejected, because a learner who moves between a
+computer and an iPad would then find the buttons in other places.
 
 ## Messages
 
