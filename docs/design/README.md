@@ -183,4 +183,7 @@ they are built.
 | Block menu 3 Build: one heading style across the app                            |            | `pages.md`, Headings and lines; Problem tab; Result tab |
 
 Block menu 1 draws a new look of the block menu, so once it is built it
-takes the place of the designs 3 and 18 on the page `Screens`.
+takes the place of the designs 3 and 18 on the page `Screens`. Block
+menu 2 writes a rename's row as the new name beside
+`Rename <old> in <n> statements`, so once it is built it takes the place
+of the rename's row that design 4H draws.
