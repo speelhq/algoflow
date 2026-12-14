@@ -143,6 +143,11 @@ describe("narrate", () => {
     expect(narrateNth(p, "compare", 2)).toBe('"Fizz" != None ? Yes');
   });
 
+  it("writes a list whole, because the narration wraps (pages.md, Values on one line)", () => {
+    const p = program([assign("nums", ast.list(...[4, 9, 2, 7, 1, 8, 3].map((n) => num(n))))]);
+    expect(narrateNth(p, "write")).toBe("nums is now [4, 9, 2, 7, 1, 8, 3]");
+  });
+
   it("a comparison writes each item that its step read as the value read; `in` keeps the list's name", () => {
     const sorting = createProgramWithInputs({ nums: [3, 1, 2], j: 0 }, [
       if_(bin(">", item(v("nums"), v("j")), item(v("nums"), bin("+", v("j"), num(1)))), []),
