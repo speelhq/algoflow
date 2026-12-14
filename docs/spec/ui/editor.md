@@ -9,9 +9,14 @@ line, and the verification.
 ## Block menu
 
 The block menu lists the statement block definitions, except those marked
-`hidden`, with a search over their `label` and `help`. Restricting the
-menu per challenge was rejected, because it hides the language and adds
-authoring work.
+`hidden`, with a search over each entry's line, `label`, and `help`.
+Restricting the menu per challenge was rejected, because it hides the
+language and adds authoring work.
+
+The search reads an entry's line as its row writes it (`blocks.md`,
+Editor lines), because a problem's hint names a block by its keyword,
+such as `if` in the hints of `fizzbuzz`, and no label or help holds the
+keywords `if`, `break`, and `continue` (`blocks.md`, Statements).
 
 The menu highlights one entry at a time, as the value list does (Value
 list): hovering an entry highlights it, ↑ and ↓ move the highlight, and
