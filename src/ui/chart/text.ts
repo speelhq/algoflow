@@ -480,31 +480,20 @@ function exprLines(expr: Expr, operands: ReadonlySet<NodeId>, program: Program):
 }
 
 /**
- * The most items of a list that a value on one line writes before `...`, as Python's
- * `reprlib.repr()` writes it (`pages.md`, Values on one line).
+ * A value as the blocks write it, whole, every item of a list included: a text in quotes, the
+ * rest as `str()` (`True`, `None`). A place that holds one line cuts it at its edge, not here
+ * (`pages.md`, Values on one line).
  */
-const LIST_ITEMS = 6;
-
-/** Whether a value is written whole, as `Example` writes it, rather than shortened. */
-export type ValueTextOptions = { whole?: boolean };
-
-/**
- * A value as the blocks write it: a text in quotes, the rest as `str()` (`True`, `None`), and a
- * list of more than six items as its first six and `...`, unless `whole`.
- */
-export function valueText(value: Value, heap: Heap, options: ValueTextOptions = {}): string {
-  return writeValue(
-    value,
-    heap,
-    (scalar) => (scalar.t === "str" ? `"${scalar.v}"` : str(scalar, heap)),
-    options.whole ? Infinity : LIST_ITEMS,
+export function valueText(value: Value, heap: Heap): string {
+  return writeValue(value, heap, (scalar) =>
+    scalar.t === "str" ? `"${scalar.v}"` : str(scalar, heap),
   );
 }
 
 /** A case's input value (`Input n ← 15`), written like any other value. */
-export function dataText(data: Data, options: ValueTextOptions = {}): string {
+export function dataText(data: Data): string {
   const heap: Heap = new Map();
-  return valueText(toValue(data, heap), heap, options);
+  return valueText(toValue(data, heap), heap);
 }
 
 /** The block whose notation writes a variable with its value. */
@@ -528,10 +517,6 @@ export function assignmentText(name: string, value: string): string {
 }
 
 /** An Input chart node's text, its name a variable (`Input n ← 15`). */
-export function inputSpans(
-  name: string,
-  value: Data,
-  options: ValueTextOptions = {},
-): NotationSpan[] {
-  return filledSpans(CHART_TEXT.input, () => assignmentSpans(name, dataText(value, options)));
+export function inputSpans(name: string, value: Data): NotationSpan[] {
+  return filledSpans(CHART_TEXT.input, () => assignmentSpans(name, dataText(value)));
 }

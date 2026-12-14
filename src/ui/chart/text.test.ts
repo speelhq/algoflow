@@ -371,22 +371,10 @@ describe("valueText", () => {
     expect(value && valueText(value, heap)).toBe('{"a": [True, None, "x", 2.0], 3: 1}');
   });
 
-  it("writes a list of six items whole", () => {
-    expect(dataText([4, 9, 2, 7, 1, 8])).toBe("[4, 9, 2, 7, 1, 8]");
-  });
-
-  it("writes a list of seven items as its first six and ...", () => {
-    expect(dataText([4, 9, 2, 7, 1, 8, 3])).toBe("[4, 9, 2, 7, 1, 8, ...]");
-  });
-
-  it("shortens each list inside a list by the same rule", () => {
-    const row = [0, 1, 0, 1, 0, 1, 0];
-    expect(dataText([row, [1]])).toBe("[[0, 1, 0, 1, 0, 1, ...], [1]]");
-  });
-
-  it("writes the whole list for Example", () => {
-    expect(dataText([4, 9, 2, 7, 1, 8, 3], { whole: true })).toBe("[4, 9, 2, 7, 1, 8, 3]");
-    expect(joinSpans(inputSpans("nums", [1, 2, 3, 4, 5, 6, 7], { whole: true }))).toBe(
+  it("writes a list whole, every list inside it included", () => {
+    expect(dataText([4, 9, 2, 7, 1, 8, 3])).toBe("[4, 9, 2, 7, 1, 8, 3]");
+    expect(dataText([[0, 1, 0, 1, 0, 1, 0], [1]])).toBe("[[0, 1, 0, 1, 0, 1, 0], [1]]");
+    expect(joinSpans(inputSpans("nums", [1, 2, 3, 4, 5, 6, 7]))).toBe(
       "Input nums ← [1, 2, 3, 4, 5, 6, 7]",
     );
   });

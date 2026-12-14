@@ -1,8 +1,7 @@
 // The lines of `Variables` (`pages.md`, Result tab): one row per variable of the shown frame,
 // written as an assignment on one line, and under each opened row its items, one line each, so a
-// nested value opens one level at a time. Every line writes its value whole, because the panel's
-// edge, not a count of items, cuts it, and keeps its value's closing mark apart, so a cut line
-// still ends in it (`pages.md`, Values on one line).
+// nested value opens one level at a time. Each line keeps its value's closing mark apart, so a
+// line that the panel's edge cuts still ends in it (`pages.md`, Values on one line).
 import { keyValue } from "@/lang/data";
 import type { Heap, Name, Routine, Value } from "@/lang/types";
 import { getHeapEntry } from "@/runtime/values";
@@ -88,7 +87,7 @@ function toLines(
   const path = JSON.stringify(at.segments);
   const opens = toItems(value, heap).length > 0;
   const isOpen = opens && open.has(path);
-  const text = valueText(value, heap, { whole: true });
+  const text = valueText(value, heap);
   const close = ENCLOSED.has(value.t) ? text.slice(-1) : "";
   const line: VariableLine = {
     path,
