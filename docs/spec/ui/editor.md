@@ -136,6 +136,14 @@ Three other placements were rejected:
 
 Where the canvas lacks room on the chart node's right, the canvas scrolls
 the chart left by the width that is missing while the editor is open.
+Where the chart node and the editor together are wider than the canvas,
+the canvas scrolls the chart only until the chart node's left edge is
+within the canvas, and the editor covers the right part of the chart
+node. The learner then still sees which block is edited, and the
+editor's lines write the whole statement, so no text of the chart node
+is lost. Scrolling the chart node's left part out of the canvas was
+rejected, because the chart node then no longer shows which block is
+edited.
 
 The editor moves down or up only as far as it must to stay within the
 canvas. Scrolling the chart up to make room below the chart node was rejected,
