@@ -282,6 +282,67 @@ test("Variables, a long list opened into ranges", async ({ page }) => {
   await page.screenshot({ path: shot("variables-ranges"), animations: "disabled" });
 });
 
+test("Variables, a step's reads and writes highlighted", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-highlight001";
+  const nums = {
+    id: "hlt-asgn-001",
+    type: "assign",
+    target: { id: "hlt-targ-001", type: "var", name: "nums" },
+    value: {
+      id: "hlt-list-001",
+      type: "list",
+      items: [
+        createNum("hlt-num0-001", 3),
+        createNum("hlt-num0-002", 1),
+        createNum("hlt-num0-003", 2),
+      ],
+    },
+  };
+  const item = (key: string, index: number) => ({
+    id: `hlt-${key}-001`,
+    type: "index",
+    list: { id: `hlt-${key}-002`, type: "var", name: "nums" },
+    index: createNum(`hlt-${key}-003`, index),
+  });
+  const set = {
+    id: "hlt-asgn-002",
+    type: "assign",
+    target: item("tidx", 0),
+    value: item("vidx", 2),
+  };
+  const out = {
+    id: "hlt-prnt-001",
+    type: "print",
+    args: [{ id: "hlt-prnt-002", type: "var", name: "nums" }],
+  };
+  await seedProgram(page, id, { ...createStoredProgram([nums, set, out]), title: "Highlight" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByTestId("position").getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await page.getByRole("button", { name: "Show the items of nums", exact: true }).click();
+  // Every animation held where it starts, so the next step's highlight stays as the step starts it,
+  // since a screenshot that disables animations draws it ended.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText("nums[0] is now 2");
+  const items = page.getByTestId("item-line");
+  await expect(items).toHaveText(["0: 2", "1: 1", "2: 2"]);
+  await expect(items.nth(0)).toHaveAttribute("data-highlight", "write");
+  await expect(items.nth(2)).toHaveAttribute("data-highlight", "read");
+  // The highlight lasts 300 ms (`views.md`, Highlight).
+  const variables = page.getByTestId("variables");
+  const timing = await variables.evaluate((list) => list.getAnimations()[0]?.effect?.getTiming());
+  expect(timing?.duration).toBe(300);
+  await page.screenshot({ path: shot("variables-highlight"), animations: "allow" });
+});
+
 test.describe("Branch on and and or", () => {
   const id = "play-leapyear0001";
 

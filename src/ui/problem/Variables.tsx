@@ -2,45 +2,79 @@
 // row each, a loop's variable only while the run is inside its loop. Each row writes its variable
 // as an assignment on one line, cut at the panel's edge before its value's closing mark, which
 // stays (`pages.md`, Values on one line). The row of a list or a dict starts with a toggle that
-// opens its items under it, one line each, and an item that holds items opens the same way.
+// opens its items under it, one line each, and an item that holds items opens the same way. Each
+// step lights, for 300 ms, the lines that show the places it read or wrote (`views.md`, Highlight).
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/store/editor";
 import { useRun } from "@/store/run";
 import { Spans } from "@/ui/editor/Spans";
-import { variableLines } from "./variableLines";
+import { toTouches, variableLines } from "./variableLines";
 
 /** The indent of each opened row around a line, in px. */
 const INDENT = 16;
+
+/**
+ * A step's highlight (`views.md`, Highlight), which the list runs on `--highlight` (`theme.css`):
+ * 300 ms, held for 200 ms and then faded out.
+ */
+const HIGHLIGHT: Keyframe[] = [
+  { "--highlight": 1 },
+  { "--highlight": 1, offset: 0.67 },
+  { "--highlight": 0 },
+];
 
 export function Variables() {
   const state = useRun((s) => s.state);
   const frame = useRun((s) => s.frame);
   const outside = useRun((s) => s.loopVarsOutside);
+  const step = useRun((s) => s.step);
+  const events = useRun((s) => s.stepEvents);
   const openLines = useEditor((s) => s.openLines);
   const toggleLine = useEditor((s) => s.toggleLine);
   const shown = state?.frames[frame];
+  const list = useRef<HTMLUListElement>(null);
+  // Each step runs the list's highlight anew, and nothing else does, so a line that opens or closes
+  // during the step doesn't light anew. A newer run of it overrides an older one still running.
+  useLayoutEffect(() => {
+    list.current?.animate(HIGHLIGHT, { duration: 300, id: "highlight" });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs for each step, unread
+  }, [step]);
   const lines = useMemo(() => {
     if (!state || !shown) return [];
     const vars = new Map([...shown.vars].filter(([name]) => !outside.has(name)));
-    return variableLines(vars, state.heap, shown.routine, openLines);
-  }, [state, shown, outside, openLines]);
+    return variableLines(vars, state.heap, shown.routine, openLines, toTouches(events));
+  }, [state, shown, outside, openLines, events]);
   if (!shown) return null;
   return (
     <section>
       <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">
         {t("result.variables")}
       </h3>
-      <ul className="-mx-2 font-mono text-sm" data-testid="variables">
+      <ul ref={list} className="-mx-2 font-mono text-sm" data-testid="variables">
         {lines.map((line) => (
           <li
             key={line.path}
-            className={cn("flex items-center", line.depth === 0 ? "h-8" : "h-[26px]")}
+            className={cn(
+              "relative isolate flex items-center",
+              line.depth === 0 ? "h-8" : "h-[26px]",
+            )}
             style={{ paddingLeft: line.depth * INDENT }}
             data-testid={line.depth === 0 ? "variable-row" : "item-line"}
+            data-highlight={line.highlight ?? undefined}
           >
+            {/* The step's highlight, under the line's text. */}
+            {line.highlight && (
+              <span
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-0 -z-10 opacity-(--highlight)",
+                  line.highlight === "read" ? "bg-read/12" : "bg-write/12",
+                )}
+              />
+            )}
             {line.opens ? (
               <button
                 type="button"
