@@ -50,6 +50,11 @@ export type RunState = {
   stepEvents: Event[];
   /** For a step of a loop's take, the loop's passes since the visit that entered it; else null. */
   pass: number | null;
+  /**
+   * The shown frame's loop variables while the run is outside their loop, which `Variables` gives
+   * no row, because no statement there can read them (`pages.md`, Result tab).
+   */
+  loopVarsOutside: ReadonlySet<Name>;
   /** The chart node of the current step, or of the failing step, in the shown frame's routine. */
   activeNode: ChartNodeId | null;
   state: State | null;
@@ -114,6 +119,12 @@ type FramePath = {
   taken: Record<ChartNodeId, number>;
   /** Each loop's passes since the visit that entered it, by its diamond or check. */
   passes: Map<ChartNodeId, number>;
+  /**
+   * The loops' variables, by name, each from its loop's last take: the loop's check, and whether
+   * the run is still inside the loop, from the take to the check that ends the loop. A name that a
+   * loop takes is no other variable of the routine (`language.md`, Scope, Visibility).
+   */
+  loopVars: Map<Name, { check: ChartNodeId; inside: boolean }>;
 };
 type Projection = {
   step: number;
@@ -148,9 +159,18 @@ let target: number | null = null;
 let watching = false;
 const NO_PRINTS: number[] = [];
 const NO_EVENTS: Event[] = [];
+const NO_NAMES: ReadonlySet<Name> = new Set();
 
 function freshPath(routine: Routine): FramePath {
-  return { routine, at: null, marks: {}, comparisons: {}, taken: {}, passes: new Map() };
+  return {
+    routine,
+    at: null,
+    marks: {},
+    comparisons: {},
+    taken: {},
+    passes: new Map(),
+    loopVars: new Map(),
+  };
 }
 
 function freshProjection(): Projection {
@@ -254,7 +274,14 @@ function project(program: Program, event: Event): void {
     case "visit": {
       const node = event.node;
       clearMark(path, node);
-      const body = getLoops(toFlowGraph(program, path.routine)).bodies.get(node);
+      const loops = getLoops(toFlowGraph(program, path.routine));
+      // A visit outside a loop and its check leaves the loop, after its last check or a `break`.
+      for (const loopVar of path.loopVars.values()) {
+        if (node !== loopVar.check && !loops.bodies.get(loopVar.check)?.has(node)) {
+          loopVar.inside = false;
+        }
+      }
+      const body = loops.bodies.get(node);
       // A visit from outside a loop's body enters the loop; one from its body goes on with it.
       if (body && path.at !== node && (path.at === null || !body.has(path.at))) {
         path.passes.set(node, 0);
@@ -278,6 +305,14 @@ function project(program: Program, event: Event): void {
     case "next":
       if (path.at !== null) answer(program, path, path.at, event.value !== undefined);
       return;
+    case "write": {
+      const checks = getLoops(toFlowGraph(program, path.routine)).checks;
+      const check = path.at === null ? undefined : checks.get(path.at);
+      if (check !== undefined && "var" in event.ref) {
+        path.loopVars.set(event.ref.var, { check, inside: true });
+      }
+      return;
+    }
     case "call": {
       const fn = program.functions.find((each) => each.name === event.fn);
       if (!fn) throw new Error(`unknown function ${event.fn}`);
@@ -424,6 +459,9 @@ export const useRun = create<RunState>()((set, get) => {
       prints: findings?.prints ?? NO_PRINTS,
       stepEvents: current?.events ?? NO_EVENTS,
       pass: check === undefined ? null : (path.passes.get(check) ?? null),
+      loopVarsOutside: new Set(
+        [...path.loopVars].filter(([, loopVar]) => !loopVar.inside).map(([name]) => name),
+      ),
       activeNode: current?.node ?? null,
       state,
       frame: state ? state.frames.length - 1 : 0,
@@ -489,6 +527,7 @@ export const useRun = create<RunState>()((set, get) => {
     prints: [],
     stepEvents: NO_EVENTS,
     pass: null,
+    loopVarsOutside: NO_NAMES,
     activeNode: null,
     state: null,
     frame: 0,

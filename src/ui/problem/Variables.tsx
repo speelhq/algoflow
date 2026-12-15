@@ -1,8 +1,8 @@
 // `Variables` in the `Result` tab (`pages.md`, Result tab): the variables of the shown frame, one
-// row each, written as an assignment on one line and cut at the panel's edge before its value's
-// closing mark, which stays (`pages.md`, Values on one line). The row of a list
-// or a dict starts with a toggle that opens its items under it, one line each, and an item that
-// holds items opens the same way.
+// row each, a loop's variable only while the run is inside its loop. Each row writes its variable
+// as an assignment on one line, cut at the panel's edge before its value's closing mark, which
+// stays (`pages.md`, Values on one line). The row of a list or a dict starts with a toggle that
+// opens its items under it, one line each, and an item that holds items opens the same way.
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useMemo } from "react";
 import { t } from "@/i18n/t";
@@ -18,13 +18,15 @@ const INDENT = 16;
 export function Variables() {
   const state = useRun((s) => s.state);
   const frame = useRun((s) => s.frame);
+  const outside = useRun((s) => s.loopVarsOutside);
   const openLines = useEditor((s) => s.openLines);
   const toggleLine = useEditor((s) => s.toggleLine);
   const shown = state?.frames[frame];
-  const lines = useMemo(
-    () => (state && shown ? variableLines(shown.vars, state.heap, shown.routine, openLines) : []),
-    [state, shown, openLines],
-  );
+  const lines = useMemo(() => {
+    if (!state || !shown) return [];
+    const vars = new Map([...shown.vars].filter(([name]) => !outside.has(name)));
+    return variableLines(vars, state.heap, shown.routine, openLines);
+  }, [state, shown, outside, openLines]);
   if (!shown) return null;
   return (
     <section>

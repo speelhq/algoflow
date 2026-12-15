@@ -117,6 +117,7 @@ describe("run store", () => {
       prints: [],
       stepEvents: [],
       pass: null,
+      loopVarsOutside: new Set(),
       activeNode: null,
       state: null,
       frame: 0,
@@ -601,6 +602,43 @@ describe("run store", () => {
     }
     // outer check, take; inner check, take, check, take, check; outer check, take; inner check, take
     expect(passes).toEqual([null, 1, null, 1, null, 2, null, null, 2, null, 1]);
+  });
+
+  it("a loop's variable is outside its loop before its first take and after its loop", async () => {
+    const inner = each("j", range(num(1)), []);
+    const outer = each("i", range(num(2)), [inner]);
+    useProgram.setState({ program: program([outer, assign("k", num(5)), print(v("k"))]) });
+    await runAndPause();
+    const outside: string[][] = [];
+    for (let k = 1; k <= 13; k += 1) {
+      run().stepOnce();
+      outside.push([...run().loopVarsOutside].toSorted());
+    }
+    // outer check, take; inner check, take, check (ends); outer check, take; inner check, take,
+    // check (ends); outer check (ends); `k ← 5`; print
+    expect(outside).toEqual([
+      [],
+      [],
+      [],
+      [],
+      [],
+      ["j"],
+      ["j"],
+      ["j"],
+      [],
+      [],
+      ["j"],
+      ["i", "j"],
+      ["i", "j"],
+    ]);
+  });
+
+  it("a loop's variable stays its loop's after an assignment inside the loop", async () => {
+    const loop = each("i", range(num(1)), [assign("i", num(7))]);
+    useProgram.setState({ program: program([loop, assign("k", num(5))]) });
+    await runAndPause();
+    await settle(run().seek(run().total));
+    expect([...run().loopVarsOutside]).toEqual(["i"]);
   });
 
   it("a diamond is marked by its whole condition, not by a comparison inside it", async () => {
