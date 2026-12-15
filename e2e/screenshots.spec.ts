@@ -253,6 +253,35 @@ test("Variables, a row cut at the panel's edge", async ({ page }) => {
   await page.screenshot({ path: shot("variables-cut"), animations: "disabled" });
 });
 
+test("Variables, a long list opened into ranges", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-ranges00001";
+  const big = {
+    id: "rng-asgn-001",
+    type: "assign",
+    target: { id: "rng-targ-001", type: "var", name: "big" },
+    value: {
+      id: "rng-call-001",
+      type: "call",
+      fn: "range",
+      args: [
+        createNum("rng-num0-001", 0),
+        createNum("rng-num0-002", 450),
+        createNum("rng-num0-003", 3),
+      ],
+    },
+  };
+  await seedProgram(page, id, { ...createStoredProgram([big]), title: "Ranges" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await page.getByRole("button", { name: "Show the items of big", exact: true }).click();
+  await page.getByRole("button", { name: "Show the items of big[100 … 149]", exact: true }).click();
+  await expect(page.getByTestId("item-line").nth(2)).toHaveText("100: 300");
+  await page.screenshot({ path: shot("variables-ranges"), animations: "disabled" });
+});
+
 test.describe("Branch on and and or", () => {
   const id = "play-leapyear0001";
 

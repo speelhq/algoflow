@@ -65,9 +65,7 @@ export function Variables() {
                   character's width. A browser without CSS `round()` leaves 1ch for the mark alone,
                   so its `…` can stand apart from the mark. */}
               <span className="inline-block max-w-[calc(100%_-_1ch)] overflow-hidden text-ellipsis align-top supports-[width:round(1px,1px)]:max-w-[calc(round(down,100%_-_1ch,1ch)_+_1px)]">
-                {line.label !== null && (
-                  <span className="text-muted-foreground">{`${line.label}: `}</span>
-                )}
+                {line.label !== null && <span className="text-muted-foreground">{line.label}</span>}
                 <Spans spans={line.spans} />
               </span>
               {line.close}
