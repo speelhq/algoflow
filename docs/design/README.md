@@ -37,7 +37,7 @@ The Design artifact holds these pages:
 | `Chart branches`     | the chart's branches and conditions, in build mode and in run mode |
 | `Loops and steps`    | the loop over values, its check and take, and a step as one visit of a chart node |
 | `Touch`              | a long press that shows a block menu entry's help or an icon's name, and today's touch targets beside 44 px |
-| `Variables`          | `Variables` in the `Result` tab: one row per variable, a long row cut at the panel's edge, and a list's items opened under its row |
+| `Variables`          | `Variables` in the `Result` tab: one row per variable, a long row cut at the panel's edge, a list's items opened under its row, and the text that a step read or wrote lit |
 
 An issue or the spec names a design by its page and its title. For
 example: the design `20 Run: the controls over the chart, the step in Result`
@@ -153,3 +153,7 @@ Loops 5 replaces the For loop card of the design on the page
 | Variables 1 Run: a swap in bubble sort, each variable on one line | `variables.png`      | `pages.md`, Result tab; Values on one line |
 | Variables 2 Run: the sieve, a long list cut at the panel edge     | `variables-cut.png`  | `pages.md`, Values on one line |
 | Variables 3 Run: the toggle opens nums into one line per item     | `variables-open.png` | `pages.md`, Result tab |
+| Variables 8 Only the text lit: a comparison, nums open, the two items it read | `variables-highlight-read.png` | `pages.md`, Result tab; `views.md`, Highlight |
+| Variables 9 Only the text lit: a swap, nums open, the two items it wrote | `variables-highlight-write.png` | `pages.md`, Result tab; `views.md`, Highlight |
+| Variables 10 Only the text lit: a comparison, nums closed, the row that holds the items it read | `variables-highlight-closed.png` | `pages.md`, Result tab; `views.md`, Highlight |
+| Variables 11 Only the text lit: the sieve, a row cut at the panel's edge, an item written inside it | `variables-highlight.png` | `pages.md`, Result tab; `views.md`, Highlight |

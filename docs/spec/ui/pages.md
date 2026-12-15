@@ -434,6 +434,21 @@ Events, `read`). Highlighting each value that differs from the step
 before was rejected, because a step that only compares items would then
 highlight nothing.
 
+A highlight lights the line's text alone: from its label to its value's
+last character, or to the closing mark of a value cut at the panel's
+edge, with the spaces between them. The light reaches 4 px past each end
+of the text, so no character touches its edge, and the indent, the
+toggle's chevron, and the rest of the line stay unlit. These
+alternatives were rejected:
+
+- lighting the whole line, because two lit lines next to each other then
+  join into one band, so the two items that a comparison read look like
+  one place
+- lighting the value alone, as VS Code's Variables view lights a changed
+  value, because the highlight marks a place that the step read or
+  wrote, and a value of one character would light a mark too small to
+  find
+
 In build mode, the tab holds the case selector with `Submit`, and
 `Output` beside `Expected`. `Step` and `Variables` show only in run mode,
 as the run bar's second row does (`run.md`, Run bar, Controls). Showing
@@ -949,8 +964,9 @@ The end-to-end suite draws, in each locale:
   comparison decides it and where a comparison is never checked,
   `Variables` with each variable on one row, with a row cut at the
   panel's edge, with a list's row open, with a long list opened into
-  ranges, and with what a step read and wrote highlighted, Modules, and
-  Module
+  ranges, and with what a step read and wrote highlighted on an open
+  row, on a closed row, and on a row cut at the panel's edge, Modules,
+  and Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while
