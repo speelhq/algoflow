@@ -948,8 +948,9 @@ The end-to-end suite draws, in each locale:
   has `and` and `or` in build mode, that branch's answer where a
   comparison decides it and where a comparison is never checked,
   `Variables` with each variable on one row, with a row cut at the
-  panel's edge, with a list's row open, and with a long list opened into
-  ranges, Modules, and Module
+  panel's edge, with a list's row open, with a long list opened into
+  ranges, and with what a step read and wrote highlighted, Modules, and
+  Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while
