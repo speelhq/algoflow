@@ -371,6 +371,12 @@ describe("valueText", () => {
     expect(value && valueText(value, heap)).toBe('{"a": [True, None, "x", 2.0], 3: 1}');
   });
 
+  it("writes a text as the emitter writes a text literal, so it stays on one line", () => {
+    expect(dataText("a\nb")).toBe('"a\\nb"');
+    expect(dataText('say "hi"')).toBe('"say \\"hi\\""');
+    expect(dataText({ "a\tb": ["c\\d"] })).toBe('{"a\\tb": ["c\\\\d"]}');
+  });
+
   it("writes a list whole, every list inside it included", () => {
     expect(dataText([4, 9, 2, 7, 1, 8, 3])).toBe("[4, 9, 2, 7, 1, 8, 3]");
     expect(dataText([[0, 1, 0, 1, 0, 1, 0], [1]])).toBe("[[0, 1, 0, 1, 0, 1, 0], [1]]");

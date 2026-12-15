@@ -19,6 +19,7 @@ import {
 import { getBlockDef, registryKey, findSlot, blockNotation } from "@/blocks/registry";
 import type { BlockDef, Side } from "@/blocks/types";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
+import { pyString } from "@/python/strings";
 import { str, writeValue } from "@/runtime/values";
 
 type Bag = Record<string, unknown>;
@@ -480,13 +481,14 @@ function exprLines(expr: Expr, operands: ReadonlySet<NodeId>, program: Program):
 }
 
 /**
- * A value as the blocks write it, whole, every item of a list included: a text in quotes, the
- * rest as `str()` (`True`, `None`). A place that holds one line cuts it at its edge, not here
- * (`pages.md`, Values on one line).
+ * A value as the blocks write it, whole, every item of a list included: a text as the emitter
+ * writes a text literal, escapes included, so it stays on one line (`"a\nb"`), and the rest as
+ * `str()` (`True`, `None`). A place that holds one line cuts it at its edge, not here (`pages.md`,
+ * Values on one line).
  */
 export function valueText(value: Value, heap: Heap): string {
   return writeValue(value, heap, (scalar) =>
-    scalar.t === "str" ? `"${scalar.v}"` : str(scalar, heap),
+    scalar.t === "str" ? pyString(scalar.v) : str(scalar, heap),
   );
 }
 
