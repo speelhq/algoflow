@@ -3,7 +3,8 @@
 // as an assignment on one line, cut at the panel's edge before its value's closing mark, which
 // stays (`pages.md`, Values on one line). The row of a list or a dict starts with a toggle that
 // opens its items under it, one line each, and an item that holds items opens the same way. Each
-// step lights, for 300 ms, the lines that show the places it read or wrote (`views.md`, Highlight).
+// step lights, for 300 ms, the text of the lines that show the places it read or wrote (`views.md`,
+// Highlight).
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { t } from "@/i18n/t";
@@ -57,24 +58,11 @@ export function Variables() {
         {lines.map((line) => (
           <li
             key={line.path}
-            className={cn(
-              "relative isolate flex items-center",
-              line.depth === 0 ? "h-8" : "h-[26px]",
-            )}
+            className={cn("flex items-center", line.depth === 0 ? "h-8" : "h-[26px]")}
             style={{ paddingLeft: line.depth * INDENT }}
             data-testid={line.depth === 0 ? "variable-row" : "item-line"}
             data-highlight={line.highlight ?? undefined}
           >
-            {/* The step's highlight, under the line's text. */}
-            {line.highlight && (
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute inset-0 -z-10 opacity-(--highlight)",
-                  line.highlight === "read" ? "bg-read/12" : "bg-write/12",
-                )}
-              />
-            )}
             {line.opens ? (
               <button
                 type="button"
@@ -93,16 +81,34 @@ export function Variables() {
               <span className="w-7 flex-none" aria-hidden />
             )}
             <span className="min-w-0 flex-1 text-nowrap keep-spaces">
-              {/* At most a whole number of characters wide, each 1ch in the mono typeface, leaving
+              {/* The line's text, from its label to its closing mark, which the step's highlight
+                  lights alone (`pages.md`, Result tab). Its padding widens the highlight past the
+                  text, and its margin keeps the text in place. An inline element, so the width
+                  below still measures against the whole line. */}
+              <span className="relative isolate -mx-1 px-1 py-0.5">
+                {line.highlight && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-0 -z-10 rounded opacity-(--highlight)",
+                      line.highlight === "read" ? "bg-read/12" : "bg-write/12",
+                    )}
+                    data-testid="highlight"
+                  />
+                )}
+                {/* At most a whole number of characters wide, each 1ch in the mono typeface, leaving
                   1ch for the closing mark, so a cut line's `…` meets the mark. The 1px, less than a
                   character, holds the last one, because the browser can round 1ch below a
                   character's width. A browser without CSS `round()` leaves 1ch for the mark alone,
                   so its `…` can stand apart from the mark. */}
-              <span className="inline-block max-w-[calc(100%_-_1ch)] overflow-hidden text-ellipsis align-top supports-[width:round(1px,1px)]:max-w-[calc(round(down,100%_-_1ch,1ch)_+_1px)]">
-                {line.label !== null && <span className="text-muted-foreground">{line.label}</span>}
-                <Spans spans={line.spans} />
+                <span className="inline-block max-w-[calc(100%_-_1ch)] overflow-hidden text-ellipsis align-top supports-[width:round(1px,1px)]:max-w-[calc(round(down,100%_-_1ch,1ch)_+_1px)]">
+                  {line.label !== null && (
+                    <span className="text-muted-foreground">{line.label}</span>
+                  )}
+                  <Spans spans={line.spans} />
+                </span>
+                {line.close}
               </span>
-              {line.close}
             </span>
           </li>
         ))}

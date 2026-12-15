@@ -282,6 +282,43 @@ test("Variables, a long list opened into ranges", async ({ page }) => {
   await page.screenshot({ path: shot("variables-ranges"), animations: "disabled" });
 });
 
+test("Variables, a comparison's reads and a swap's writes highlighted", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-bubblesort01";
+  await seedProgram(page, id, { ...createBubbleSortProgram(), title: "Bubble sort" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByTestId("position").getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  // Every animation held where it starts, so each step's highlight stays as the step starts it,
+  // since a screenshot that disables animations draws it ended.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  const compare = page.locator('[data-block="bbl-ifgt-001"][data-part="cond"]');
+  await compare.click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText("3 > 1 ? Yes");
+  await compare.click();
+  await expect(page.getByTestId("breakpoint")).toHaveCount(0);
+  const variables = page.getByTestId("variables");
+  const nums = variables.getByTestId("variable-row").filter({ hasText: "nums" });
+  await expect(nums).toHaveAttribute("data-highlight", "read");
+  await page.screenshot({ path: shot("variables-highlight-closed"), animations: "allow" });
+  await page.getByRole("button", { name: "Show the items of nums", exact: true }).click();
+  const items = variables.getByTestId("item-line");
+  await expect(items.nth(0)).toHaveAttribute("data-highlight", "read");
+  await expect(items.nth(1)).toHaveAttribute("data-highlight", "read");
+  await page.screenshot({ path: shot("variables-highlight-read"), animations: "allow" });
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[1]");
+  await expect(items.nth(0)).toHaveAttribute("data-highlight", "write");
+  await expect(items.nth(1)).toHaveAttribute("data-highlight", "write");
+  await page.screenshot({ path: shot("variables-highlight-write"), animations: "allow" });
+});
+
 test("Variables, a step's reads and writes highlighted", async ({ page }) => {
   await seedProgress(page, {});
   const id = "play-highlight001";
@@ -299,24 +336,39 @@ test("Variables, a step's reads and writes highlighted", async ({ page }) => {
       ],
     },
   };
-  const item = (key: string, index: number) => ({
+  // `range(10, 50)`, a row cut at the panel's edge (`pages.md`, Values on one line).
+  const big = {
+    id: "hlt-asgn-003",
+    type: "assign",
+    target: { id: "hlt-targ-003", type: "var", name: "big" },
+    value: {
+      id: "hlt-call-001",
+      type: "call",
+      fn: "range",
+      args: [createNum("hlt-num1-001", 10), createNum("hlt-num1-002", 50)],
+    },
+  };
+  const item = (key: string, list: string, index: number) => ({
     id: `hlt-${key}-001`,
     type: "index",
-    list: { id: `hlt-${key}-002`, type: "var", name: "nums" },
+    list: { id: `hlt-${key}-002`, type: "var", name: list },
     index: createNum(`hlt-${key}-003`, index),
   });
   const set = {
     id: "hlt-asgn-002",
     type: "assign",
-    target: item("tidx", 0),
-    value: item("vidx", 2),
+    target: item("tidx", "big", 2),
+    value: item("vidx", "nums", 0),
   };
   const out = {
     id: "hlt-prnt-001",
     type: "print",
     args: [{ id: "hlt-prnt-002", type: "var", name: "nums" }],
   };
-  await seedProgram(page, id, { ...createStoredProgram([nums, set, out]), title: "Highlight" });
+  await seedProgram(page, id, {
+    ...createStoredProgram([nums, big, set, out]),
+    title: "Highlight",
+  });
   await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
@@ -325,19 +377,20 @@ test("Variables, a step's reads and writes highlighted", async ({ page }) => {
   await page.keyboard.press("Home");
   await page.getByRole("button", { name: "Step", exact: true }).click();
   await page.getByRole("button", { name: "Show the items of nums", exact: true }).click();
+  await page.getByRole("button", { name: "Step", exact: true }).click();
   // Every animation held where it starts, so the next step's highlight stays as the step starts it,
   // since a screenshot that disables animations draws it ended.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Animation.enable");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
   await page.getByRole("button", { name: "Step", exact: true }).click();
-  await expect(page.getByTestId("narration")).toHaveText("nums[0] is now 2");
-  const items = page.getByTestId("item-line");
-  await expect(items).toHaveText(["0: 2", "1: 1", "2: 2"]);
-  await expect(items.nth(0)).toHaveAttribute("data-highlight", "write");
-  await expect(items.nth(2)).toHaveAttribute("data-highlight", "read");
-  // The highlight lasts 300 ms (`views.md`, Highlight).
+  await expect(page.getByTestId("narration")).toHaveText("big[2] is now 3");
   const variables = page.getByTestId("variables");
+  const items = variables.getByTestId("item-line");
+  await expect(items.nth(0)).toHaveAttribute("data-highlight", "read");
+  const bigRow = variables.getByTestId("variable-row").filter({ hasText: "big" });
+  await expect(bigRow).toHaveAttribute("data-highlight", "write");
+  // The highlight lasts 300 ms (`views.md`, Highlight).
   const timing = await variables.evaluate((list) => list.getAnimations()[0]?.effect?.getTiming());
   expect(timing?.duration).toBe(300);
   await page.screenshot({ path: shot("variables-highlight"), animations: "allow" });
