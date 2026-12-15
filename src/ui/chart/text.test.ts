@@ -384,4 +384,14 @@ describe("valueText", () => {
       "Input nums ← [1, 2, 3, 4, 5, 6, 7]",
     );
   });
+
+  it("writes a value of more than 300 characters as its first 300, `…`, and its closing mark", () => {
+    const digits = Array.from({ length: 200 }, () => 7);
+    expect(dataText(digits)).toBe(`[${"7, ".repeat(99)}7,…]`);
+    expect(dataText([digits])).toBe(`[[${"7, ".repeat(99)}7…]`);
+    expect(dataText("a".repeat(400))).toBe(`"${"a".repeat(299)}…"`);
+    const whole = `[${"7, ".repeat(99)}7]`;
+    expect(whole).toHaveLength(300);
+    expect(dataText(Array.from({ length: 100 }, () => 7))).toBe(whole);
+  });
 });

@@ -20,7 +20,7 @@ import { getBlockDef, registryKey, findSlot, blockNotation } from "@/blocks/regi
 import type { BlockDef, Side } from "@/blocks/types";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
 import { pyString } from "@/python/strings";
-import { str, writeValue } from "@/runtime/values";
+import { str, writeValueStart } from "@/runtime/values";
 
 type Bag = Record<string, unknown>;
 
@@ -481,15 +481,50 @@ function exprLines(expr: Expr, operands: ReadonlySet<NodeId>, program: Program):
 }
 
 /**
- * A value as the blocks write it, whole, every item of a list included: a text as the emitter
- * writes a text literal, escapes included, so it stays on one line (`"a\nb"`), and the rest as
- * `str()` (`True`, `None`). A place that holds one line cuts it at its edge, not here (`pages.md`,
+ * A scalar as the blocks write it: a text as the emitter writes a text literal, escapes included,
+ * so it stays on one line (`"a\nb"`), and the rest as `str()` (`True`, `None`).
+ */
+function scalarText(scalar: Value, heap: Heap): string {
+  return scalar.t === "str" ? pyString(scalar.v) : str(scalar, heap);
+}
+
+/** The mark that ends each kind of value that the blocks write between marks. */
+const CLOSING_MARKS: Partial<Record<Value["t"], string>> = { list: "]", dict: "}", str: '"' };
+
+/**
+ * The most characters of a value that any place writes, more than the widest panel shows on one
+ * line (`pages.md`, Values on one line).
+ */
+const MOST_CHARACTERS = 300;
+
+/**
+ * A value as the blocks write it, apart from its closing mark (`]`, `}`, `"`, or none), so a place
+ * that holds one line can keep the mark where its edge cuts the text. A value of more than 300
+ * characters is written up to there and `…`, so a list of a million items costs no more than a
+ * short one (`pages.md`, Values on one line).
+ */
+export function valueTextParts(value: Value, heap: Heap): { text: string; close: string } {
+  const close = CLOSING_MARKS[value.t] ?? "";
+  const start = writeValueStart(
+    value,
+    heap,
+    (scalar) => scalarText(scalar, heap),
+    MOST_CHARACTERS + 1,
+  );
+  if (start.length > MOST_CHARACTERS) {
+    return { text: `${start.slice(0, MOST_CHARACTERS)}…`, close };
+  }
+  return { text: start.slice(0, start.length - close.length), close };
+}
+
+/**
+ * A value as the blocks write it, every item of a list included up to 300 characters, and then
+ * `…` and its closing mark. A place that holds one line cuts it at its edge, not here (`pages.md`,
  * Values on one line).
  */
 export function valueText(value: Value, heap: Heap): string {
-  return writeValue(value, heap, (scalar) =>
-    scalar.t === "str" ? pyString(scalar.v) : str(scalar, heap),
-  );
+  const { text, close } = valueTextParts(value, heap);
+  return `${text}${close}`;
 }
 
 /** A case's input value (`Input n ← 15`), written like any other value. */

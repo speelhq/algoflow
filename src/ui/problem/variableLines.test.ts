@@ -152,6 +152,16 @@ describe("variableLines", () => {
     expect(ranged.slice(7, 9)).toEqual(["    ▾ 5: [5]", "      0: 5"]);
   });
 
+  it("cuts a value of more than 300 characters after its 300th, before its closing mark", () => {
+    const { vars, heap } = frame({ big: Array.from({ length: 1_000_000 }, (_, index) => index) });
+    const [row] = variableLines(vars, heap, "main", new Set());
+    const text = row ? joinSpans(row.spans) : "";
+    expect(text.startsWith("big ← [0, 1, 2, ")).toBe(true);
+    expect(text).toHaveLength("big ← ".length + 300 + "…".length);
+    expect(text.endsWith("…")).toBe(true);
+    expect(row?.close).toBe("]");
+  });
+
   it("keeps an item closed while the row around it is closed", () => {
     const { vars, heap } = frame({ grid: [[1, 9]] });
     expect(variableLines(vars, heap, "main", new Set([pathAt("grid", 0)])).map(read)).toEqual([

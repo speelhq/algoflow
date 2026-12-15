@@ -197,22 +197,59 @@ function scalarRepr(value: Value): string {
  * included, written by `scalar`: `repr()` and the blocks' text differ only there.
  */
 export function writeValue(value: Value, heap: Heap, scalar: (value: Value) => string): string {
-  const write = (item: Value) => writeValue(item, heap, scalar);
-  switch (value.t) {
-    case "list": {
-      const entry = getHeapEntry(heap, value.ref);
-      if (entry.type !== "list") return "[]";
-      return `[${entry.items.map(write).join(", ")}]`;
+  return writeValueStart(value, heap, scalar, Infinity);
+}
+
+/**
+ * The first `most` characters of `writeValue()`'s text, written without the items after them, so a
+ * line that shows only a value's start spends no time on the rest of a long list.
+ */
+export function writeValueStart(
+  value: Value,
+  heap: Heap,
+  scalar: (value: Value) => string,
+  most: number,
+): string {
+  const parts: string[] = [];
+  let length = 0;
+  const put = (text: string) => {
+    parts.push(text);
+    length += text.length;
+  };
+  // Each item stops the writing once the text holds `most` characters, so the parts before the
+  // stop are the whole text's start, and the closing marks written after it fall past `most`.
+  const write = (item: Value): void => {
+    switch (item.t) {
+      case "list": {
+        const entry = getHeapEntry(heap, item.ref);
+        put("[");
+        let separator = "";
+        for (const each of entry.type === "list" ? entry.items : []) {
+          if (length >= most) break;
+          put(separator);
+          separator = ", ";
+          write(each);
+        }
+        put("]");
+        return;
+      }
+      case "dict": {
+        const entry = getHeapEntry(heap, item.ref);
+        put("{");
+        let separator = "";
+        for (const [key, each] of entry.type === "dict" ? entry.entries : []) {
+          if (length >= most) break;
+          put(`${separator}${scalar(keyValue(key))}: `);
+          separator = ", ";
+          write(each);
+        }
+        put("}");
+        return;
+      }
+      default:
+        put(scalar(item));
     }
-    case "dict": {
-      const entry = getHeapEntry(heap, value.ref);
-      if (entry.type !== "dict") return "{}";
-      const parts = [...entry.entries].map(
-        ([key, item]) => `${scalar(keyValue(key))}: ${write(item)}`,
-      );
-      return `{${parts.join(", ")}}`;
-    }
-    default:
-      return scalar(value);
-  }
+  };
+  write(value);
+  return parts.join("").slice(0, most);
 }

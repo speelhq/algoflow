@@ -148,6 +148,13 @@ describe("narrate", () => {
     expect(narrateNth(p, "write")).toBe("nums is now [4, 9, 2, 7, 1, 8, 3]");
   });
 
+  it("writes a list of a million items only up to 300 characters (pages.md, Values on one line)", () => {
+    const p = program([assign("big", ast.range(num(1_000_000)))]);
+    const said = narrateNth(p, "write");
+    expect(said.startsWith("big is now [0, 1, 2, ")).toBe(true);
+    expect(said).toHaveLength("big is now ".length + 300 + "…]".length);
+  });
+
   it("a comparison writes each item that its step read as the value read; `in` keeps the list's name", () => {
     const sorting = createProgramWithInputs({ nums: [3, 1, 2], j: 0 }, [
       if_(bin(">", item(v("nums"), v("j")), item(v("nums"), bin("+", v("j"), num(1)))), []),
