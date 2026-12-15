@@ -833,8 +833,8 @@ attribute.
 Every place that writes a value on one line keeps each space of a text,
 so a text that holds two spaces in a row reads the same in each of them.
 
-Every place writes the whole value, every item of a list included, so
-one value reads the same in each place:
+Every place writes the whole value, every item of a list included, up
+to 300 characters (below), so one value reads the same in each place:
 
 - `Example`, `Cases used by Submit`, the narration, and a `Result` row
   wrap a long value onto more lines.
@@ -848,6 +848,14 @@ A cut value ends in `…` and its closing `]`, `}`, `"`, or `)`, so the
 line still shows where the value ends and that `…` stands for the rest
 of it. For example: `is_prime ← [False, False, True…]`.
 
+Every place cuts a value of more than 300 characters after its 300th
+character the same way, because a list can hold 1,000,000 items
+(`language.md`, Semantics, Ranges), and writing it whole holds the page
+for seconds at each step that shows it. 300 characters are more than
+the widest panel shows on one line, about 230 at half of a 3840 px
+viewport, so a row of `Variables` is still cut at the panel's edge
+before this cut shows.
+
 A case label of several values cuts its longest values first, each to
 the same length, and keeps every value's name, because the value that
 the cut would hide can be the one that tells two cases apart. For
@@ -858,6 +866,8 @@ These were rejected:
 - a list's first six items and `...`, as Python's `reprlib.repr()`
   writes it, because the line would then hide items that fit, and a
   value too long for its line would still need a cut at the edge
+- a cut after 1,000 characters, because the narration would then take
+  about 30 lines of the panel for one value
 - a summary such as `length 25`, because the first items tell a learner
   which case a value is
 - wrapping a line of `Variables` or a case label, because the lines

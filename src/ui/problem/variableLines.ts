@@ -7,7 +7,7 @@
 import { keyValue } from "@/lang/data";
 import type { Heap, Name, Routine, Value } from "@/lang/types";
 import { getHeapEntry } from "@/runtime/values";
-import { assignmentSpans, type NotationSpan, valueText } from "@/ui/chart/text";
+import { assignmentSpans, type NotationSpan, valueText, valueTextParts } from "@/ui/chart/text";
 
 /** A line of `Variables`: a variable's row, an item's line, or a range of a long list's items. */
 export type VariableLine = {
@@ -41,12 +41,6 @@ export type VariableLine = {
 
 /** The most lines that an opened line holds under it (`pages.md`, Result tab). */
 const MOST_LINES = 100;
-
-/**
- * The kinds of value written between marks, `[…]`, `{…}`, and `"…"`, whose closing mark a line
- * keeps after the `…` where the panel's edge cuts it (`pages.md`, Values on one line).
- */
-const ENCLOSED: ReadonlySet<Value["t"]> = new Set(["list", "dict", "str"]);
 
 /** The items from `start` to `end`, `end` left out, of a list that stands at `location`. */
 type ItemRange = { items: readonly Value[]; start: number; end: number; location: string };
@@ -88,6 +82,13 @@ function rangeItems({ items, start, end, location }: ItemRange): Item[] {
     });
   }
   return ranges;
+}
+
+/** Whether a value is a list or a dict that holds an item, which its line opens. */
+function holdsItems(value: Value, heap: Heap): boolean {
+  if (value.t !== "list" && value.t !== "dict") return false;
+  const entry = getHeapEntry(heap, value.ref);
+  return entry.type === "list" ? entry.items.length > 0 : entry.entries.size > 0;
 }
 
 /** The lines under a list or a dict at `location`, in order; none for any other value. */
@@ -153,21 +154,21 @@ function toLines(
   write: (text: string) => Pick<VariableLine, "label" | "spans">,
 ): VariableLine[] {
   const path = JSON.stringify(at.segments);
-  const items = toItems(value, heap, location);
-  const isOpen = items.length > 0 && open.has(path);
-  const text = valueText(value, heap);
-  const close = ENCLOSED.has(value.t) ? text.slice(-1) : "";
+  const opens = holdsItems(value, heap);
+  const isOpen = opens && open.has(path);
+  const { text, close } = valueTextParts(value, heap);
   const line: VariableLine = {
     path,
     depth: at.depth,
-    ...write(text.slice(0, text.length - close.length)),
+    ...write(text),
     close,
-    opens: items.length > 0,
+    opens,
     open: isOpen,
     location,
   };
   if (!isOpen) return [line];
-  return [line, ...itemLines(items, heap, open, { segments: at.segments, depth: at.depth + 1 })];
+  const under = { segments: at.segments, depth: at.depth + 1 };
+  return [line, ...itemLines(toItems(value, heap, location), heap, open, under)];
 }
 
 /**
