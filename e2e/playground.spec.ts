@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  createBubbleSortProgram,
   createNum,
   createStoredProgram,
   seedPlayground,
@@ -150,6 +151,50 @@ test("Variables writes each variable on one row and opens a list's items one lev
   await expect(variables.getByTestId("item-line")).toHaveCount(4);
   await page.getByRole("button", { name: "Show the items of grid", exact: true }).click();
   await expect(variables.getByRole("listitem")).toHaveText(["grid ← [[1, 9], [3, 4]]", "n ← 2"]);
+});
+
+test("Variables lights the places that each step read in blue and wrote in orange", async ({
+  page,
+}) => {
+  const id = "play-highlight001";
+  await seedProgram(page, id, { ...createBubbleSortProgram(), title: "Bubble sort" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByTestId("position").getByRole("slider").focus();
+  await page.keyboard.press("Home");
+  const variables = page.getByTestId("variables");
+  const row = (name: string) => variables.getByTestId("variable-row").filter({ hasText: name });
+  const items = variables.getByTestId("item-line");
+
+  // `nums ← [3, 1, 2]` assigns `nums`.
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect(row("nums")).toHaveAttribute("data-highlight", "write");
+
+  // `nums[j] > nums[j + 1]` reads two items: the closed row lights, and then each item's line.
+  await page.locator('[data-block="bbl-ifgt-001"][data-part="cond"]').click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText("3 > 1 ? Yes");
+  await expect(row("nums")).toHaveAttribute("data-highlight", "read");
+  await expect(row("n ←")).not.toHaveAttribute("data-highlight");
+  // Once the step's 300 ms are over (`views.md`, Highlight), opening the row lights nothing anew.
+  await expect.poll(() => variables.evaluate((list) => list.getAnimations().length)).toBe(0);
+  await page.getByRole("button", { name: "Show the items of nums", exact: true }).click();
+  await expect(row("nums")).not.toHaveAttribute("data-highlight");
+  await expect(items.nth(0)).toHaveAttribute("data-highlight", "read");
+  await expect(items.nth(1)).toHaveAttribute("data-highlight", "read");
+  await expect(items.nth(2)).not.toHaveAttribute("data-highlight");
+  const tint = items.nth(0).locator(":scope > span").first();
+  expect(await tint.evaluate((span) => getComputedStyle(span).opacity)).toBe("0");
+
+  // The swap sets both items.
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText("Swapped nums[0] and nums[1]");
+  await expect(items).toHaveText(["0: 1", "1: 3", "2: 2"]);
+  await expect(items.nth(0)).toHaveAttribute("data-highlight", "write");
+  await expect(items.nth(1)).toHaveAttribute("data-highlight", "write");
+  await expect(items.nth(2)).not.toHaveAttribute("data-highlight");
 });
 
 test("Delete asks first and then removes the program", async ({ page }) => {
