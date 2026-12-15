@@ -411,7 +411,10 @@ An opened line stays open across steps, frames, and runs until the
 learner closes it, because the learner opens it to follow its items
 while the run goes on, and a line that closed at every run would have to
 be opened again. The page keeps each opened line by its routine, its
-variable, and the index or key of each item that leads to it, and it
+variable, and the index or key of each item that leads to it, so an
+item's line stays open when its list grows into ranges. It keeps a
+range's line by its first index and the number of items its ranges
+hold, such as 100, so the last range stays open when the list grows. It
 closes every line when it opens another program.
 
 A loop's variable has a row only while the run is inside its loop, from
@@ -935,7 +938,8 @@ The end-to-end suite draws, in each locale:
   has `and` and `or` in build mode, that branch's answer where a
   comparison decides it and where a comparison is never checked,
   `Variables` with each variable on one row, with a row cut at the
-  panel's edge, and with a list's row open, Modules, and Module
+  panel's edge, with a list's row open, and with a long list opened into
+  ranges, Modules, and Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
   chart node's menu, a diagnostic's message, and the block editor while

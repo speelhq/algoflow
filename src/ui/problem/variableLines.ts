@@ -1,22 +1,29 @@
 // The lines of `Variables` (`pages.md`, Result tab): one row per variable of the shown frame,
 // written as an assignment on one line, and under each opened row its items, one line each, so a
-// nested value opens one level at a time. Each line keeps its value's closing mark apart, so a
-// line that the panel's edge cuts still ends in it (`pages.md`, Values on one line).
+// nested value opens one level at a time. A list of more than 100 items opens into ranges of its
+// items instead, so no opened line holds more than 100 lines under it. Each line keeps its value's
+// closing mark apart, so a line that the panel's edge cuts still ends in it (`pages.md`, Values
+// on one line).
 import { keyValue } from "@/lang/data";
 import type { Heap, Name, Routine, Value } from "@/lang/types";
 import { getHeapEntry } from "@/runtime/values";
 import { assignmentSpans, type NotationSpan, valueText } from "@/ui/chart/text";
 
-/** A line of `Variables`: a variable's row, or an item's line under an opened row. */
+/** A line of `Variables`: a variable's row, an item's line, or a range of a long list's items. */
 export type VariableLine = {
   /**
    * The line's place among the rows, which the editor store keeps open (`toggleLine`): the
-   * routine, the variable, and each item's index or dict key from the row down.
+   * routine, the variable, and the index or dict key of each item from the row down, so an item's
+   * line keeps its place when its list grows into ranges; a range's line adds its first index
+   * and its size, so it keeps its place when its last range grows.
    */
   path: string;
-  /** The opened rows around the line: 0 for a variable's row. */
+  /** The opened lines around the line: 0 for a variable's row. */
   depth: number;
-  /** An item's index or key as a value on one line, which `: ` follows; null for a row. */
+  /**
+   * The words before the line's value: an item's index or key and `: ` (`0: `), or a range of a
+   * long list's indexes (`[0 … 99]`), which has no value; null for a row.
+   */
   label: string | null;
   /** The line's text up to its value's closing mark. */
   spans: NotationSpan[];
@@ -25,12 +32,15 @@ export type VariableLine = {
    * the `…` where the panel's edge cuts the line; "" for a value written without marks.
    */
   close: string;
-  /** The line holds a list or a dict with an item, which a toggle opens under it. */
+  /** The line holds items or ranges, which a toggle opens under it. */
   opens: boolean;
   open: boolean;
-  /** The line's place as code, `nums[0]`, which names its toggle. */
+  /** The line's place as code, `nums[0]` or `nums[0 … 99]`, which names its toggle. */
   location: string;
 };
+
+/** The most lines that an opened line holds under it (`pages.md`, Result tab). */
+const MOST_LINES = 100;
 
 /**
  * The kinds of value written between marks, `[…]`, `{…}`, and `"…"`, whose closing mark a line
@@ -38,55 +48,113 @@ export type VariableLine = {
  */
 const ENCLOSED: ReadonlySet<Value["t"]> = new Set(["list", "dict", "str"]);
 
-/** An item of a list or a dict: its path segment, its label, and its value. */
-type Item = { segment: number | string; label: string; value: Value };
+/** The items from `start` to `end`, `end` left out, of a list that stands at `location`. */
+type ItemRange = { items: readonly Value[]; start: number; end: number; location: string };
 
-/** The items of a list or a dict, in order; none for any other value. */
-function toItems(value: Value, heap: Heap): Item[] {
+/** A segment of a line's path: an item's index or dict key, or a range's first index and size. */
+type Segment = number | string | readonly [number, number];
+
+/**
+ * A line under an opened line: an item of a list or a dict, or a range of a long list's items,
+ * each with its path segment, its label, and its place as code.
+ */
+type Item = { segment: Segment; label: string; location: string } & (
+  | { value: Value }
+  | { range: ItemRange }
+);
+
+/**
+ * The lines of a list's items in `range`: one per item, or else ranges that each hold a power of
+ * 100 of them, the smallest that leaves at most 100 ranges.
+ */
+function rangeItems({ items, start, end, location }: ItemRange): Item[] {
+  if (end - start <= MOST_LINES) {
+    return items.slice(start, end).map((value, offset) => {
+      const index = start + offset;
+      return { segment: index, label: `${index}: `, location: `${location}[${index}]`, value };
+    });
+  }
+  let size = MOST_LINES;
+  while (end - start > size * MOST_LINES) size *= MOST_LINES;
+  const ranges: Item[] = [];
+  for (let from = start; from < end; from += size) {
+    const to = Math.min(from + size, end);
+    const indexes = `${from} … ${to - 1}`;
+    ranges.push({
+      segment: [from, size],
+      label: `[${indexes}]`,
+      location: `${location}[${indexes}]`,
+      range: { items, start: from, end: to, location },
+    });
+  }
+  return ranges;
+}
+
+/** The lines under a list or a dict at `location`, in order; none for any other value. */
+function toItems(value: Value, heap: Heap, location: string): Item[] {
   if (value.t !== "list" && value.t !== "dict") return [];
   const entry = getHeapEntry(heap, value.ref);
   if (entry.type === "list") {
-    return entry.items.map((item, index) => ({
-      segment: index,
-      label: String(index),
-      value: item,
-    }));
+    return rangeItems({ items: entry.items, start: 0, end: entry.items.length, location });
   }
-  return [...entry.entries].map(([key, item]) => ({
-    segment: key,
-    label: valueText(keyValue(key), heap),
-    value: item,
-  }));
-}
-
-/** The lines of one value's items under its opened line, each followed by its own items. */
-function itemLines(
-  value: Value,
-  heap: Heap,
-  open: ReadonlySet<string>,
-  at: { segments: Array<number | string>; depth: number; location: string },
-): VariableLine[] {
-  return toItems(value, heap).flatMap((item) => {
-    const segments = [...at.segments, item.segment];
-    const location = `${at.location}[${item.label}]`;
-    return toLines(item.value, heap, open, { segments, depth: at.depth, location }, (text) => ({
-      label: item.label,
-      spans: [{ text }],
-    }));
+  return [...entry.entries].map(([key, item]) => {
+    const text = valueText(keyValue(key), heap);
+    return { segment: key, label: `${text}: `, location: `${location}[${text}]`, value: item };
   });
 }
 
-/** A value's line, and its items' lines when it is open. */
+/** Where a line stands: its path segments from the routine, and its opened lines around it. */
+type At = { segments: Segment[]; depth: number };
+
+/** The lines of `items` under an opened line, each followed by its own lines when it is open. */
+function itemLines(items: Item[], heap: Heap, open: ReadonlySet<string>, at: At): VariableLine[] {
+  return items.flatMap((item) => {
+    const segments = [...at.segments, item.segment];
+    if ("value" in item) {
+      return toLines(
+        item.value,
+        heap,
+        open,
+        { segments, depth: at.depth },
+        item.location,
+        (text) => ({
+          label: item.label,
+          spans: [{ text }],
+        }),
+      );
+    }
+    const path = JSON.stringify(segments);
+    const isOpen = open.has(path);
+    const line: VariableLine = {
+      path,
+      depth: at.depth,
+      label: item.label,
+      spans: [],
+      close: "",
+      opens: true,
+      open: isOpen,
+      location: item.location,
+    };
+    if (!isOpen) return [line];
+    // The items of a range keep the path of the line around the range, as its index alone names
+    // an item.
+    const under = { segments: at.segments, depth: at.depth + 1 };
+    return [line, ...itemLines(rangeItems(item.range), heap, open, under)];
+  });
+}
+
+/** A value's line, and the lines under it when it is open. */
 function toLines(
   value: Value,
   heap: Heap,
   open: ReadonlySet<string>,
-  at: { segments: Array<number | string>; depth: number; location: string },
+  at: At,
+  location: string,
   write: (text: string) => Pick<VariableLine, "label" | "spans">,
 ): VariableLine[] {
   const path = JSON.stringify(at.segments);
-  const opens = toItems(value, heap).length > 0;
-  const isOpen = opens && open.has(path);
+  const items = toItems(value, heap, location);
+  const isOpen = items.length > 0 && open.has(path);
   const text = valueText(value, heap);
   const close = ENCLOSED.has(value.t) ? text.slice(-1) : "";
   const line: VariableLine = {
@@ -94,12 +162,12 @@ function toLines(
     depth: at.depth,
     ...write(text.slice(0, text.length - close.length)),
     close,
-    opens,
+    opens: items.length > 0,
     open: isOpen,
-    location: at.location,
+    location,
   };
   if (!isOpen) return [line];
-  return [line, ...itemLines(value, heap, open, { ...at, depth: at.depth + 1 })];
+  return [line, ...itemLines(items, heap, open, { segments: at.segments, depth: at.depth + 1 })];
 }
 
 /**
@@ -114,7 +182,7 @@ export function variableLines(
   open: ReadonlySet<string>,
 ): VariableLine[] {
   return [...vars].flatMap(([name, value]) =>
-    toLines(value, heap, open, { segments: [routine, name], depth: 0, location: name }, (text) => ({
+    toLines(value, heap, open, { segments: [routine, name], depth: 0 }, name, (text) => ({
       label: null,
       spans: assignmentSpans(name, text),
     })),
