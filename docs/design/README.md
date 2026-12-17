@@ -166,8 +166,8 @@ Loops 5 replaces the For loop card of the design on the page
 
 | Design                                                                    | Screenshot | Spec (`docs/spec/`) |
 | ------------------------------------------------------------------------- | ---------- | ------------------- |
-| List methods 1 Build: change a list from the block menu, take a value after a list |   | `editor.md`, Block menu; Value list; `blocks.md`, Methods; Value list entries |
-| List methods 2 Build: the method's line, each part a field                |            | `editor.md`, Block editor; Value list, Receivers; Explanation line; `blocks.md`, Editor lines |
+| List methods 1 Build: change a list from the block menu, take a value after a list | `block-menu-program.png` | `editor.md`, Block menu; Value list; `blocks.md`, Methods; Value list entries |
+| List methods 2 Build: the method's line, each part a field                | `editor-insert.png` | `editor.md`, Block editor; Value list, Receivers; Explanation line; `blocks.md`, Editor lines |
 | List methods 3 Run: each method on the chart and in the narration         |            | `blocks.md`, Notation, Drawing; `run.md`, Narration; `interpreter.md`, Events |
 
 List methods 2 sets the padding of every field of the lines and the

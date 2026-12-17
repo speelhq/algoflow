@@ -633,6 +633,14 @@ test.describe("Block editor", () => {
     await page.screenshot({ path: shot("editor-loop"), animations: "disabled" });
   });
 
+  test("an insert just inserted", async ({ page }) => {
+    await insert(page, "method:insert");
+    // The line reads as its menu row, and the list's field offers the variables that hold a list.
+    await expect(editor(page).getByTestId("editor-lines")).toContainText(".insert(");
+    await expect(list(page)).toContainText("nums");
+    await page.screenshot({ path: shot("editor-insert"), animations: "disabled" });
+  });
+
   test("setting an item", async ({ page }) => {
     await insert(page, "assign");
     await page.keyboard.type("nums[");
