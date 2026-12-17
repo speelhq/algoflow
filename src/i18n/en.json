@@ -258,6 +258,23 @@
       },
       "help": "Exchanges the values of two places: two items of a list, or two variables."
     },
+    "method:append": {
+      "label": "Add an item at the end",
+      "slot": {
+        "obj": "list",
+        "value": "value"
+      },
+      "help": "Adds a value after the last item of a list. Example: after nums.append(5), [1, 2] is [1, 2, 5]."
+    },
+    "method:insert": {
+      "label": "Add an item at a position",
+      "slot": {
+        "obj": "list",
+        "position": "position",
+        "value": "value"
+      },
+      "help": "Puts a value before the item at a position, and moves that item and the ones after it one place on. Example: after nums.insert(0, 5), [1, 2] is [5, 1, 2]."
+    },
     "expr": {
       "label": "Call",
       "slot": {
@@ -556,6 +573,7 @@
       "compare": "{condition} is {value}",
       "write": "{what} is now {value}",
       "swap": "Swapped {a} and {b}",
+      "insert": "Added {value} at {what}",
       "loop": "Pass {pass}: {what} is {value}",
       "print": "Printed \"{text}\"",
       "call": "Calling {call}",

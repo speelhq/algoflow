@@ -215,6 +215,15 @@ describe("narrate", () => {
     expect(narrateNth(crossed.program, "write", 2, crossed.inputs)).toBe("nums[1] is now 0");
   });
 
+  it("an insertion: the value added and the new item's place", () => {
+    const { program: p, inputs } = createProgramWithInputs({ nums: [1, 2, 3] }, [
+      exprStmt(ast.method(v("nums"), "insert", num(1), num(5))),
+      exprStmt(ast.method(v("nums"), "append", str("a"))),
+    ]);
+    expect(narrateNth(p, "insert", 1, inputs)).toBe("Added 5 at nums[1]");
+    expect(narrateNth(p, "insert", 2, inputs)).toBe('Added "a" at nums[4]');
+  });
+
   it("an item of a list that no variable of the frame references is one of `a list`", () => {
     const { program: p, inputs } = createProgramWithInputs({ grid: [[0, 7]] }, [
       ast.assignTo(item(item(v("grid"), num(0)), num(1)), num(5)),

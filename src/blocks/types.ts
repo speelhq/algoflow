@@ -76,6 +76,11 @@ export type Slot =
       side?: Side;
       /** A loop takes its values one at a time (`each`'s `values`; `emitter.md`, Block definitions). */
       iterated?: true;
+      /**
+       * The kind of value a receiver takes: the `obj` of a method that declares `statement`, whose
+       * value line offers the variables of that kind (`blocks.md`, Slots).
+       */
+      kind?: Kind;
     })
   | (Hinted & {
       name: string;
@@ -222,6 +227,8 @@ export type BlockDef = {
   precedence?: (block: Expr) => number;
   /** Not in the block menu (`draft`, `expr`). */
   hidden?: boolean;
+  /** An expression that the block menu also lists as a statement (`blocks.md`, Methods). */
+  statement?: true;
   /** For literal blocks: the zero-like literal of the same type. */
   createZero?(block: Expr): Expr;
   /** For call-like expressions: what is called and with how many arguments. */
@@ -240,9 +247,9 @@ export type BlockDef = {
   /** The block's notation with `{slot}` placeholders, the same in every locale (Notation). */
   notation(block: Stmt | Expr): string;
   /**
-   * A statement's: the lines of the block editor below its caption line, each a notation with
-   * `{slot}` placeholders that writes the step as Python writes it, its keyword included
-   * (`blocks.md`, Editor lines).
+   * A statement's, or a method's that declares `statement`: the lines of the block editor below its
+   * caption line, each a notation with a placeholder for each slot or parameter that writes the step
+   * as Python writes it, its keyword included (`blocks.md`, Editor lines).
    */
   lines?: readonly string[];
   /**

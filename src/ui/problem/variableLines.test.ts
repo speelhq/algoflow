@@ -264,6 +264,18 @@ describe("toTouches", () => {
     );
   });
 
+  it("an insertion writes the new item's place, as a write does (views.md, Highlight)", () => {
+    const touches = toTouches([
+      {
+        type: "insert",
+        nodeId: "nodeId000006",
+        ref: { heap: 7, index: 2 },
+        value: { t: "int", v: 5 },
+      },
+    ]);
+    expect(touches.items).toEqual(new Map([[7, new Map([[2, "write"]])]]));
+  });
+
   it("keeps the write of a place that the step reads after writing it", () => {
     const touches = toTouches([writeItem(7, 0), readItems(7, 0)]);
     expect(touches.items.get(7)?.get(0)).toBe("write");

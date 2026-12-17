@@ -183,6 +183,14 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
         ? { key: "run.narrate.loop", params: { pass: ctx.pass ?? 1, what, value } }
         : { key: "run.narrate.write", params: { what, value } };
     }
+    case "insert":
+      return {
+        key: "run.narrate.insert",
+        params: {
+          value: toCodeText(valueText(event.value, heap)),
+          what: toCodeText(refText(event.ref, frame, heap, ctx.program)),
+        },
+      };
     case "print":
       return { key: "run.narrate.print", params: { text: toCodeText(event.text) } };
     case "call": {

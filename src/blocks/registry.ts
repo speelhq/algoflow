@@ -23,6 +23,8 @@ import { exprStmt } from "./expr";
 import { each } from "./each";
 import { ifStmt } from "./if";
 import { index } from "./index";
+import { append } from "./method-append";
+import { insert } from "./method-insert";
 import { list } from "./list";
 import { none } from "./none";
 import { num } from "./num";
@@ -47,6 +49,9 @@ const ALL: BlockDef[] = [
   exprStmt,
   returnStmt,
   swap,
+  // the method statements, in the block menu's order (`editor.md`, Block menu)
+  append,
+  insert,
   // expressions, in the order of the value list's entries
   draft,
   num,

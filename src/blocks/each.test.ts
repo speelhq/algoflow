@@ -29,6 +29,8 @@ const {
   if_,
   print,
   program,
+  exprStmt,
+  method,
 } = ast;
 const lines = (main: Parameters<typeof program>[0]) =>
   emit(program(main), {}).code.trimEnd().split("\n");
@@ -175,6 +177,18 @@ describe("Loops (language.md, Semantics)", () => {
       ]),
     ]);
     expect(varData(runAll(made.program, made.inputs), "acc")).toBe(1 + 20 + 3);
+  });
+
+  it("each check reads the list's length, so appending in the body adds a pass", () => {
+    const made = createProgramWithInputs({ nums: [1, 2, 3] }, [
+      each("x", v("nums"), [
+        print(v("x")),
+        if_(bin("==", v("x"), num(1)), [exprStmt(method(v("nums"), "append", num(4)))]),
+      ]),
+    ]);
+    const result = runAll(made.program, made.inputs);
+    expect(countPasses(result.events)).toBe(4);
+    expect(result.stdout).toEqual(["1", "2", "3", "4"]);
   });
 
   it("a text gives its characters in order", () => {
