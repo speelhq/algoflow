@@ -563,23 +563,22 @@ The handle between the panel and the canvas takes touches 44 px across,
 drawn at its present width, because Apple's Human Interface Guidelines
 ask for touch targets of 44 pt.
 
+A touch on a control within those 44 px, such as a button, a field, or
+a chart node, goes to the control and not to the handle, because the
+learner aims at the control they see, and the handle's 44 px are not
+drawn. A touch on a button includes a touch anywhere in its press area
+(Buttons).
+
+Keeping every control out of the handle's 44 px was rejected, because
+the canvas scrolls its chart nodes under the handle.
+
 ## Buttons
 
-Every button outside the chart takes presses across at least 44 by
-44 px, centered on it, and keeps the size it is drawn at. Apple's Human
-Interface Guidelines ask for a hit region of 44 pt whether a person uses
-a fingertip or a pointer, so the area is the same by touch and by mouse.
-Google's guidelines likewise let a touch target of 48 dp extend beyond
-what is drawn. `chart.md` states the chart's own targets.
+Every button outside the chart takes presses across its press area,
+which holds the whole button, by touch and by mouse. `chart.md` states
+the chart's own targets.
 
-Buttons stand far enough apart that their press areas don't overlap, so
-no press falls in the areas of two buttons. Apple asks for about 12 pt
-of padding around a control with a bezel, and Google for 8 dp between
-touch targets, for the same reason.
-
-A button looks the same by touch as by mouse. A larger button on a touch
-screen alone was rejected, because a learner who moves between a
-computer and an iPad would then find the buttons in other places.
+No two buttons' press areas overlap.
 
 ## Messages
 

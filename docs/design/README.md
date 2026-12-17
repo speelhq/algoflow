@@ -189,3 +189,14 @@ takes the place of the designs 3 and 18 on the page `Screens`. Block
 menu 2 writes a rename's row as the new name beside
 `Rename <old> in <n> statements`, so once it is built it takes the place
 of the rename's row that design 4H draws.
+
+## Button spacing
+
+| Design                                                                              | Screenshot | Spec (`docs/spec/`) |
+| ----------------------------------------------------------------------------------- | ---------- | ------------------- |
+| Buttons 2: the top bar's buttons, 12 px apart                                       |            | `pages.md`, Buttons; Page layout |
+| Buttons 4: the block editor's Duplicate and Delete, 12 px apart                     |            | `pages.md`, Buttons; `editor.md`, Block editor |
+| Buttons 6: the zoom buttons, 8 px apart                                             |            | `pages.md`, Buttons; `chart.md`, Zoom and highlight |
+| Buttons 8: an accepted submission's buttons, 12 px apart                            |            | `pages.md`, Buttons; `run.md`, Accepted |
+| Buttons 10: the Playground list's rows 44 px tall, the Delete buttons 16 px apart   |            | `pages.md`, Buttons; Playground page |
+| Buttons 12: Wrong Answer's case buttons, 16 px between lines                        |            | `pages.md`, Buttons; `run.md`, Wrong Answer |
