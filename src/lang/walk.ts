@@ -1,5 +1,5 @@
 // Traversal driven by each block's slots, so no module lists block types.
-import { getBlockDef, registryKey } from "@/blocks/registry";
+import { findSlot, getBlockDef, getLinesBlock, registryKey, type Param } from "@/blocks/registry";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
 import type { Expr, Block, Name, NodeId, Program, Routine, RoutineDef, Stmt } from "./types";
 
@@ -48,6 +48,14 @@ export function renameVariable(expr: Expr, name: Name): void {
   (expr as unknown as Bag)[slot] = name;
 }
 
+/** The slot that holds a builtin's or a method's arguments, in its parameters' order. */
+const ARGS = "args";
+
+/** A builtin's or a method's parameter `name`, or undefined for a block with no such parameter. */
+export function findParam(block: Block, name: string): Param | undefined {
+  return getBlockDef(registryKey(block)).params?.find((param) => param.name === name);
+}
+
 /**
  * The argument a builtin's or method's parameter `name` takes, and its position among the
  * arguments; undefined when the block has no such parameter or that argument is not passed.
@@ -55,9 +63,17 @@ export function renameVariable(expr: Expr, name: Name): void {
 export function paramArg(block: Block, name: string): { arg: Expr; index: number } | undefined {
   const index =
     getBlockDef(registryKey(block)).params?.findIndex((param) => param.name === name) ?? -1;
-  const args = (block as unknown as Bag).args;
+  const args = (block as unknown as Bag)[ARGS];
   const arg: unknown = index >= 0 && Array.isArray(args) ? args[index] : undefined;
   return isExpr(arg) ? { arg, index } : undefined;
+}
+
+/** Puts `value` in place as the argument of parameter `name`; throws when none is passed for it. */
+export function setArg(block: Block, name: string, value: Expr): void {
+  const found = paramArg(block, name);
+  const args = (block as unknown as Bag)[ARGS];
+  if (!found || !Array.isArray(args)) throw new Error(`no argument for ${name}`);
+  args[found.index] = value;
 }
 
 export type SlotExpr = { slot: string; expr: Expr; index?: number };
@@ -84,17 +100,51 @@ export function childSlots(block: Block): Array<SlotExpr & { role: ExprRole }> {
 }
 
 /**
- * A statement's slot or item that holds a draft (`language.md`, Expressions, Drafts), with the
- * draft's text.
+ * A placeholder of a block's lines that holds an expression (`blocks.md`, Editor lines): a slot
+ * that holds one, or a parameter, whose argument is a value of its own; `optional` as its slot
+ * declares it.
+ */
+export type Part = { role: ExprRole; optional?: true };
+
+/** The part that placeholder `name` of a block's lines names, or undefined for none. */
+export function findPart(block: Block, name: string): Part | undefined {
+  const slot = findSlot(block, name);
+  const role = slot ? slot.role : findParam(block, name) && "expr";
+  if (role !== "expr" && role !== "target" && role !== "exprs") return undefined;
+  return slot?.role === "expr" && slot.optional ? { role, optional: true } : { role };
+}
+
+/** What part `name` of a block holds: its slot's value, or its parameter's argument. */
+export function findPartValue(block: Block, name: string): unknown {
+  return findSlot(block, name) ? (block as unknown as Bag)[name] : paramArg(block, name)?.arg;
+}
+
+/**
+ * The expressions a block's parts hold, in order: its slots', and each parameter's argument in
+ * place of the items of `args`, named as the parameter, as a value of its own.
+ */
+export function partSlots(block: Block): Array<SlotExpr & { role: ExprRole }> {
+  const params = getBlockDef(registryKey(block)).params ?? [];
+  const args = params.flatMap((param) => {
+    const found = paramArg(block, param.name);
+    return found ? [{ slot: param.name, role: "expr" as const, expr: found.arg }] : [];
+  });
+  const slots = childSlots(block).filter((held) => params.length === 0 || held.slot !== ARGS);
+  return [...slots, ...args];
+}
+
+/**
+ * A part of a statement's lines that holds a draft (`language.md`, Expressions, Drafts): a slot or
+ * an item, or a parameter's argument, with the draft's text.
  */
 export type DraftSlot = SlotExpr & { role: ExprRole; text: string };
 
 /**
- * The drafts of a statement, in slot order: each slot or item that holds one. Only a statement's
- * slot holds a draft.
+ * The drafts of a statement, in its lines' order: each part of the block whose lines it shows
+ * (`getLinesBlock`) that holds one. Only such a part holds a draft.
  */
 export function draftSlots(stmt: Stmt): DraftSlot[] {
-  return childSlots(stmt).flatMap((held) => {
+  return partSlots(getLinesBlock(stmt)).flatMap((held) => {
     const text = draftText(held.expr);
     return text === undefined ? [] : [{ ...held, text }];
   });

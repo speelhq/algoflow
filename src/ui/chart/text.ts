@@ -14,9 +14,16 @@ import {
   isEmptyDraft,
   isExpr,
   paramArg,
+  findParam,
   findVariableName,
 } from "@/lang/walk";
-import { getBlockDef, registryKey, findSlot, blockNotation } from "@/blocks/registry";
+import {
+  getBlockDef,
+  getLinesBlock,
+  registryKey,
+  findSlot,
+  blockNotation,
+} from "@/blocks/registry";
 import type { BlockDef, Side } from "@/blocks/types";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
 import { pyString } from "@/python/strings";
@@ -71,11 +78,15 @@ export function joinSpans(spans: readonly NotationSpan[]): string {
 /** The hint of an expression's slot that no call of the program's function names (`blocks.md`, Notation, Drawing). */
 export const VALUE_HINT = "value";
 
-/** The `hint` that slot `slot` of a statement declares; every expression slot of one declares one. */
-export function slotHint(stmt: Block, slot: string): string {
-  const found = findSlot(stmt, slot);
-  const hint = found && "hint" in found ? found.hint : undefined;
-  if (hint === undefined) throw new Error(`slot ${slot} of ${registryKey(stmt)} declares no hint`);
+/**
+ * The hint of placeholder `name` of a statement, or of a method that declares `statement`
+ * (`blocks.md`, Notation, Drawing): the `hint` that its slot declares, which every expression slot
+ * of one declares, or a parameter's name.
+ */
+export function slotHint(block: Block, name: string): string {
+  const found = findSlot(block, name);
+  const hint = found && "hint" in found ? found.hint : findParam(block, name)?.name;
+  if (hint === undefined) throw new Error(`slot ${name} of ${registryKey(block)} declares no hint`);
   return hint;
 }
 
@@ -313,8 +324,8 @@ export function exprText(expr: Expr, program: Program, writing: Writing = {}): s
 }
 
 /**
- * What one slot of a statement holds, as the chart writes it, each span naming the slot. An empty
- * slot is written as the slot's hint.
+ * What one slot of a statement, or one part of a method that declares `statement`, holds, as the
+ * chart writes it, each span naming the slot. An empty slot is written as the slot's hint.
  */
 export function slotSpans(block: Block, name: string, program: Program): NotationSpan[] {
   const spans = (): NotationSpan[] => {
@@ -341,23 +352,29 @@ function stmtSpans(notation: string, block: Block, program: Program): NotationSp
   return filledSpans(notation, (name) => slotSpans(block, name, program));
 }
 
-/** A block's notation as spans: an expression as the chart writes it, a statement by its slots. */
+/**
+ * A block's notation as spans: an expression as the chart writes it, a statement by its slots, or
+ * by the parts of the method that it wraps (`blocks.md`, Methods), so a click on a part opens it.
+ */
 export function notationSpans(block: Block, program: Program): NotationSpan[] {
-  const def = getBlockDef(registryKey(block));
-  return def.shape === "expr"
-    ? exprSpans(block as Expr, program)
-    : stmtSpans(def.notation(block), block, program);
+  if (getBlockDef(registryKey(block)).shape === "expr") return exprSpans(block as Expr, program);
+  const shown = getLinesBlock(block as Stmt);
+  return stmtSpans(blockNotation(shown), shown, program);
 }
 
 /**
- * A template of a statement's slots, as the block menu writes the block it inserts: each slot that
- * holds nothing written as its hint, an `exprs` slot with no item and an optional slot with no
- * value included (`editor.md`, Block menu).
+ * A template of a statement's slots, or of the parts of the method it wraps, as the block menu
+ * writes the block it inserts: each part that holds nothing written as its hint, an `exprs` slot
+ * with no item and an optional slot with no value included (`editor.md`, Block menu).
  */
-export function templateWithHints(template: string, stmt: Stmt, program: Program): NotationSpan[] {
+export function templateWithHints(
+  template: string,
+  block: Block,
+  program: Program,
+): NotationSpan[] {
   return filledSpans(template, (name) => {
-    const spans = slotSpans(stmt, name, program);
-    return spans.length > 0 ? spans : [{ text: slotHint(stmt, name), hint: true, slot: name }];
+    const spans = slotSpans(block, name, program);
+    return spans.length > 0 ? spans : [{ text: slotHint(block, name), hint: true, slot: name }];
   });
 }
 

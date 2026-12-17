@@ -235,6 +235,11 @@ export type BlockDef = {
   callee?(block: Expr): Callee;
   /** Where the statement may appear: inside a loop, or inside a function (validation). */
   requires?: "loop" | "function";
+  /**
+   * The `expr` statement's: the expression it wraps, whose block definition's label and help it
+   * shows, and its lines when that block definition declares them (`blocks.md`, Methods).
+   */
+  wraps?: (block: Stmt) => Expr;
   create(): Stmt | Expr;
   /**
    * A statement's entries of the block menu, when it has more than one; label and help
@@ -292,11 +297,15 @@ type Generic =
   | "locate"
   | "iterate";
 
-type StmtDef<K extends StmtType> = Omit<BlockDef, Generic | "lines" | "names" | "menu"> & {
+type StmtDef<K extends StmtType> = Omit<
+  BlockDef,
+  Generic | "lines" | "names" | "menu" | "wraps"
+> & {
   /** Every statement declares its lines, none for one with no slot to fill. */
   lines: readonly string[];
   create(): TypedStmt<K>;
   names?: (block: TypedStmt<K>) => readonly [Name, ...Name[]];
+  wraps?: (block: TypedStmt<K>) => Expr;
   menu?: ReadonlyArray<{ name: string; create: () => TypedStmt<K> }>;
   run?(block: TypedStmt<K>, ctx: RunContext): Generator<Event, Value | undefined, void>;
   python(block: TypedStmt<K>, ctx: EmitContext): PyLine[];

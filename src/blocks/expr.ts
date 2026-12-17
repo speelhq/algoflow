@@ -8,6 +8,7 @@ export const exprStmt = defineStmt<"expr">({
   // The menu offers it only as method statements and calls.
   hidden: true,
   slots: [{ name: "expr", role: "expr", hint: "call" }],
+  wraps: (block) => block.expr,
   create: () => ({ id: createNodeId(), type: "expr", expr: createEmptyDraft() }),
   *run(block, ctx) {
     yield* ctx.eval(block.expr);

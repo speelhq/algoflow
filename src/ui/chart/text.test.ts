@@ -223,6 +223,22 @@ describe("notation", () => {
     expect(notationText(print(), P)).toBe("print()");
   });
 
+  it("writes a method statement by the parts of its method, each empty one as its hint", () => {
+    const insert = ast.exprStmt(ast.method(empty(), "insert", empty(), empty()));
+    expect(notationSpans(insert, P)).toEqual([
+      { text: "list", hint: true, slot: "obj" },
+      { text: ".insert(" },
+      { text: "position", hint: true, slot: "position" },
+      { text: ", " },
+      { text: "value", hint: true, slot: "value" },
+      { text: ")" },
+    ]);
+    expect(holdsDraft(insert)).toBe(true);
+    const filled = ast.exprStmt(ast.method(bin("+", v("a"), v("b")), "append", num(1)));
+    expect(notationText(filled, P)).toBe("(a + b).append(1)");
+    expect(holdsDraft(filled)).toBe(false);
+  });
+
   it("writes an argument of a call of the program's function as its parameter's name, any other slot of an expression as value", () => {
     const fn = { id: "fn0000000001", name: "double", params: ["x", "times"], body: [] };
     const withDouble = program([], { functions: [fn] });
