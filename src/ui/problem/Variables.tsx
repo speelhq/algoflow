@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useEditor } from "@/store/editor";
 import { useRun } from "@/store/run";
 import { Spans } from "@/ui/editor/Spans";
+import { Heading } from "@/ui/text/Heading";
 import { toTouches, variableLines } from "./variableLines";
 
 /** The indent of each opened row around a line, in px. */
@@ -51,9 +52,7 @@ export function Variables() {
   if (!shown) return null;
   return (
     <section>
-      <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">
-        {t("result.variables")}
-      </h3>
+      <Heading className="mb-1">{t("result.variables")}</Heading>
       <ul ref={list} className="-mx-2 font-mono text-sm" data-testid="variables">
         {lines.map((line) => (
           <li

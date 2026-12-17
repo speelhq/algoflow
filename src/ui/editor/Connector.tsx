@@ -69,7 +69,7 @@ function Entries({ place, done }: { place: Place; done: () => void }) {
               key={group.id}
               id={`${listId}-${group.id}`}
               title={group.title}
-              headingClass="px-2 pt-2 pb-0.5 text-xs tracking-wide text-muted-foreground uppercase"
+              headingClass="px-2 pt-2 pb-0.5"
             >
               {group.entries.map((entry, i) => {
                 const at = (starts[g] ?? 0) + i;

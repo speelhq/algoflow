@@ -9,13 +9,10 @@ import { useProgress } from "@/store/progress";
 import { assignmentText, dataText, inputSpans, joinSpans } from "@/ui/chart/text";
 import { Button } from "@/ui/primitives/button";
 import { foldLines } from "@/ui/text/fold";
+import { Heading } from "@/ui/text/Heading";
 import { Markdown } from "@/ui/text/Markdown";
 import { revealSolution } from "./actions";
 import { caseText } from "./caseText";
-
-function Heading({ children }: { children: ReactNode }) {
-  return <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">{children}</h3>;
-}
 
 function Tag({ children }: { children: ReactNode }) {
   return <span className="rounded-full border px-2 text-xs text-muted-foreground">{children}</span>;
@@ -29,7 +26,7 @@ function Example({ challenge }: { challenge: Challenge }) {
   const variables = Object.entries(test.expect.variables ?? {});
   return (
     <section>
-      <Heading>{t("problem.example")}</Heading>
+      <Heading className="mb-1">{t("problem.example")}</Heading>
       <div
         className="keep-spaces rounded-lg border p-3 font-mono text-xs leading-5"
         data-testid="example"
@@ -86,14 +83,14 @@ export function ProblemTab({ challenge }: { challenge: Challenge }) {
       <Markdown text={localize(challenge.description)} />
       <Example challenge={challenge} />
       <section>
-        <Heading>{t("problem.cases")}</Heading>
+        <Heading className="mb-1">{t("problem.cases")}</Heading>
         <p className="keep-spaces font-mono text-xs" data-testid="cases">
           {challenge.tests.map((test) => caseText(test.inputs)).join(t("problem.caseSeparator"))}
         </p>
       </section>
       <section className="space-y-2 border-t pt-3" data-testid="hints">
         <div className="flex items-center gap-2">
-          <span className="font-medium">{t("problem.hints.label")}</span>
+          <Heading>{t("problem.hints.label")}</Heading>
           <span className="text-muted-foreground">
             {t("problem.hints.shown", { n: revealed, m: HINTS })}
           </span>
@@ -116,7 +113,7 @@ export function ProblemTab({ challenge }: { challenge: Challenge }) {
         </ol>
       </section>
       <section className="flex items-center gap-2 border-t pt-3">
-        <span className="font-medium">{t("problem.solution.label")}</span>
+        <Heading>{t("problem.solution.label")}</Heading>
         {solution && <span className="text-muted-foreground">{t("problem.solution.shown")}</span>}
         <Button
           variant="outline"
