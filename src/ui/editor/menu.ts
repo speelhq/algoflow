@@ -8,10 +8,16 @@ import { blockText, t } from "@/i18n/t";
 import { findPlacementError } from "@/lang/validate";
 import { allStmts, draftText, isExpr } from "@/lang/walk";
 import type { Expr, Place, Program, Stmt } from "@/lang/types";
-import { getBlockDef, menuBlockDefs, registryKey } from "@/blocks/registry";
+import {
+  blockNotation,
+  getBlockDef,
+  getEditorLines,
+  menuBlockDefs,
+  registryKey,
+} from "@/blocks/registry";
 import type { BlockDef } from "@/blocks/types";
 import { CATEGORIES, type Category } from "@/blocks/categories";
-import { joinSpans, notationWithHints, type NotationSpan } from "@/ui/chart/text";
+import { joinSpans, templateWithHints, type NotationSpan } from "@/ui/chart/text";
 import { functionLabel } from "./explain";
 import { choiceLine, type TextLine } from "./caret";
 import { callableFunctions, createCall, type LineFunction } from "./choices";
@@ -26,7 +32,7 @@ export type BlockMenuEntry = {
   /** The block's label, or a program function's call as the value list labels it (`double(x)`). */
   label: NotationSpan[];
   /**
-   * The notation of the block it inserts, every empty slot written as its hint; absent for a call,
+   * The line of the block it inserts, every empty slot written as its hint; absent for a call,
    * whose label it is.
    */
   notation?: NotationSpan[];
@@ -68,7 +74,7 @@ function statementEntries(category: Category, program: Program, place: Place): B
         const entry: BlockMenuEntry = {
           id: name === "" ? def.key : `${def.key}.${name}`,
           label: [{ text: blockText(def.key, part("label")) }],
-          notation: notationWithHints(create(), program),
+          notation: rowSpans(create(), program),
           help: blockText(def.key, part("help")),
           create,
           caret: openingCaret(create()),
@@ -89,6 +95,14 @@ function callEntries(program: Program): BlockMenuEntry[] {
     create: () => createCallStatement(fn),
     caret: callText(fn).start,
   }));
+}
+
+/**
+ * What an entry's row writes: the line of the block it inserts, each empty slot as its hint, or the
+ * notation of a statement with no line, which is its keyword alone (`editor.md`, Block menu).
+ */
+function rowSpans(stmt: Stmt, program: Program): NotationSpan[] {
+  return templateWithHints(getEditorLines(stmt)[0] ?? blockNotation(stmt), stmt, program);
 }
 
 /**

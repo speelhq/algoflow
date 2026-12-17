@@ -41,5 +41,5 @@ export const swap = defineStmt<"swap">({
     return [`${a}, ${b} = ${b}, ${a}`];
   },
   notation: () => NOTATION,
-  lines: [{ label: "label", notation: NOTATION }],
+  lines: [NOTATION],
 });

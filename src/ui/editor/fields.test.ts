@@ -34,18 +34,17 @@ describe("fieldLabel", () => {
 });
 
 describe("the lines the editor shows (blocks.md, Editor lines)", () => {
-  /** Each line as its label, then its tokens, a slot drawn as its value marked with `=`. */
+  /** Each line as its tokens, a slot drawn as its value marked with `=`. */
   const readLines = (stmt: Stmt) =>
-    editedLines(stmt).map(({ label, tokens }) => [
-      label,
-      ...tokens.map(({ token, drawn }) =>
+    editedLines(stmt).map(({ tokens }) =>
+      tokens.map(({ token, drawn }) =>
         "text" in token ? token.text : `${drawn ? "=" : ""}{${token.placeholder}}`,
       ),
-    ]);
+    );
 
   it("are a loop's one line, its variable drawn as text and its values one field", () => {
     const loop = each("i", range(num(1), v("n")), []);
-    expect(readLines(loop)).toEqual([["label", "={var}", " in ", "{values}"]]);
+    expect(readLines(loop)).toEqual([["for ", "={var}", " in ", "{values}"]]);
     expect(stmtFields(loop)).toEqual([{ slot: "values", role: "expr" }]);
   });
 
@@ -66,10 +65,10 @@ describe("the lines the editor shows (blocks.md, Editor lines)", () => {
     expect(fieldText(null)).toBe("");
   });
 
-  it("write no keyword of the block, a list of values one field with or without items", () => {
+  it("write the block's keyword as text, a list of values one field with or without items", () => {
     const shown = print(v("a"), v("b"));
-    expect(readLines(shown)).toEqual([["label", "{args}"]]);
-    expect(readLines(ret())).toEqual([["label", "{value}"]]);
+    expect(readLines(shown)).toEqual([["print(", "{args}", ")"]]);
+    expect(readLines(ret())).toEqual([["return ", "{value}"]]);
     expect(readLines(ast.brk())).toEqual([]);
     expect(stmtFields(shown)).toEqual([{ slot: "args", role: "exprs" }]);
     expect(stmtFields(print())).toEqual([{ slot: "args", role: "exprs" }]);

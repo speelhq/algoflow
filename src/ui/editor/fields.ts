@@ -12,7 +12,6 @@ import {
   isNamedSlot,
   registryKey,
   findSlot,
-  type EditorLine,
   type Slot,
 } from "@/blocks/registry";
 import { unparse } from "@/python/emit";
@@ -55,11 +54,8 @@ export function targetSlot(
   return slot?.role === "target" ? slot : undefined;
 }
 
-/** A line the editor shows: its label's catalog key under the block's, and its notation's tokens. */
-export type EditedLine = {
-  label: EditorLine["label"];
-  tokens: { token: NotationToken; drawn: boolean }[];
-};
+/** A line the editor shows: its notation's tokens. */
+export type EditedLine = { tokens: { token: NotationToken; drawn: boolean }[] };
 
 /**
  * The lines the editor shows below the caption line, as the block definition declares them
@@ -67,9 +63,8 @@ export type EditedLine = {
  * whose variable the application names (`editor.md`, Block editor).
  */
 export function editedLines(stmt: Stmt): EditedLine[] {
-  return getEditorLines(stmt).map(({ label, notation }) => ({
-    label,
-    tokens: notationTokens(notation).map((token) => {
+  return getEditorLines(stmt).map((line) => ({
+    tokens: notationTokens(line).map((token) => {
       const slot = "placeholder" in token ? findSlot(stmt, token.placeholder) : undefined;
       return { token, drawn: slot !== undefined && isNamedSlot(slot) };
     }),

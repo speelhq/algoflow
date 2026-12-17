@@ -30,7 +30,7 @@ import { print } from "./print";
 import { returnStmt } from "./return";
 import { str } from "./str";
 import { swap } from "./swap";
-import { builtinKey, methodKey, type BlockDef, type EditorLine, type Slot } from "./types";
+import { builtinKey, methodKey, type BlockDef, type Slot } from "./types";
 import { unop } from "./unop";
 import { variable } from "./var";
 import { whileStmt } from "./while";
@@ -103,7 +103,7 @@ export function blockNotation(block: Block): string {
 }
 
 /** A statement's lines in the block editor (`blocks.md`, Editor lines); throws for an expression. */
-export function getEditorLines(block: Block): readonly EditorLine[] {
+export function getEditorLines(block: Block): readonly string[] {
   const { lines } = getBlockDef(registryKey(block));
   if (!lines) throw new Error(`${registryKey(block)} declares no editor lines`);
   return lines;
@@ -118,13 +118,4 @@ export { createAssignment } from "./assign";
 export { createDraft, createEmptyDraft } from "./draft";
 export { createVariable } from "./var";
 export { builtinKey, findBuiltinName, isLoopDef, isNamedSlot, methodKey } from "./types";
-export type {
-  EditorLine,
-  EmitContext,
-  BlockDef,
-  NamedSlot,
-  Param,
-  PyLine,
-  RunContext,
-  Slot,
-} from "./types";
+export type { EmitContext, BlockDef, NamedSlot, Param, PyLine, RunContext, Slot } from "./types";

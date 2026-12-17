@@ -350,12 +350,12 @@ export function notationSpans(block: Block, program: Program): NotationSpan[] {
 }
 
 /**
- * A statement's notation, as the block menu lists the block it inserts: each slot that holds
- * nothing written as its hint, an `exprs` slot with no item and an optional slot with no value
- * included (`editor.md`, Block menu).
+ * A template of a statement's slots, as the block menu writes the block it inserts: each slot that
+ * holds nothing written as its hint, an `exprs` slot with no item and an optional slot with no
+ * value included (`editor.md`, Block menu).
  */
-export function notationWithHints(stmt: Stmt, program: Program): NotationSpan[] {
-  return filledSpans(blockNotation(stmt), (name) => {
+export function templateWithHints(template: string, stmt: Stmt, program: Program): NotationSpan[] {
+  return filledSpans(template, (name) => {
     const spans = slotSpans(stmt, name, program);
     return spans.length > 0 ? spans : [{ text: slotHint(stmt, name), hint: true, slot: name }];
   });

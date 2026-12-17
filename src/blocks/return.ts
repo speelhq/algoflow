@@ -16,5 +16,5 @@ export const returnStmt = defineStmt<"return">({
   python: (block, ctx) => [block.value ? `return ${ctx.expr(block.value)}` : "return"],
   // With no value its slot draws nothing (`return`).
   notation: () => "return {value}",
-  lines: [{ label: "label", notation: "{value}" }],
+  lines: ["return {value}"],
 });

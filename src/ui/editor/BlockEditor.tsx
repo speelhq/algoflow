@@ -1,6 +1,6 @@
 // The block editor: a popover beside the selected block's chart node holding its caption line
-// with `Duplicate` and `Delete`, the block's lines, each a label and its notation with its slots
-// editable in place (values, targets, and lists of values as value lines), the value list of the
+// with `Duplicate` and `Delete`, the block's lines, each its notation with its slots editable in
+// place (values, targets, and lists of values as value lines), the value list of the
 // focused slot, and the explanation line. Reads slot roles, never a type. The editing state is a
 // session (`session.ts`) that only its transitions change.
 import { Copy, Trash2 } from "lucide-react";
@@ -86,9 +86,6 @@ import { ValueLine } from "./ValueLine";
 import { EDITOR_GAP, EDITOR_HEIGHT, EDITOR_WIDTH } from "./size";
 
 type Initial = { slot: string | null; insertedCaret: number | null };
-
-/** A line's label, every line's in one column (`editor.md`, Block editor). */
-const LINE_LABEL = "w-16 shrink-0 text-xs text-muted-foreground";
 
 /** Whether a key is pressed with Ctrl, Cmd, Alt, or Shift. */
 const hasModifier = (event: KeyboardEvent) =>
@@ -293,23 +290,21 @@ function Body(props: {
     return field ? lineWidget(field, findFieldValue(stmt, field) ?? null) : null;
   };
 
-  // Each line is its label and its notation, a slot that is no field drawn as its value.
-  const lines = editedLines(stmt).map(({ label, tokens }, l) => (
+  // Each line is its notation with no label, a slot that is no field drawn as its value
+  // (`blocks.md`, Editor lines).
+  const lines = editedLines(stmt).map(({ tokens }, l) => (
     // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
-    <div key={l} className="flex items-center gap-2">
-      <span className={LINE_LABEL}>{blockText(def.key, label)}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 font-mono">
-        {tokens.map(({ token, drawn }, i) => {
-          if ("text" in token) {
-            const text = token.text.trim();
-            // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
-            return text === "" ? null : <span key={`t${i}`}>{text}</span>;
-          }
-          if (!drawn) return widget(token.placeholder);
+    <div key={l} className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
+      {tokens.map(({ token, drawn }, i) => {
+        if ("text" in token) {
+          const text = token.text.trim();
           // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
-          return <Spans key={`v${i}`} spans={slotSpans(stmt, token.placeholder, program)} />;
-        })}
-      </div>
+          return text === "" ? null : <span key={`t${i}`}>{text}</span>;
+        }
+        if (!drawn) return widget(token.placeholder);
+        // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
+        return <Spans key={`v${i}`} spans={slotSpans(stmt, token.placeholder, program)} />;
+      })}
     </div>
   ));
 
@@ -373,7 +368,7 @@ function Body(props: {
         </div>
       )}
       <div className="flex items-center gap-2 border-b p-2.5">
-        <label htmlFor={captionId} className={LINE_LABEL}>
+        <label htmlFor={captionId} className="w-16 shrink-0 text-xs text-muted-foreground">
           {t("editor.caption.label")}
         </label>
         <CaptionField id={captionId} stmt={stmt} />
