@@ -54,7 +54,7 @@
         },
         "highlight": {
           "keys": "↑, ↓",
-          "action": "Move the highlight in the editor's list"
+          "action": "Move the highlight in the block menu and in the editor's list"
         },
         "caret": {
           "keys": "←, →",

@@ -4,6 +4,7 @@
 // writes.
 import type { Stmt } from "@/lang/types";
 import { choose, wordAt, type TextLine } from "./caret";
+import { stepRow } from "./highlight";
 import type { LineContext, Row } from "./choices";
 import type { ValueList } from "./valueList";
 import {
@@ -160,16 +161,15 @@ export function highlightRow(session: Session, index: number): Session {
   return { ...session, highlight: index };
 }
 
-/** ↓ or ↑ in a list of `count` rows, from the highlight shown: one row on, wrapping round. */
+/** ↓ or ↑ in a list of `count` rows, from the highlight shown (`stepRow`). */
 export function stepHighlight(
   session: Session,
   count: number,
   shown: number | null,
   step: 1 | -1,
 ): Session {
-  if (count === 0) return session;
-  const next = shown === null ? (step > 0 ? 0 : count - 1) : (shown + step + count) % count;
-  return { ...session, highlight: next };
+  const next = stepRow(count, shown, step);
+  return next === null ? session : { ...session, highlight: next };
 }
 
 /** What a key in a value line leaves to the editor: closing it, or the field beside, entered so. */
