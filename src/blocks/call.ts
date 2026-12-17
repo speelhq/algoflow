@@ -5,7 +5,6 @@ import { defineExpr } from "./types";
 
 export const call = defineExpr<"call">({
   key: "call",
-  category: "function",
   slots: [
     { name: "fn", role: "name" },
     { name: "args", role: "exprs" },

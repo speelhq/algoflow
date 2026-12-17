@@ -18,7 +18,6 @@ export function createEmptyDraft(): Extract<Expr, { type: "draft" }> {
 
 export const draft = defineExpr<"draft">({
   key: "draft",
-  category: "basic",
   hidden: true,
   slots: [],
   // A draft is text a field holds, one line (`editor.md`, Value line).

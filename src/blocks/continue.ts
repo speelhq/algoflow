@@ -4,7 +4,7 @@ import { defineStmt } from "./types";
 
 export const continueStmt = defineStmt<"continue">({
   key: "continue",
-  category: "control",
+  category: "loops",
   requires: "loop",
   flow: { jump: "next" },
   slots: [],

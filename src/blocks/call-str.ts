@@ -5,7 +5,6 @@ import { defineBuiltin } from "./builtin";
 
 export const strCall = defineBuiltin({
   name: "str",
-  category: "basic",
   params: [{ name: "x" }],
   yields: () => "text",
   entries: [{ name: "", group: "convert", on: KINDS }],

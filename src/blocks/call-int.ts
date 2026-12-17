@@ -6,7 +6,6 @@ const INTEGER = /^\s*[+-]?\d+\s*$/;
 
 export const intCall = defineBuiltin({
   name: "int",
-  category: "basic",
   params: [{ name: "x" }],
   yields: () => "number",
   entries: [{ name: "", group: "convert", on: ["number", "text"] }],

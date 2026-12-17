@@ -15,7 +15,7 @@ const NOTATION = "{target} ← {value}";
 
 export const assign = defineStmt<"assign">({
   key: "assign",
-  category: "basic",
+  category: "variables",
   slots: [
     { name: "target", role: "target", hint: "variable", binds: true, stores: "value" },
     { name: "value", role: "expr", hint: "value" },

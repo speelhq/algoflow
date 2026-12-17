@@ -22,7 +22,31 @@ function conditionIn(flow: Flow): string | undefined {
 
 describe("registry", () => {
   it("the categories are in menu order", () => {
-    expect(CATEGORIES).toEqual(["basic", "control", "list", "function", "dict"]);
+    expect(CATEGORIES).toEqual([
+      "output",
+      "variables",
+      "conditions",
+      "loops",
+      "lists",
+      "functions",
+    ]);
+  });
+
+  it("each statement that the menu lists declares the category blocks.md gives it, and no other block definition declares one", () => {
+    const rows = [...BLOCK_DEFS.values()].flatMap((def) =>
+      def.category === undefined ? [] : [`${def.key} | ${def.category}`],
+    );
+    expect(rows).toEqual([
+      "assign | variables",
+      "if | conditions",
+      "each | loops",
+      "while | loops",
+      "break | loops",
+      "continue | loops",
+      "print | output",
+      "return | functions",
+      "swap | variables",
+    ]);
   });
 
   it("only an expression has a literal, an operator, or a name slot", () => {

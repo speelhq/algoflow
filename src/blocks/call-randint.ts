@@ -4,7 +4,6 @@ import { defineBuiltin } from "./builtin";
 
 export const randomInt = defineBuiltin({
   name: "randint",
-  category: "basic",
   params: [{ name: "a" }, { name: "b" }],
   yields: () => "number",
   entries: [{ name: "", group: "calculate" }],

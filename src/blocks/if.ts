@@ -25,7 +25,7 @@ function clauses(
 
 export const ifStmt = defineStmt<"if">({
   key: "if",
-  category: "control",
+  category: "conditions",
   flow: { branch: { cond: "cond", yes: "then", no: "else" } },
   slots: [
     { name: "cond", role: "expr", hint: "condition" },

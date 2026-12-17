@@ -8,7 +8,6 @@ import { expectedArgs, type ExprRunner, type RunContext } from "./types";
 const one: Value = { t: "int", v: 1 };
 const probe = defineBuiltin({
   name: "probe",
-  category: "basic",
   params: [{ name: "x" }, { name: "n", optional: true }],
   evaluate: (args) => args[0] ?? one,
 });

@@ -5,7 +5,6 @@ const NUMBER = /^\s*[+-]?(?:\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)\s
 
 export const floatCall = defineBuiltin({
   name: "float",
-  category: "basic",
   params: [{ name: "x" }],
   yields: () => "number",
   entries: [{ name: "", group: "convert", on: ["number", "text"] }],

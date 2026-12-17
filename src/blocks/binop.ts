@@ -113,7 +113,6 @@ function* evaluateMembership(
 
 export const binop = defineExpr<"binop">({
   key: "binop",
-  category: "basic",
   slots: [
     { name: "op", role: "operator" },
     { name: "left", role: "expr", side: "left" },

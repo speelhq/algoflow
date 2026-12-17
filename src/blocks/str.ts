@@ -5,7 +5,6 @@ import { defineExpr } from "./types";
 
 export const str = defineExpr<"str">({
   key: "str",
-  category: "basic",
   slots: [{ name: "value", role: "literal" }],
   create: () => ({ id: createNodeId(), type: "str", value: "" }),
   fieldsError: (fields) =>

@@ -4,7 +4,7 @@ import { defineStmt } from "./types";
 
 export const breakStmt = defineStmt<"break">({
   key: "break",
-  category: "control",
+  category: "loops",
   requires: "loop",
   flow: { jump: "exit" },
   slots: [],

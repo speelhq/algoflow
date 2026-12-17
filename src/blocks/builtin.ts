@@ -16,12 +16,10 @@ import {
   type Param,
   type RunContext,
 } from "./types";
-import type { Category } from "./categories";
 import { createEmptyDraft } from "./draft";
 
 export type BuiltinDef = {
   name: string;
-  category: Category;
   params: Param[];
   /** The module Python calls it through (`random.randint`), which the emitted file imports. */
   module?: "random";
@@ -57,7 +55,6 @@ export function defineBuiltin(def: BuiltinDef): BlockDef {
   const callee = def.module ? `${def.module}.${def.name}` : def.name;
   return defineExpr<"call">({
     key: builtinKey(def.name),
-    category: def.category,
     slots: [{ name: "args", role: "exprs" }],
     params: def.params,
     callee: (block) => ({

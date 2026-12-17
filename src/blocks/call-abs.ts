@@ -4,7 +4,6 @@ import { defineBuiltin } from "./builtin";
 
 export const abs = defineBuiltin({
   name: "abs",
-  category: "basic",
   params: [{ name: "x" }],
   yields: () => "number",
   entries: [{ name: "", group: "calculate", on: ["number"] }],

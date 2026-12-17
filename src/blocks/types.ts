@@ -219,7 +219,8 @@ export type EditorLine = { label: "label" | `line.${string}`; notation: string }
 export type BlockDef = {
   key: string;
   shape: "stmt" | "expr";
-  category: Category;
+  /** The block menu's group of a statement that the menu lists, in menu order (`editor.md`, Block menu). */
+  category?: Category;
   slots: Slot[];
   /** Builtin and method parameters in order (`expectedArgs`); notation placeholders name them. */
   params?: Param[];
