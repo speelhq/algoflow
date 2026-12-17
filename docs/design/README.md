@@ -64,10 +64,12 @@ A session makes a design in these steps:
    against what step 1 wrote.
 5. Draw each option in the same set of states.
 6. Before showing an option, check it against step 1, the words the
-   catalog already holds, and the spec.
+   catalog already holds, the spec, and every unbuilt design that draws
+   the same part.
 7. The developer decides.
-8. Propose the change to the spec, file the issues the work needs, and
-   edit each open issue whose body the decision changes.
+8. Propose the change to the spec, file the issues the work needs, edit
+   each open issue whose body the decision changes, and apply the chosen
+   look to the unbuilt designs checked in step 6.
 
 A session that finds a better step proposes it to the developer
 (`CLAUDE.md`, Judgment).
