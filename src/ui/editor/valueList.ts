@@ -44,7 +44,7 @@ function rowItem(
         key: `new:${row.name}`,
         label: [{ text: row.name, variable: true }],
         code: true,
-        lead: t("editor.newVariable"),
+        note: t("editor.newVariable"),
       };
     case "entry":
       return {

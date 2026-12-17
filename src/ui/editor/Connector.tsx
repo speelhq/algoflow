@@ -1,5 +1,5 @@
-// A `+` connector on an edge and the block menu it opens: a search over the blocks'
-// labels and help, then the groups in menu order; choosing an entry inserts it there.
+// A `+` connector on an edge and the block menu it opens: a search over each entry's line, label,
+// and help, then the groups in menu order; choosing an entry inserts it there.
 import { useMemo, useState } from "react";
 import { PlusIcon } from "lucide-react";
 import { t } from "@/i18n/t";
@@ -10,7 +10,7 @@ import { Tip } from "@/ui/app/touch";
 import { Input } from "@/ui/primitives/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/primitives/popover";
 import { insertBlock } from "./edits";
-import { Spans } from "./Spans";
+import { RowSpans } from "./Spans";
 import { menuGroups, searchMenu, type BlockMenuEntry } from "./menu";
 
 function Entries({ place, done }: { place: Place; done: () => void }) {
@@ -61,26 +61,18 @@ function Entries({ place, done }: { place: Place; done: () => void }) {
                   disabled={entry.disabled !== undefined}
                   data-entry={entry.id}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1 text-left",
-                    entry.disabled ? "text-muted-foreground" : "hover:bg-accent",
+                    "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left whitespace-nowrap",
+                    entry.disabled ? "opacity-50" : "hover:bg-accent",
                   )}
                   onClick={() => choose(entry)}
                 >
-                  <span>
-                    {/* A call's label is its code (`BlockMenuEntry`). */}
-                    <span className={cn(entry.notation === undefined && "font-mono")}>
-                      <Spans spans={entry.label} />
-                    </span>
-                    {entry.notation !== undefined && (
-                      <>
-                        {" "}
-                        <span className="ml-1 font-mono">
-                          <Spans spans={entry.notation} />
-                        </span>
-                      </>
-                    )}
+                  <span className="font-mono">
+                    <RowSpans spans={entry.line} />
                   </span>
-                  {entry.disabled && <span className="text-xs">{entry.disabled}</span>}
+                  {/* A disabled entry's reason stands in place of its label. */}
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {entry.disabled ?? entry.label}
+                  </span>
                 </button>
               </Tip>
             ))}
@@ -123,7 +115,8 @@ export function Connector({ place, first }: { place: Place; first: boolean }) {
           </button>
         )}
       </div>
-      <PopoverContent side="right" align="start" className="w-80" aria-label={t("menu.label")}>
+      {/* The narrowest container width that holds the widest entry (`editor.md`, Block menu). */}
+      <PopoverContent side="right" align="start" className="w-lg" aria-label={t("menu.label")}>
         <Entries place={place} done={() => setOpen(false)} />
       </PopoverContent>
     </Popover>

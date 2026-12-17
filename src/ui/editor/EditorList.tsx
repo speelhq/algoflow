@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
 import type { NotationSpan } from "@/ui/chart/text";
-import { Spans } from "./Spans";
+import { RowSpans } from "./Spans";
 
 export type ListItem = {
   key: string;
@@ -12,10 +12,11 @@ export type ListItem = {
   label: NotationSpan[];
   /** The label is code, a variable, a call, or the form a row writes, drawn in JetBrains Mono (`pages.md`, Typefaces). */
   code?: boolean;
-  /** After the name, at the right: a variable's kind, or an entry's name beside its form. */
+  /**
+   * After the name, at the right: a variable's kind, `New variable` beside a new name, or an
+   * entry's name beside its form.
+   */
   note?: string;
-  /** Text before the name (`New variable`). */
-  lead?: string;
 };
 export type ListSection = { title: string; items: ListItem[] };
 
@@ -86,9 +87,8 @@ export function EditorList(props: Props) {
                 onMouseMove={() => props.onHighlight(at)}
                 onClick={() => props.onChoose(at)}
               >
-                {item.lead && <span>{item.lead}</span>}
                 <span className={cn(item.code && "font-mono")}>
-                  <Spans spans={item.label} />
+                  <RowSpans spans={item.label} />
                 </span>
                 <span className="ml-auto text-xs text-muted-foreground">{item.note}</span>
                 {on && enter && (
