@@ -87,13 +87,13 @@ describe("block menu", () => {
     };
     const ids = ["assign", "print", "each.count", "each.list", "while", "break", "return"];
     expect(ids.map(read)).toEqual([
-      "Assign  variable ← value",
-      "Print  print(values)",
-      "Count loop  for i in range()",
-      "For each loop  for x in values",
-      "While loop  while condition",
-      "Break  break",
-      "Return  return value",
+      "Store a value in a variable  variable ← value",
+      "Print values to Output  print(values)",
+      "Repeat for each number in a range  for i in range()",
+      "Repeat for each item of a list  for x in values",
+      "Repeat while a condition is true  while condition",
+      "Leave the loop  break",
+      "Return a value from the function  return value",
     ]);
   });
 
@@ -103,17 +103,20 @@ describe("block menu", () => {
     expect(entries.find((e) => e.id === "each.list")?.caret).toBe(0);
   });
 
-  it("the search keeps the entries whose label or help contains the text", () => {
+  it("the search keeps the entries whose line, label, or help contains the text", () => {
     const groups = menuGroups(program([]), MAIN);
-    const found = searchMenu(groups, "LOOP");
-    expect(found.flatMap((group) => group.entries.map((e) => e.id))).toEqual(
-      expect.arrayContaining(["each.count", "each.list", "while", "break"]),
-    );
-    expect(found.flatMap((group) => group.entries.map((e) => e.id))).not.toContain("print");
+    const found = (query: string) =>
+      searchMenu(groups, query).flatMap((group) => group.entries.map((e) => e.id));
+    // A keyword that the hints name, which is in no label or help (`editor.md`, Block menu).
+    expect(found("if")).toEqual(["if"]);
+    expect(found("brea")).toEqual(["break"]);
+    expect(found("Continue")).toEqual(["continue"]);
+    expect(found("store")).toEqual(["assign"]);
+    expect(found("spaces")).toEqual(["print"]);
     expect(searchMenu(groups, "  ")).toBe(groups);
     expect(searchMenu(groups, "zzz")).toEqual([]);
-    // The template text is not searched: `#` is in no label or help.
-    expect(searchMenu(groups, "#")).toEqual([]);
+    // The line is read as its row writes it, not as its template: `{` is in no row.
+    expect(searchMenu(groups, "{")).toEqual([]);
   });
 
   it("each created block is a fresh statement", () => {

@@ -192,66 +192,66 @@
       "help": "Text typed into a slot that is not a value yet, or nothing while the slot still needs a value."
     },
     "assign": {
-      "label": "Assign",
+      "label": "Store a value in a variable",
       "slot": {
         "target": "variable",
         "value": "value"
       },
-      "help": "Gives a variable a value, the first time or again."
+      "help": "Stores a value in a variable, the first time or again."
     },
     "if": {
-      "label": "If",
+      "label": "Split into Yes and No by a condition",
       "slot": {
         "cond": "condition"
       },
-      "help": "Runs the then region when the condition is true, otherwise the else region."
+      "help": "Runs the Yes side when the condition is true, and the No side when it is false."
     },
     "each": {
-      "label": "For loop",
+      "label": "Repeat for each value",
       "slot": {
         "values": "values"
       },
       "help": "Takes each value in turn and runs the body once for each.",
       "count": {
-        "label": "Count loop",
+        "label": "Repeat for each number in a range",
         "help": "Counts through the whole numbers of a range, running the body once for each."
       },
       "list": {
-        "label": "For each loop",
+        "label": "Repeat for each item of a list",
         "help": "Takes each item of a list in turn, running the body once for each."
       }
     },
     "while": {
-      "label": "While loop",
+      "label": "Repeat while a condition is true",
       "slot": {
         "cond": "condition"
       },
       "help": "Repeats the body as long as the condition stays true."
     },
     "break": {
-      "label": "Break",
+      "label": "Leave the loop",
       "help": "Leaves the innermost loop at once."
     },
     "continue": {
-      "label": "Continue",
-      "help": "Skips the rest of the body and starts the next iteration."
+      "label": "Skip to the next pass",
+      "help": "Skips the rest of the body and starts the next pass."
     },
     "print": {
-      "label": "Print",
+      "label": "Print values to Output",
       "slot": {
         "args": "values"
       },
       "help": "Writes the values to Output, separated by spaces."
     },
     "return": {
-      "label": "Return",
+      "label": "Return a value from the function",
       "slot": {
         "value": "value"
       },
       "help": "Leaves the function and returns the value."
     },
     "swap": {
-      "label": "Swap",
+      "label": "Swap two values",
       "slot": {
         "a": "first",
         "b": "second"
@@ -369,7 +369,7 @@
         "help": "True when the left value is larger than the right one or equal to it. Example: 4 >= 4 is true."
       },
       "in": {
-        "label": "Is in a list",
+        "label": "Is in",
         "help": "True when the left value is an item of the list on the right, a key of the dict, or part of the text. Example: 2 in [1, 2, 3] is true."
       }
     },

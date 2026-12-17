@@ -17,13 +17,15 @@
     { "inputs": { "n": 1 }, "expect": { "variables": { "total": 1 } } }
   ],
   "hints": [
-    { "en": "Use a **Count loop**, which takes a variable through a range of whole numbers." },
+    {
+      "en": "Use a **for** block with `range()`, which takes a variable through a range of whole numbers."
+    },
     {
       "en": "Count over `range(1, n + 1)`: a range leaves its stop out, so `i` takes 1, 2, … up to `n`."
     },
     { "en": "Before the loop add `total ← 0`, and inside it `total ← total + i`." }
   ],
-  "takeaway": { "en": "A **Count loop** added each number to a running total." },
+  "takeaway": { "en": "A **for** block over a range added each number to a running total." },
   "solution": {
     "version": 2,
     "title": "Sum to n",
