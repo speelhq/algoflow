@@ -88,7 +88,7 @@ export function ProblemTab({ challenge }: { challenge: Challenge }) {
           {challenge.tests.map((test) => caseText(test.inputs)).join(t("problem.caseSeparator"))}
         </p>
       </section>
-      <section className="space-y-2 border-t pt-3" data-testid="hints">
+      <section className="space-y-2" data-testid="hints">
         <div className="flex items-center gap-2">
           <Heading>{t("problem.hints.label")}</Heading>
           <span className="text-muted-foreground">
@@ -112,7 +112,7 @@ export function ProblemTab({ challenge }: { challenge: Challenge }) {
           ))}
         </ol>
       </section>
-      <section className="flex items-center gap-2 border-t pt-3">
+      <section className="flex items-center gap-2">
         <Heading>{t("problem.solution.label")}</Heading>
         {solution && <span className="text-muted-foreground">{t("problem.solution.shown")}</span>}
         <Button
