@@ -96,7 +96,6 @@ a screenshot can be laid beside its design.
 | -------------------------------------------------------------- | ------------------------ | ------------------- |
 | 1 Problems: one section per plan                               | `problems.png`           | `pages.md`, Pages and routes; Problems page |
 | 2 Build: first launch, an empty chart                          | `first-launch.png`       | `pages.md`, Page layout; Problem tab; First launch; `chart.md`, Editing on the chart |
-| 3 Build: the + menu lists statements only                      | `block-menu.png`         | `editor.md`, Block menu; `chart.md`, Shapes |
 | 4 Build: editing a block, choosing a variable                  | `editor-name.png`        | `editor.md`, Block editor; Name list; Captions |
 | 4B Build: where a value is expected                            | `editor-value.png`       | `editor.md`, Value line; Value list |
 | 4C Build: typing, and the text becomes blocks                  | `editor-typing.png`      | `editor.md`, Value line; Value list |
@@ -116,7 +115,6 @@ a screenshot can be laid beside its design.
 | 14 Build: the Input node lists the problem's cases             | `input-menu.png`         | `chart.md`, Input chart nodes |
 | 15 Build: a red dot, its message, and its fix                  | `diagnostic.png`         | `chart.md`, Editing on the chart |
 | 17 Playground program: a title, Run, and Export                | `playground-program.png` | `pages.md`, Pages and routes |
-| 18 Build: the + menu lists the program's own functions         | `block-menu-program.png` | `editor.md`, Block menu |
 | 19 Build: the run bar over the chart's top right               | `build.png`              | `pages.md`, Page layout; Result tab; `run.md`, Run bar |
 | 20 Run: the controls over the chart, the step in Result        | `run.png`                | `run.md`, Run bar; Path and marks; Narration; `pages.md`, Result tab |
 
@@ -182,13 +180,11 @@ they are built.
 
 | Design                                                                          | Screenshot | Spec (`docs/spec/`) |
 | ------------------------------------------------------------------------------- | ---------- | ------------------- |
-| Block menu 1 Build: each row is the step as Python writes it, then what it does |            | `editor.md`, Block menu; Block editor; `blocks.md`, Statements; Editor lines |
+| Block menu 1 Build: each row is the step as Python writes it, then what it does | `block-menu.png`, `block-menu-program.png` | `editor.md`, Block menu; Block editor; `blocks.md`, Statements; Editor lines |
 | Block menu 2 Build: every row, today and proposed                               |            | `editor.md`, Block menu; Value list; Name list; `blocks.md`, Statements; Value list entries |
 | Block menu 3 Build: one heading style across the app                            |            | `pages.md`, Headings and lines; Problem tab; Result tab |
 
-Block menu 1 draws a new look of the block menu, so once it is built it
-takes the place of the designs 3 and 18 on the page `Screens`. Block
-menu 2 writes a rename's row as the new name beside
+Block menu 2 writes a rename's row as the new name beside
 `Rename <old> in <n> statements`, so once it is built it takes the place
 of the rename's row that design 4H draws.
 
