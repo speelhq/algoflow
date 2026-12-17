@@ -139,7 +139,7 @@ function AcceptedSubmission({ challenge }: { challenge: Challenge }) {
           <Markdown text={localize(challenge.takeaway)} />
         </section>
       )}
-      <div className="flex flex-col items-start gap-2 border-t pt-3">
+      <div className="flex flex-col items-start gap-2">
         <Button variant="outline" onClick={() => setTab("python")}>
           {t("result.seePython")}
         </Button>
