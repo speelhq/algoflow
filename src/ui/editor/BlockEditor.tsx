@@ -439,9 +439,10 @@ function Body(props: {
       <PopoverPrimitive.Description
         render={<div />}
         className={cn(
-          "flex items-baseline gap-2 rounded-b-lg bg-muted/40 px-2.5 py-2 text-[0.85rem]",
-          // Four lines, the longest help's, so the highlight does not change the list's height.
-          list && "min-h-[calc(4lh+1rem)]",
+          "flex flex-col gap-0.5 rounded-b-lg bg-muted/40 px-2.5 py-2 text-[0.85rem]",
+          // Four lines, the name's and the longest help's three, with the gap between them, so the
+          // highlight does not change the list's height.
+          list && "min-h-[calc(4lh+1.125rem)]",
         )}
         data-testid="explanation"
       >
