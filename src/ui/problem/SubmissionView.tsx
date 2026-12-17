@@ -19,6 +19,7 @@ import { openInPlayground } from "@/ui/editor/programs";
 import { Button, buttonVariants } from "@/ui/primitives/button";
 import { MarkIcon } from "@/ui/run/MarkIcon";
 import { Markdown } from "@/ui/text/Markdown";
+import { Heading } from "@/ui/text/Heading";
 import { revealSolution, startRun } from "./actions";
 import { caseText } from "./caseText";
 import { ResultRows } from "./ResultRows";
@@ -134,9 +135,7 @@ function AcceptedSubmission({ challenge }: { challenge: Challenge }) {
       )}
       {challenge.takeaway && (
         <section>
-          <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">
-            {t("result.whatYouUsed")}
-          </h3>
+          <Heading className="mb-1">{t("result.whatYouUsed")}</Heading>
           <Markdown text={localize(challenge.takeaway)} />
         </section>
       )}
