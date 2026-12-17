@@ -97,7 +97,10 @@ test("a long press on a block menu's entry shows its help and inserts nothing", 
     await page.getByTestId("block-menu").boundingBox(),
   ];
   if (!tipBox || !menuBox) throw new Error("not drawn");
-  expect(tipBox.x).toBeGreaterThan(menuBox.x + menuBox.width);
+  // Beside the menu (`editor.md`, Block menu): on its left here, where the 32 rem menu leaves too
+  // little room on its right.
+  const beside = tipBox.x >= menuBox.x + menuBox.width || tipBox.x + tipBox.width <= menuBox.x;
+  expect(beside).toBe(true);
   await expect(page.getByTestId("block-menu")).toBeVisible();
   await expect(blocks).toHaveCount(count);
 });

@@ -23,6 +23,7 @@ import { functionLabel } from "./explain";
 import { choiceLine, type TextLine } from "./caret";
 import { callableFunctions, createCall, type LineFunction } from "./choices";
 import { findFieldValue, parseFieldText, startField, stmtFields } from "./fields";
+import { stepRow } from "./highlight";
 
 export type BlockMenuEntry = {
   /**
@@ -157,4 +158,57 @@ export function searchMenu(groups: BlockMenuGroup[], query: string): BlockMenuGr
       ),
     }))
     .filter((group) => group.entries.length > 0);
+}
+
+/** The block menu's search, and the entry that the pointer or ↑ and ↓ moved the highlight to. */
+export type MenuState = { query: string; moved: number | null };
+
+/** A key pressed in the search; `taken` is false when the search field keeps it. */
+export type MenuKey = { state: MenuState; chosen?: BlockMenuEntry; taken: boolean };
+
+/** Whether a word is typed in the search. */
+export function isTyped(state: MenuState): boolean {
+  return state.query.trim() !== "";
+}
+
+/**
+ * The index of the highlighted entry among `entries`, the shown groups' entries in order: the one
+ * moved to, else, while a word is typed, the first that isn't disabled (`editor.md`, Block menu).
+ */
+export function menuHighlight(state: MenuState, entries: readonly BlockMenuEntry[]): number | null {
+  if (state.moved !== null && state.moved < entries.length) return state.moved;
+  if (!isTyped(state)) return null;
+  const first = entries.findIndex((entry) => entry.disabled === undefined);
+  return first < 0 ? null : first;
+}
+
+/**
+ * A key the search acts on, which a text field doesn't: ↑ and ↓ move the highlight over every
+ * entry, a disabled one included, and Enter chooses the highlighted entry unless it is disabled
+ * (`editor.md`, Block menu). A key with Ctrl or Cmd is the field's, as in a value line.
+ */
+export function menuKey(
+  state: MenuState,
+  key: { key: string; ctrlKey: boolean; metaKey: boolean },
+  entries: readonly BlockMenuEntry[],
+): MenuKey {
+  const left: MenuKey = { state, taken: false };
+  if (key.ctrlKey || key.metaKey) return left;
+  const shown = menuHighlight(state, entries);
+  switch (key.key) {
+    case "ArrowDown":
+    case "ArrowUp": {
+      const moved = stepRow(entries.length, shown, key.key === "ArrowDown" ? 1 : -1);
+      return moved === null ? left : { state: { ...state, moved }, taken: true };
+    }
+    case "Enter": {
+      const entry = shown === null ? undefined : entries[shown];
+      if (!entry) return left;
+      return entry.disabled === undefined
+        ? { state, chosen: entry, taken: true }
+        : { state, taken: true };
+    }
+    default:
+      return left;
+  }
 }

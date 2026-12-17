@@ -280,7 +280,7 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await keys(page, "[4,9,2,7]");
   // After a list, the list offers what can be done with it.
   const list = editor(page).getByTestId("value-list");
-  await expect(list.locator('section[aria-label="Items"]')).toContainText("Item at a position");
+  await expect(list.getByRole("group", { name: "Items" })).toContainText("Item at a position");
   // A row writes what it inserts, with its name beside it.
   const count = list.locator('[data-row="e:call:len"]');
   await expect(count).toContainText("len([4,9,2,7])");
@@ -679,4 +679,69 @@ test("← at a field's start and → at its end move to the field beside", async
   await page.keyboard.press("ArrowLeft");
   await expect(fields.nth(0)).toBeFocused();
   expect(await caret(0)).toEqual([0, 0]);
+});
+
+test("the block menu's search finds a step by its keyword, ↓ moves its highlight, and Enter inserts it", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  await page.goto("/#/p/hello");
+  await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
+  const menu = page.getByTestId("block-menu");
+  const search = menu.getByRole("combobox", { name: "Search blocks" });
+  await expect(search).toBeFocused();
+  // Nothing is highlighted until a key moves the highlight or a word is typed.
+  await expect(menu.getByRole("option", { selected: true })).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  const print = menu.locator('[data-entry="print"]');
+  await expect(print).toHaveAttribute("aria-selected", "true");
+  await expect(search).toHaveAttribute(
+    "aria-activedescendant",
+    (await print.getAttribute("id")) ?? "",
+  );
+  // The highlighted entry shows Enter only while a word is typed.
+  await expect(menu.locator("kbd")).toHaveCount(0);
+  await keys(page, "whi");
+  const loop = menu.locator('[data-entry="while"]');
+  await expect(loop).toHaveAttribute("aria-selected", "true");
+  await expect(loop.locator("kbd")).toHaveText("Enter");
+  await page.keyboard.press("Enter");
+  await expect(editor(page).getByTestId("editor-lines")).toContainText("while");
+});
+
+test("the block menu's highlight stops on a disabled entry, which Enter doesn't insert", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  await page.goto("/#/p/hello");
+  await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
+  const menu = page.getByTestId("block-menu");
+  await keys(page, "brea");
+  // The one match is disabled outside a loop, so nothing is highlighted.
+  const leave = menu.locator('[data-entry="break"]');
+  await expect(leave).toHaveAttribute("aria-disabled", "true");
+  await expect(leave).toHaveAttribute("aria-selected", "false");
+  await page.keyboard.press("ArrowDown");
+  await expect(leave).toHaveAttribute("aria-selected", "true");
+  await expect(leave.locator("kbd")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+});
+
+test("a value line names its list's highlighted row for a screen reader", async ({ page }) => {
+  await seedProgress(page, {});
+  await page.goto("/#/p/hello");
+  await insert(page, "main/main/0", "print");
+  const line = editor(page).getByRole("combobox", { name: "Print values to Output, values" });
+  await expect(line).toBeFocused();
+  await keys(page, "tex");
+  const list = editor(page).getByRole("listbox", { name: "Print values to Output, values" });
+  await expect(line).toHaveAttribute("aria-controls", (await list.getAttribute("id")) ?? "");
+  const text = list.getByRole("option", { selected: true });
+  await expect(text).toContainText("Text");
+  await expect(line).toHaveAttribute(
+    "aria-activedescendant",
+    (await text.getAttribute("id")) ?? "",
+  );
 });

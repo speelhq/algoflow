@@ -30,7 +30,7 @@ import { Button } from "@/ui/primitives/button";
 import { Popover } from "@/ui/primitives/popover";
 import { DiagnosticMessage, editorDiagnostics, ledDraft } from "./diagnostics";
 import { apply, applyTyped } from "./edits";
-import { EditorList } from "./EditorList";
+import { EditorList, rowId } from "./EditorList";
 import {
   explainDraft,
   explainEditor,
@@ -230,6 +230,9 @@ function Body(props: {
   // ------------------------------------------------------------ the value line
 
   const values = focus ? valueList(session, ctx) : { rows: [], sections: [], offersAll: false };
+  // The focused line shows its value list, which it names as a combobox names its listbox.
+  const listId = useId();
+  const highlighted = focus && line ? shownHighlight(session, listCount(values)) : null;
   const word = line ? wordAt(line) : undefined;
   const unmatched =
     line && word && word.text !== "" && caretMatches(line, ctx).length === 0
@@ -269,6 +272,11 @@ function Body(props: {
         selection={shown}
         hint={fieldHint(stmt, field)}
         label={fieldLabel(stmt, field)}
+        listbox={
+          shown
+            ? { id: listId, active: highlighted === null ? undefined : rowId(listId, highlighted) }
+            : null
+        }
         unmatched={shown ? unmatched : null}
         error={led ? { start: draftError.from, end: text.length } : null}
         invalid={led}
@@ -315,12 +323,13 @@ function Body(props: {
   let explanation: Explanation | undefined = draftError && explainDraft(draftError.diagnostic);
   if (focus && line) {
     const { rows, sections, offersAll } = values;
-    const shown = shownHighlight(session, listCount(values));
     const typed = sessionWord(session) !== "";
     list = (
       <EditorList
+        id={listId}
+        label={fieldLabel(stmt, focus)}
         sections={sections}
-        highlight={shown}
+        highlight={highlighted}
         enter={typed}
         empty={
           readCaret(line, ctx.kinds).place === "text" ? t("editor.inText") : t("editor.noItems")
@@ -338,7 +347,7 @@ function Body(props: {
     explanation ??= explainLine(
       line,
       ctx,
-      shown === null ? undefined : rows[shown],
+      highlighted === null ? undefined : rows[highlighted],
       program,
       stmt.id,
     );

@@ -24,6 +24,12 @@ type Props = {
   selection: { start: number; end: number } | null;
   hint: string;
   label: string;
+  /**
+   * The value list that the line shows while it has the keyboard, and its highlighted row's id,
+   * which the line names as a combobox names its listbox's active option (WAI-ARIA's combobox
+   * pattern); null while the line shows no list.
+   */
+  listbox: { id: string; active: string | undefined } | null;
   /** The word typed that matches nothing, underlined. */
   unmatched: Span | null;
   /** A draft's text from its error, underlined once Run or Submit led to it. */
@@ -152,6 +158,11 @@ export const ValueLine = forwardRef<HTMLInputElement, Props>(function ValueLine(
         value={text}
         placeholder={hint}
         aria-label={props.label}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={props.listbox !== null}
+        aria-controls={props.listbox?.id}
+        aria-activedescendant={props.listbox?.active}
         aria-invalid={props.invalid || undefined}
         spellCheck={false}
         autoComplete="off"

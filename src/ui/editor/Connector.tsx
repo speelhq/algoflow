@@ -1,83 +1,115 @@
 // A `+` connector on an edge and the block menu it opens: a search over each entry's line, label,
-// and help, then the groups in menu order; choosing an entry inserts it there.
-import { useMemo, useState } from "react";
+// and help, then the groups in menu order, one entry highlighted, which hovering and ↑ and ↓ move
+// and Enter in the search chooses; choosing an entry inserts it there.
+import { useId, useMemo, useState } from "react";
 import { PlusIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { Place } from "@/lang/types";
-import { cn } from "@/lib/utils";
 import { useProgram } from "@/store/program";
 import { Tip } from "@/ui/app/touch";
 import { Input } from "@/ui/primitives/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/primitives/popover";
 import { insertBlock } from "./edits";
-import { RowSpans } from "./Spans";
-import { menuGroups, searchMenu, type BlockMenuEntry } from "./menu";
+import { isCompositionKey } from "./composition";
+import { ListRow, RowGroup, rowId, rowStarts, useHighlightInSight } from "./EditorList";
+import {
+  isTyped,
+  menuGroups,
+  menuHighlight,
+  menuKey,
+  searchMenu,
+  type BlockMenuEntry,
+  type MenuState,
+} from "./menu";
 
 function Entries({ place, done }: { place: Place; done: () => void }) {
   const program = useProgram((s) => s.program);
-  const [query, setQuery] = useState("");
+  const [state, setState] = useState<MenuState>({ query: "", moved: null });
   const groups = useMemo(() => menuGroups(program, place), [program, place]);
-  const shown = useMemo(() => searchMenu(groups, query), [groups, query]);
+  const shown = useMemo(() => searchMenu(groups, state.query), [groups, state.query]);
+  const entries = shown.flatMap((group) => group.entries);
+  const highlight = menuHighlight(state, entries);
+  const { row, shown: list } = useHighlightInSight(highlight);
+  const listId = useId();
   const choose = (entry: BlockMenuEntry) => {
     if (entry.disabled) return;
     done();
     insertBlock(entry.create(), place, entry.caret);
   };
-  const first = shown.flatMap((group) => group.entries).find((entry) => !entry.disabled);
+  const starts = rowStarts(shown.map((group) => group.entries.length));
   return (
     <div className="flex flex-col gap-2" data-testid="block-menu">
       <Input
-        value={query}
+        value={state.query}
         placeholder={t("menu.search")}
         aria-label={t("menu.search")}
-        onChange={(event) => setQuery(event.target.value)}
+        // The search names the highlighted entry as a combobox names its listbox's active option
+        // (WAI-ARIA's combobox pattern), so a screen reader reads it.
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded
+        aria-controls={listId}
+        aria-activedescendant={highlight === null ? undefined : rowId(listId, highlight)}
+        onChange={(event) => setState({ query: event.target.value, moved: null })}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && first) {
-            event.preventDefault();
-            choose(first);
-          }
+          // A key of an input method's composition is the composition's.
+          if (isCompositionKey(event)) return;
+          const result = menuKey(state, event, entries);
+          if (!result.taken) return;
+          event.preventDefault();
+          setState(result.state);
+          if (result.chosen) choose(result.chosen);
         }}
       />
-      <div className="max-h-96 overflow-y-auto">
+      <div ref={list} className="max-h-96 overflow-y-auto">
         {shown.length === 0 && <p className="px-2 py-1 text-muted-foreground">{t("menu.empty")}</p>}
-        {shown.map((group) => (
-          <section key={group.id} aria-label={group.title}>
-            <h3 className="px-2 pt-2 pb-0.5 text-xs tracking-wide text-muted-foreground uppercase">
-              {group.title}
-            </h3>
-            {group.entries.map((entry) => (
-              <Tip
-                key={entry.id}
-                content={entry.help}
-                side="right"
-                // Past the menu's padding of 10 px, so the help stands beside the menu.
-                sideOffset={14}
-                longPress
-                // The tip is on a wrapper, because a disabled entry takes no pointer.
-                trigger={<div />}
-              >
-                <button
-                  type="button"
-                  disabled={entry.disabled !== undefined}
-                  data-entry={entry.id}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left whitespace-nowrap",
-                    entry.disabled ? "opacity-50" : "hover:bg-accent",
-                  )}
-                  onClick={() => choose(entry)}
-                >
-                  <span className="font-mono">
-                    <RowSpans spans={entry.line} />
-                  </span>
-                  {/* A disabled entry's reason stands in place of its label. */}
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {entry.disabled ?? entry.label}
-                  </span>
-                </button>
-              </Tip>
-            ))}
-          </section>
-        ))}
+        <div id={listId} role="listbox" aria-label={t("menu.label")} className="flex flex-col">
+          {shown.map((group, g) => (
+            <RowGroup
+              key={group.id}
+              id={`${listId}-${group.id}`}
+              title={group.title}
+              headingClass="px-2 pt-2 pb-0.5 text-xs tracking-wide text-muted-foreground uppercase"
+            >
+              {group.entries.map((entry, i) => {
+                const at = (starts[g] ?? 0) + i;
+                return (
+                  <Tip
+                    key={entry.id}
+                    content={entry.help}
+                    side="right"
+                    // Past the menu's padding of 10 px, so the help stands beside the menu.
+                    sideOffset={14}
+                    longPress
+                    trigger={<div />}
+                  >
+                    <ListRow
+                      ref={highlight === at ? row : undefined}
+                      id={rowId(listId, at)}
+                      item={{
+                        key: entry.id,
+                        label: entry.line,
+                        code: true,
+                        // A disabled entry's reason stands in place of its label.
+                        note: entry.disabled ?? entry.label,
+                        disabled: entry.disabled !== undefined,
+                      }}
+                      on={highlight === at}
+                      // `Enter` chooses an entry that the learner didn't point at while a word is
+                      // typed (`editor.md`, Block menu).
+                      enter={isTyped(state)}
+                      data={{ "data-entry": entry.id }}
+                      onHighlight={() =>
+                        setState((s) => (s.moved === at ? s : { ...s, moved: at }))
+                      }
+                      onChoose={() => choose(entry)}
+                    />
+                  </Tip>
+                );
+              })}
+            </RowGroup>
+          ))}
+        </div>
       </div>
     </div>
   );
