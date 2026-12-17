@@ -56,5 +56,5 @@ export const each = defineStmt<"each">({
     ctx.region(block.body),
   ],
   notation: () => "for {var} in {values}",
-  lines: [{ label: "label", notation: "{var} in {values}" }],
+  lines: ["for {var} in {values}"],
 });

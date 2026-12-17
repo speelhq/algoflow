@@ -14,5 +14,5 @@ export const whileStmt = defineStmt<"while">({
   create: () => ({ id: createNodeId(), type: "while", cond: createEmptyDraft(), body: [] }),
   python: (block, ctx) => [`while ${ctx.expr(block.cond)}:`, ctx.region(block.body)],
   notation: () => "{cond}",
-  lines: [{ label: "line.condition", notation: "{cond}" }],
+  lines: ["while {cond}"],
 });

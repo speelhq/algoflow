@@ -41,5 +41,5 @@ export const ifStmt = defineStmt<"if">({
   }),
   python: (block, ctx) => clauses(block, "if", ctx),
   notation: () => "{cond}",
-  lines: [{ label: "line.condition", notation: "{cond}" }],
+  lines: ["if {cond}"],
 });

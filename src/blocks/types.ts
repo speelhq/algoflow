@@ -205,15 +205,6 @@ export function isLoopDef(def: BlockDef): boolean {
 /** An entry of a statement's block menu entries (`blocks.md`, Statements). */
 export type MenuEntry = { name: string; create: () => Stmt };
 
-// ---------------------------------------------------------------- editor lines
-
-/**
- * A line of the block editor (`blocks.md`, Editor lines): its label, a catalog key under
- * `block.<key>.`, the block definition's own `label` or a `line.<line>` of the line's own, and its
- * notation with `{slot}` placeholders, which writes no keyword of the block.
- */
-export type EditorLine = { label: "label" | `line.${string}`; notation: string };
-
 // ---------------------------------------------------------------- BlockDef
 
 export type BlockDef = {
@@ -248,8 +239,12 @@ export type BlockDef = {
   python(block: Stmt | Expr, ctx: EmitContext): PyLine[] | string;
   /** The block's notation with `{slot}` placeholders, the same in every locale (Notation). */
   notation(block: Stmt | Expr): string;
-  /** A statement's: the lines of the block editor below its caption line. */
-  lines?: readonly EditorLine[];
+  /**
+   * A statement's: the lines of the block editor below its caption line, each a notation with
+   * `{slot}` placeholders that writes the step as Python writes it, its keyword included
+   * (`blocks.md`, Editor lines).
+   */
+  lines?: readonly string[];
   /**
    * Which of a stored block's fields no edit could have written (an operator, a number's text),
    * and why; undefined when its block would make them.
@@ -292,7 +287,7 @@ type Generic =
 
 type StmtDef<K extends StmtType> = Omit<BlockDef, Generic | "lines" | "names" | "menu"> & {
   /** Every statement declares its lines, none for one with no slot to fill. */
-  lines: readonly EditorLine[];
+  lines: readonly string[];
   create(): TypedStmt<K>;
   names?: (block: TypedStmt<K>) => readonly [Name, ...Name[]];
   menu?: ReadonlyArray<{ name: string; create: () => TypedStmt<K> }>;

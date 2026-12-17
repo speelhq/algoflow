@@ -148,33 +148,26 @@ describe("registry", () => {
 
   it("each statement declares the editor's lines as blocks.md, Editor lines, gives them", () => {
     const rows = [...BLOCK_DEFS.values()].flatMap((def) =>
-      (def.lines ?? []).map((line) => `${def.key} | ${line.label} | ${line.notation}`),
+      (def.lines ?? []).map((line) => `${def.key} | ${line}`),
     );
     expect(rows).toEqual([
-      "assign | label | {target} ← {value}",
-      "if | line.condition | {cond}",
-      "each | label | {var} in {values}",
-      "while | line.condition | {cond}",
-      "print | label | {args}",
-      "expr | label | {expr}",
-      "return | label | {value}",
-      "swap | label | {a} ↔ {b}",
+      "assign | {target} ← {value}",
+      "if | if {cond}",
+      "each | for {var} in {values}",
+      "while | while {cond}",
+      "print | print({args})",
+      "expr | {expr}",
+      "return | return {value}",
+      "swap | {a} ↔ {b}",
     ]);
   });
 
-  it("only a statement declares lines, each label a catalog key, and each field in one line", () => {
+  it("only a statement declares lines, no line has a catalog key, and each field is in one line", () => {
+    expect([...keys].filter((key) => /^block\.[^.]+\.line\./.test(key))).toEqual([]);
     for (const def of BLOCK_DEFS.values()) {
       expect(def.lines !== undefined, def.key).toBe(def.shape === "stmt");
-      const labels = (def.lines ?? []).map((line) => `block.${def.key}.${line.label}`);
-      for (const label of labels) expect(keys.has(label), label).toBe(true);
-      // A line key no line declares would name nothing.
-      const lineKeys = [...keys].filter((key) => key.startsWith(`block.${def.key}.line.`));
-      expect(
-        lineKeys.filter((key) => !labels.includes(key)),
-        def.key,
-      ).toEqual([]);
       const placeholders = (def.lines ?? []).flatMap((line) =>
-        [...line.notation.matchAll(/\{(\w+)\}/g)].map((match) => match[1]),
+        [...line.matchAll(/\{(\w+)\}/g)].map((match) => match[1]),
       );
       for (const slot of def.slots) {
         const edited = slot.role === "expr" || slot.role === "target" || slot.role === "exprs";

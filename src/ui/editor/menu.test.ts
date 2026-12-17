@@ -79,7 +79,7 @@ describe("block menu", () => {
     expect(offered).toEqual(["return", "call:double"]);
   });
 
-  it("an entry reads as its label followed by the notation of the block it inserts, each empty slot as its hint", () => {
+  it("an entry reads as its label followed by the line of the block it inserts, each empty slot as its hint", () => {
     const entries = menuGroups(program([]), MAIN).flatMap((group) => group.entries);
     const read = (id: string) => {
       const entry = entries.find((e) => e.id === id);
@@ -91,7 +91,7 @@ describe("block menu", () => {
       "Print  print(values)",
       "Count loop  for i in range()",
       "For each loop  for x in values",
-      "While loop  condition",
+      "While loop  while condition",
       "Break  break",
       "Return  return value",
     ]);

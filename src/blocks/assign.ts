@@ -29,5 +29,5 @@ export const assign = defineStmt<"assign">({
   python: (block, ctx) => [`${ctx.expr(block.target)} = ${ctx.expr(block.value)}`],
   // The first value and every later one alike: Python has no form of its own for the first.
   notation: () => NOTATION,
-  lines: [{ label: "label", notation: NOTATION }],
+  lines: [NOTATION],
 });
