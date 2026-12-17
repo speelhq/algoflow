@@ -1,10 +1,10 @@
-// The block menu's entries for one connector: the registered statement blocks
-// grouped by category in menu order, each in registration order and as the entries of its `menu`
-// when it declares one, those that can't stand at the place (`findPlacementError`) disabled with
-// the reason that the refused statement's `requires` gives, and under `Your functions` after them
-// the program's functions a call can name, as calls. Reads `shape`, `hidden`, `category`,
-// `requires`, `menu`, and the line or the notation of the block that `create()` makes, never a
-// type.
+// The block menu's entries for one connector: the registered statement blocks, the method
+// statements among them, grouped by category in menu order, each in registration order and as the
+// entries of its `menu` when it declares one, those that can't stand at the place
+// (`findPlacementError`) disabled with the reason that the refused statement's `requires` gives,
+// and under `Your functions` after them the program's functions a call can name, as calls. Reads
+// `shape`, `statement`, `hidden`, `category`, `requires`, `menu`, and the line or the notation of
+// the block that `create()` makes, never a type.
 import { blockText, t } from "@/i18n/t";
 import { findPlacementError } from "@/lang/validate";
 import { allStmts, draftText, isExpr } from "@/lang/walk";
@@ -13,6 +13,7 @@ import {
   blockNotation,
   getBlockDef,
   getEditorLines,
+  getLinesBlock,
   menuBlockDefs,
   registryKey,
 } from "@/blocks/registry";
@@ -22,7 +23,7 @@ import { joinSpans, templateWithHints, type NotationSpan } from "@/ui/chart/text
 import { functionLabel } from "./explain";
 import { choiceLine, type TextLine } from "./caret";
 import { callableFunctions, createCall, type LineFunction } from "./choices";
-import { findFieldValue, parseFieldText, startField, stmtFields } from "./fields";
+import { findFieldValue, lineFields, parseFieldText, startField } from "./fields";
 import { stepRow } from "./highlight";
 
 export type BlockMenuEntry = {
@@ -65,12 +66,20 @@ export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
   });
 }
 
-/** The entries of the statements of `category`, a statement that can't stand at `place` disabled. */
+/**
+ * The entries of the statements of `category`, a statement that can't stand at `place` disabled.
+ * A method that declares `statement` inserts an `expr` statement that wraps it (`blocks.md`,
+ * Methods).
+ */
 function statementEntries(category: Category, program: Program, place: Place): BlockMenuEntry[] {
   return menuBlockDefs(category)
-    .filter((def) => def.shape === "stmt")
+    .filter((def) => def.shape === "stmt" || def.statement)
     .flatMap((def): BlockMenuEntry[] => {
-      const own = { name: "", create: () => def.create() as Stmt };
+      const own = {
+        name: "",
+        create: () =>
+          def.shape === "stmt" ? (def.create() as Stmt) : wrapInStatement(def.create() as Expr),
+      };
       return (def.menu ?? [own]).map(({ name, create }) => {
         const part = (text: string) => (name === "" ? text : `${name}.${text}`);
         const entry: BlockMenuEntry = {
@@ -100,11 +109,13 @@ function callEntries(program: Program): BlockMenuEntry[] {
 }
 
 /**
- * What an entry's row writes: the line of the block it inserts, each empty slot as its hint, or the
- * notation of a statement with no line, which is its keyword alone (`editor.md`, Block menu).
+ * What an entry's row writes: the line of the block it inserts, or of the method that block wraps,
+ * each empty slot as its hint, or the notation of a statement with no line, which is its keyword
+ * alone (`editor.md`, Block menu).
  */
 function rowSpans(stmt: Stmt, program: Program): NotationSpan[] {
-  return templateWithHints(getEditorLines(stmt)[0] ?? blockNotation(stmt), stmt, program);
+  const block = getLinesBlock(stmt);
+  return templateWithHints(getEditorLines(block)[0] ?? blockNotation(block), block, program);
 }
 
 /**
@@ -123,8 +134,9 @@ function refusedRequires(program: Program, stmt: Stmt, place: Place): BlockDef["
  * field that holds a draft (`editor.md`, Block menu).
  */
 function openingCaret(stmt: Stmt): number {
-  const field = startField(stmt, stmtFields(stmt), null, true);
-  const value = field ? findFieldValue(stmt, field) : undefined;
+  const block = getLinesBlock(stmt);
+  const field = startField(block, lineFields(block), null, true);
+  const value = field ? findFieldValue(block, field) : undefined;
   if (!isExpr(value) || draftText(value) !== undefined) return 0;
   return choiceLine(getBlockDef(registryKey(value)).create() as Expr).start;
 }
@@ -136,8 +148,13 @@ function callText(fn: LineFunction): TextLine {
 
 /** A statement calling `fn`, its slot holding the text a choice of the call writes. */
 function createCallStatement(fn: LineFunction): Stmt {
+  return wrapInStatement(parseFieldText(callText(fn).text, "expr"));
+}
+
+/** An `expr` statement that wraps `expr`: a call, or a method statement (`blocks.md`, Methods). */
+function wrapInStatement(expr: Expr): Stmt {
   const statement = getBlockDef("expr").create() as Extract<Stmt, { type: "expr" }>;
-  return { ...statement, expr: parseFieldText(callText(fn).text, "expr") };
+  return { ...statement, expr };
 }
 
 /**

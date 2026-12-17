@@ -17,6 +17,7 @@ describe("block menu", () => {
       "Variables",
       "Conditions",
       "Loops",
+      "Lists",
       "Your functions",
     ]);
     expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([
@@ -24,8 +25,25 @@ describe("block menu", () => {
       ["assign", "swap"],
       ["if"],
       ["each.count", "each.list", "while", "break", "continue"],
+      ["method:append", "method:insert"],
       ["return"],
     ]);
+  });
+
+  it("a method statement's entry reads as its line beside its label and inserts a statement that wraps it", () => {
+    const lists = menuGroups(program([]), MAIN).find((group) => group.id === "lists");
+    expect(
+      lists?.entries.map((entry) => [joinSpans(entry.line), entry.label, entry.caret]),
+    ).toEqual([
+      ["list.append(value)", "Add an item at the end", 0],
+      ["list.insert(position, value)", "Add an item at a position", 0],
+    ]);
+    const [, insert] = lists?.entries ?? [];
+    expect(insert?.line[0]).toEqual({ text: "list", hint: true, slot: "obj" });
+    expect(insert?.create()).toMatchObject({
+      type: "expr",
+      expr: { type: "method", name: "insert", obj: { type: "draft", text: "" } },
+    });
   });
 
   it("only statement blocks that are not hidden are listed", () => {

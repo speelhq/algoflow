@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  createNum,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -342,6 +343,93 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   await expect(page.getByTestId("variables")).toContainText("nums ← [9, 9, 2, 7]");
   await expect(page.getByTestId("variables")).toContainText("x ← 9");
+});
+
+test("an insert reads its line, opens on its list, and takes a list, a position, and a value in turn", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  const id = "play-listinsert1";
+  await seedProgram(page, id, { ...createStoredProgram([]), title: "Lists" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  const list = editor(page).getByTestId("value-list");
+  const field = (name: string) =>
+    editor(page).getByRole("combobox", { name: `Add an item at a position, ${name}` });
+
+  // Where no variable holds a list, the list's field says to store one first.
+  await insert(page, "main/main/0", "method:insert");
+  await expect(chart(page)).toContainText("list.insert(position, value)");
+  await expect(field("list")).toBeFocused();
+  await expect(list).toHaveText(
+    "No variable holds a list here yet. Store a list in one first, such as evens ← [].",
+  );
+  await editor(page).getByRole("button", { name: "Delete" }).click();
+
+  const assignments = [
+    ["nums", "[1,2]"],
+    ["size", "3"],
+    ["evens", "[]"],
+    ["x", "nums[0]"],
+  ] as const;
+  for (const [index, [name, value]] of assignments.entries()) {
+    await insert(page, `main/main/${index}`, "assign");
+    await keys(page, name);
+    await page.keyboard.press("Enter");
+    await keys(page, value);
+  }
+
+  await insert(page, "main/main/4", "method:insert");
+  // The list's field offers the lists, the latest first, then the variables of no kind.
+  await expect(list.locator("[data-row]")).toHaveText([/^evens/, /^nums/, /^x/]);
+  await keys(page, "nu");
+  await page.keyboard.press("Enter");
+  // Choosing a list moves the keyboard on to the position.
+  await expect(field("position")).toBeFocused();
+  await keys(page, "0");
+  await page.keyboard.press("Tab");
+  await expect(field("value")).toBeFocused();
+  await keys(page, "5");
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveCount(0);
+  await expect(chart(page)).toContainText("nums.insert(0, 5)");
+
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await expect(page.getByTestId("variables")).toContainText("nums ← [5, 1, 2]");
+});
+
+test("a call's field keeps the keyboard while a method is typed into it, and shows the method once opened again", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  const call = {
+    id: "cal-stmt-001",
+    type: "expr",
+    expr: { id: "cal-abs0-001", type: "call", fn: "abs", args: [createNum("cal-one0-001", 1)] },
+  };
+  await seedProgram(page, "hello", createStoredProgram([call]));
+  await page.goto("/#/p/hello");
+  const node = page.locator('[data-block="cal-stmt-001"][data-part="stmt"]');
+  await node.click({ position: { x: 8, y: 8 } });
+  const fields = editor(page).locator("[data-value-line]");
+  await expect(fields).toHaveValue("abs(1)");
+  await fields.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await keys(page, "nums.append(5)");
+  await expect(chart(page)).toContainText("nums.append(5)");
+  // The editor keeps the line it opened with, so the keyboard stays in the field.
+  await expect(fields).toHaveCount(1);
+  await expect(fields).toBeFocused();
+  await expect(fields).toHaveValue("nums.append(5)");
+
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toHaveCount(0);
+  await node.click({ position: { x: 8, y: 8 } });
+  const field = (name: string) =>
+    editor(page).getByRole("combobox", { name: `Add an item at the end, ${name}` });
+  await expect(field("list")).toHaveValue("nums");
+  await expect(field("value")).toHaveValue("5");
 });
 
 test("`Show all` is the value list's last row, reached and chosen by keys", async ({ page }) => {

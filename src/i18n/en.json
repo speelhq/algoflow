@@ -486,6 +486,7 @@
   "editor": {
     "label": "Edit block",
     "noItems": "Nothing matches",
+    "noList": "No variable holds a list here yet. Store a list in one first, such as {example}.",
     "inText": "Inside a text. End it with its quote to choose a value.",
     "duplicate": "Duplicate",
     "delete": "Delete",

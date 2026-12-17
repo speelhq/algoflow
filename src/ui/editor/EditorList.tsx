@@ -145,8 +145,11 @@ type Props = {
   highlight: number | null;
   /** The highlighted row shows the Enter key that chooses it. */
   enter: boolean;
-  /** What a list with no row reads: `editor.noItems`, or `editor.inText` inside a text. */
-  empty: string;
+  /**
+   * What a list with no row reads: `editor.noItems`, `editor.inText` inside a text, or
+   * `editor.noList` in a receiver that no variable can be.
+   */
+  empty: ReactNode;
   onHighlight: (index: number) => void;
   onChoose: (index: number) => void;
   /** `Show all`, when the list offers it. */

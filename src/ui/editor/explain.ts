@@ -7,7 +7,9 @@ import type { Diagnostic, Expr, Name, Kind, NodeId, Program } from "@/lang/types
 import { findVisibleLoop, getHoldingRoutine } from "@/lang/scope";
 import { getRoutineDef, isEmptyDraft } from "@/lang/walk";
 import {
+  assignmentSpans,
   isParenthesized,
+  joinSpans,
   exprHint,
   exprText,
   placeholderValue,
@@ -68,6 +70,17 @@ export function helpSpans(text: string): ExplanationSpan[] {
       i % 2 === 1 ? { text: piece, code: true } : { text: piece },
     )
     .filter((span) => span.text !== "");
+}
+
+/**
+ * What a receiver's value list reads where no variable can take the method (`editor.md`, Value
+ * list, Receivers): `editor.noList`, its example a variable that stores an empty list.
+ */
+export function explainNoList(): ExplanationSpan[] {
+  const example = assignmentSpans("evens", "[]");
+  return tParts("editor.noList", { example: toCodeText(joinSpans(example)) }).flatMap(
+    (part): ExplanationSpan[] => (part.code ? asCode(example) : [{ text: part.text }]),
+  );
 }
 
 /** A kind as the editor names it (`language.md`, Kinds). */
@@ -183,9 +196,9 @@ function closestName(
  * (`blocks.md`, Notation, Drawing).
  */
 function operationSpans(operation: Expr, current: Expr, program: Program): NotationSpan[] {
-  const valueSpan = (value: Expr, index: number | undefined): NotationSpan => {
+  const valueSpan = (value: Expr, name: string, index: number | undefined): NotationSpan => {
     const empty = isEmptyDraft(value);
-    const text = empty ? exprHint(operation, index, program) : exprText(value, program);
+    const text = empty ? exprHint(operation, name, index, program) : exprText(value, program);
     return {
       text,
       ...(empty ? { hint: true } : {}),
@@ -198,11 +211,11 @@ function operationSpans(operation: Expr, current: Expr, program: Program): Notat
       case "expr":
         if (!held.expr) return [];
         return isParenthesized(held.expr, held)
-          ? [{ text: "(" }, valueSpan(held.expr, undefined), { text: ")" }]
-          : [valueSpan(held.expr, undefined)];
+          ? [{ text: "(" }, valueSpan(held.expr, name, undefined), { text: ")" }]
+          : [valueSpan(held.expr, name, undefined)];
       case "exprs":
         return held.items.flatMap((item, i) =>
-          i === 0 ? [valueSpan(item, i)] : [{ text: SEPARATOR }, valueSpan(item, i)],
+          i === 0 ? [valueSpan(item, name, i)] : [{ text: SEPARATOR }, valueSpan(item, name, i)],
         );
       case "literal":
       case "operator":

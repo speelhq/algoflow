@@ -6,7 +6,13 @@ import { ast } from "@/blocks/testing";
 import { joinSpans } from "@/ui/chart/text";
 import { allEntries, exprLabel, createEntryExpr } from "./entries";
 import type { TextLine } from "./caret";
-import { explainEditor, explainLine, explainVariable, type ExplanationSpan } from "./explain";
+import {
+  explainEditor,
+  explainLine,
+  explainNoList,
+  explainVariable,
+  type ExplanationSpan,
+} from "./explain";
 import type { LineContext } from "./choices";
 
 const { assign, num, bin, v, each, range, print, empty, program } = ast;
@@ -20,6 +26,7 @@ const ctx: LineContext = {
   ]),
   functions: [],
   target: null,
+  receiver: null,
 };
 
 /** A line holding `text`, the caret at its end. */
@@ -125,6 +132,16 @@ describe("explanation line", () => {
     ]);
   });
 
+  it("inside a method's argument: the parameter's name as the hint, as the method's line writes it", () => {
+    const lists: LineContext = { ...ctx, variables: ["nums"], kinds: new Map([["nums", "list"]]) };
+    const explained = explainLine(textLine("nums.insert(0, "), lists, undefined, p, target.id);
+    expect(nameAndText(explained)).toEqual(["Add an item at a position", "nums.insert(0, value)"]);
+    const first = explainLine(textLine("nums.insert("), lists, undefined, p, target.id);
+    expect(first?.spans.filter((span) => span.hint)).toEqual([
+      { text: "position", hint: true, underline: true, code: true },
+    ]);
+  });
+
   it("an operation is named by the entry offered after the kind of its first slot's value", () => {
     const lists: LineContext = { ...ctx, variables: ["nums"], kinds: new Map([["nums", "list"]]) };
     const explainWithLists = (text: string) =>
@@ -182,5 +199,16 @@ describe("the explanation line on the editor itself (editor.md, Explanation line
     expect(name).toEqual([]);
     expect(codeTexts(spans)).toEqual(["Enter", "Esc", "Enter", "Delete"]);
     expect(spans.map((span) => span.text).join("")).toContain("click Delete (the trash icon)");
+  });
+});
+
+describe("a receiver's list with no row (editor.md, Value list, Receivers)", () => {
+  it("says to store a list in a variable first, its example code with the variable drawn as one", () => {
+    const spans = explainNoList();
+    expect(joinSpans(spans)).toBe(
+      "No variable holds a list here yet. Store a list in one first, such as evens ← [].",
+    );
+    expect(codeTexts(spans)).toEqual(["evens", " ← []"]);
+    expect(spans).toContainEqual({ text: "evens", variable: true, code: true });
   });
 });

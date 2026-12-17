@@ -30,6 +30,8 @@ export type LineContext = {
   functions: readonly LineFunction[];
   /** The target slot the line edits, or null for a slot that takes any value. */
   target: TargetLine | null;
+  /** The kind that the receiver the line edits takes, or null for a line that is no receiver's. */
+  receiver: Kind | null;
 };
 
 /**
@@ -72,6 +74,16 @@ export function targetNames(word: string, target: TargetLine): Row[] {
   const rows = names.map((name): Row => ({ type: "variable", name }));
   if (target.binds && isNewName(word, names)) rows.push({ type: "new", name: word });
   return rows;
+}
+
+/**
+ * The variables a receiver's line offers (`editor.md`, Value list, Receivers): those of its kind,
+ * then those of no kind, each group the latest first.
+ */
+export function receiverNames(kind: Kind, ctx: LineContext): Row[] {
+  const ofKind = (each: Kind | undefined) =>
+    ctx.variables.filter((name) => ctx.kinds.get(name) === each);
+  return [...ofKind(kind), ...ofKind(undefined)].map((name): Row => ({ type: "variable", name }));
 }
 
 /** The program's functions a call can name: those whose name no diagnostic refuses. */

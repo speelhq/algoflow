@@ -2,7 +2,7 @@
 // the value the field holds, the list's highlight, and whether the list shows every entry.
 // Every change is a pure transition from one session to the next, returning the values it
 // writes.
-import type { Stmt } from "@/lang/types";
+import type { Block } from "@/lang/types";
 import { choose, wordAt, type TextLine } from "./caret";
 import { stepRow } from "./highlight";
 import type { LineContext, Row } from "./choices";
@@ -12,6 +12,7 @@ import {
   fieldText,
   parseFieldValue,
   findFieldValue,
+  isSameField,
   type Field,
   type FieldValue,
 } from "./fields";
@@ -73,14 +74,17 @@ export const NO_FIELD: Session = {
   all: false,
 };
 
-/** A session on `field` of `stmt`, its line opened as `line` gives, or none. */
+/**
+ * A session on `field` of `block`, whose lines the editor shows, its line opened as `line` gives,
+ * or none.
+ */
 function sessionOn(
-  stmt: Stmt,
+  block: Block,
   field: Field | null,
   line: (value: FieldValue | null) => TextLine,
 ): Session {
   if (!field) return NO_FIELD;
-  const value = findFieldValue(stmt, field) ?? null;
+  const value = findFieldValue(block, field) ?? null;
   return { ...NO_FIELD, focus: field, line: line(value), fieldValue: value };
 }
 
@@ -89,11 +93,11 @@ function sessionOn(
  * the caret at `insertedCaret`.
  */
 export function openSession(
-  stmt: Stmt,
+  block: Block,
   start: Field | null,
   insertedCaret: number | null,
 ): Session {
-  return sessionOn(stmt, start, (value) => openedLine(value, insertedCaret));
+  return sessionOn(block, start, (value) => openedLine(value, insertedCaret));
 }
 
 /**
@@ -103,8 +107,8 @@ export function openSession(
 export type Entry = "tab" | "end" | "start" | { start: number; end: number };
 
 /** The keyboard moves to `field`, or leaves every field, its line opened as `how` says. */
-export function enterField(stmt: Stmt, field: Field | null, how: Entry): Session {
-  return sessionOn(stmt, field, (value) => {
+export function enterField(block: Block, field: Field | null, how: Entry): Session {
+  return sessionOn(block, field, (value) => {
     if (how === "tab") return openedLine(value, null);
     const text = fieldText(value);
     if (how === "start") return { text, start: 0, end: 0 };
@@ -113,11 +117,16 @@ export function enterField(stmt: Stmt, field: Field | null, how: Entry): Session
   });
 }
 
-/** The session over `stmt` as it is now: a value changed elsewhere (an undo) reopens the line. */
-export function followStatement(session: Session, stmt: Stmt): Session {
+/**
+ * The session over `block` as it is now, with its lines' `fields`: a value changed elsewhere (an
+ * undo) reopens the line, and lines that no longer have the focused field leave every field
+ * (`editor.md`, Block editor).
+ */
+export function followStatement(session: Session, block: Block, fields: readonly Field[]): Session {
   const { focus, fieldValue } = session;
   if (!focus) return session;
-  const value = findFieldValue(stmt, focus) ?? null;
+  if (!fields.some((field) => isSameField(field, focus))) return NO_FIELD;
+  const value = findFieldValue(block, focus) ?? null;
   if (isSameValue(value, fieldValue)) return session;
   const text = fieldText(value);
   return { ...session, line: { text, start: text.length, end: text.length }, fieldValue: value };
@@ -184,15 +193,18 @@ const takeKey = (transition: Transition, after?: After): KeyTransition =>
 /**
  * A row chosen by Enter or a click writes its text at the caret (`editor.md`, Value list,
  * Choosing). In a target's line, a choice that leaves a target moves on to the next field
- * (`editor.md`, Targets).
+ * (`editor.md`, Targets), and in a receiver's line, a choice of a variable does (`editor.md`, Value
+ * list, Receivers).
  */
 export function pickRow(session: Session, row: Row, ctx: LineContext): KeyTransition {
   const { line } = session;
   const chosen = line ? choose(line, row, ctx.kinds) : undefined;
   if (!chosen) return takeKey(withoutEdits(session));
   const changed = changeText(session, chosen, false);
-  const target = session.focus?.role === "target" && isValue(changed.session.fieldValue);
-  return takeKey(changed, target ? { go: 1, entry: "tab" } : undefined);
+  const finishes =
+    session.focus?.role === "target" || (ctx.receiver !== null && row.type === "variable");
+  const next = finishes && isValue(changed.session.fieldValue);
+  return takeKey(changed, next ? { go: 1, entry: "tab" } : undefined);
 }
 
 /**
