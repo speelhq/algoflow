@@ -12,6 +12,7 @@ import {
 } from "react";
 import { variableSpans, type Span } from "@/python/parse";
 import { cn } from "@/lib/utils";
+import { codeWidthEm, useFontLoads } from "@/ui/chart/measure";
 import { spanStyle } from "@/ui/chart/style";
 import type { TextLine } from "./caret";
 import { isCompositionKey } from "./composition";
@@ -78,6 +79,8 @@ export const ValueLine = forwardRef<HTMLInputElement, Props>(function ValueLine(
   const composing = useRef(false);
   const clicked = useRef(false);
   const [scroll, setScroll] = useState(0);
+  // The field's width is measured in its typeface, so it is measured again once fonts load.
+  useFontLoads();
 
   // A selection the session sets shows while the field has the keyboard, and once it takes it by
   // a key (`onFocus`).
@@ -118,15 +121,16 @@ export const ValueLine = forwardRef<HTMLInputElement, Props>(function ValueLine(
     ...(props.unmatched ? [{ span: props.unmatched, kind: "unmatched" as const }] : []),
     ...(props.error ? [{ span: props.error, kind: "error" as const }] : []),
   ];
-  // The field is at least as wide as its text or its hint, in its monospaced characters, and it
+  // The field is at least as wide as its text or its hint, measured in its typeface, with 0.5 rem
+  // inside its border on each side and no room for the caret (`editor.md`, Block editor), and it
   // shares the room its line leaves with the line's other fields.
-  const width = `calc(${Math.max(text.length, hint.length, 1) + 1}ch + 1.25rem + 2px)`;
+  const width = `calc(${Math.max(codeWidthEm(text), codeWidthEm(hint), codeWidthEm(" "))}em + 1rem + 2px)`;
 
   return (
     <span className="relative inline-flex max-w-full min-w-0 flex-1" style={{ flexBasis: width }}>
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-px flex items-center overflow-hidden px-2.5 font-mono text-base whitespace-pre md:text-sm"
+        className="pointer-events-none absolute inset-px flex items-center overflow-hidden px-2 font-mono text-base whitespace-pre md:text-sm"
       >
         <span className="inline-block" style={{ transform: `translateX(${-scroll}px)` }}>
           {pieces(text, marks).map((piece) => {
@@ -167,7 +171,7 @@ export const ValueLine = forwardRef<HTMLInputElement, Props>(function ValueLine(
         spellCheck={false}
         autoComplete="off"
         data-value-line
-        className="relative font-mono text-transparent caret-foreground selection:bg-selection/30 placeholder:font-normal dark:bg-transparent"
+        className="relative px-2 font-mono text-transparent caret-foreground selection:bg-selection/30 placeholder:font-normal dark:bg-transparent"
         onChange={(event) => change(event.currentTarget)}
         onSelect={(event) => report(event.currentTarget)}
         onScroll={(event) => setScroll(event.currentTarget.scrollLeft)}
