@@ -48,6 +48,11 @@ export type Event =
   | { type: "read"; nodeId: NodeId; refs: Ref[] }
   /** `from`: where a `swap` read the value it writes (`interpreter.md`, Events). */
   | { type: "write"; nodeId: NodeId; ref: Ref; value: Value; from?: Ref }
+  /**
+   * An item added to a list: `ref`, the new item's place, the items after it moving one place on
+   * with no event of their own (`interpreter.md`, Events, `insert` and `remove`).
+   */
+  | { type: "insert"; nodeId: NodeId; ref: Ref; value: Value }
   | { type: "compare"; nodeId: NodeId; result: boolean }
   /** A loop's check: `value`, the value it takes; absent when none is left (`interpreter.md`, Events). */
   | { type: "next"; nodeId: NodeId; value?: Value }
