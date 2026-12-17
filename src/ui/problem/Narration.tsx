@@ -8,6 +8,7 @@ import { useProgram } from "@/store/program";
 import { useRun } from "@/store/run";
 import { narratePosition } from "@/ui/run/narrate";
 import { Code } from "@/ui/text/Code";
+import { Heading } from "@/ui/text/Heading";
 
 export function Narration() {
   const program = useProgram((s) => s.program);
@@ -27,9 +28,7 @@ export function Narration() {
   const told = narratePosition(position, program);
   return (
     <section>
-      <h3 className="mb-1 text-xs tracking-wide text-muted-foreground uppercase">
-        {t("result.step")}
-      </h3>
+      <Heading className="mb-1">{t("result.step")}</Heading>
       <p
         role="status"
         aria-live="polite"

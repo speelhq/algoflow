@@ -21,6 +21,7 @@ import {
 } from "@/ui/primitives/select";
 import { Button } from "@/ui/primitives/button";
 import { MarkIcon } from "@/ui/run/MarkIcon";
+import { Heading } from "@/ui/text/Heading";
 import { startSubmit } from "./actions";
 import { caseText } from "./caseText";
 import { Narration } from "./Narration";
@@ -39,9 +40,7 @@ function CaseSelector({ challenge }: { challenge: Challenge }) {
   }));
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs tracking-wide text-muted-foreground uppercase">
-        {t("result.case")}
-      </span>
+      <Heading>{t("result.case")}</Heading>
       <Select
         items={items}
         value={caseIndex}

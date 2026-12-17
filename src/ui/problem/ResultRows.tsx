@@ -6,6 +6,7 @@ import { t } from "@/i18n/t";
 import type { Data } from "@/lang/types";
 import { cn } from "@/lib/utils";
 import { assignmentText, dataText } from "@/ui/chart/text";
+import { Heading } from "@/ui/text/Heading";
 
 type Props = {
   rows: Rows;
@@ -29,11 +30,9 @@ function assignment(name: string, value: Data | undefined): string {
 export function ResultRows({ rows, differingRow, error, expected, printed }: Props) {
   return (
     <div className="space-y-3" data-testid="result-rows">
-      <div className={cn("grid gap-x-2 text-xs", expected ? "grid-cols-2" : "grid-cols-1")}>
-        <h3 className="tracking-wide text-muted-foreground uppercase">{t("result.output")}</h3>
-        {expected && (
-          <h3 className="tracking-wide text-muted-foreground uppercase">{t("result.expected")}</h3>
-        )}
+      <div className={cn("grid gap-x-2", expected ? "grid-cols-2" : "grid-cols-1")}>
+        <Heading>{t("result.output")}</Heading>
+        {expected && <Heading>{t("result.expected")}</Heading>}
       </div>
       {error !== undefined ? (
         <div className={cn("grid gap-x-2", expected ? "grid-cols-2" : "grid-cols-1")}>

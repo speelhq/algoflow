@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
 import type { NotationSpan } from "@/ui/chart/text";
+import { Heading } from "@/ui/text/Heading";
 import { RowSpans } from "./Spans";
 
 export type ListItem = {
@@ -123,10 +124,11 @@ export function RowGroup(props: {
   return (
     <div role="group" aria-labelledby={props.title === "" ? undefined : heading}>
       {props.title !== "" && (
-        // The group's name; a heading inside a listbox would be no option of it.
-        <div role="presentation" id={heading} className={props.headingClass}>
+        // The group's name, drawn as every heading is; it takes no heading's role, because a
+        // listbox's group holds only options.
+        <Heading role="presentation" id={heading} className={props.headingClass}>
           {props.title}
-        </div>
+        </Heading>
       )}
       {props.children}
     </div>
@@ -170,7 +172,7 @@ export function EditorList(props: Props) {
             key={`${s}:${section.title}`}
             id={`${props.id}-g${s}`}
             title={section.title}
-            headingClass="px-2 pt-1.5 pb-0.5 text-[0.7rem] tracking-wide text-muted-foreground uppercase"
+            headingClass="px-2 pt-1.5 pb-0.5"
           >
             {section.items.map((item, i) => {
               const at = (starts[s] ?? 0) + i;
