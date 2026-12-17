@@ -1,5 +1,6 @@
-// The font of each span of the chart's text, and its width for `layout()`, measured in that font.
-// Widths depend on the loaded fonts, so the cache is cleared each time fonts finish loading.
+// The font of each span of the chart's text, and its width for `layout()`, measured in that font,
+// as is the width of a field's code. Widths depend on the loaded fonts, so the cache is cleared each
+// time fonts finish loading.
 import { useSyncExternalStore } from "react";
 import { estimatedWidth, type Measure } from "./layout";
 import { spanStyle } from "./style";
@@ -44,22 +45,38 @@ if (typeof document !== "undefined") {
   void document.fonts.ready.then(invalidateWidths);
 }
 
-export const measureText: Measure = (span) => {
-  const { fontWeight, fontSize } = chartSpanFont(span);
-  const key = `${fontWeight} ${fontSize}|${span.text}`;
+/**
+ * The width in px of `text` in the code stack, or undefined before the stylesheet gives the stack.
+ */
+function measureCode(text: string, fontWeight: number, fontSize: number): number | undefined {
+  const key = `${fontWeight} ${fontSize}|${text}`;
   const known = widths.get(key);
   if (known !== undefined) return known;
   context ??= document.createElement("canvas").getContext("2d");
-  if (!context) return estimatedWidth(span);
+  if (!context) return undefined;
   // A canvas reads no `var()`, so it takes the stack's value from the document. Before the
-  // stylesheet applies the value is empty, and an estimate stands in, uncached.
+  // stylesheet applies the value is empty, and the caller estimates, uncached.
   const family = getComputedStyle(document.documentElement).getPropertyValue(CODE_STACK_VARIABLE);
-  if (family.trim() === "") return estimatedWidth(span);
+  if (family.trim() === "") return undefined;
   context.font = `${fontWeight} ${fontSize}px ${family}`;
-  const width = context.measureText(span.text).width;
+  const width = context.measureText(text).width;
   widths.set(key, width);
   return width;
+}
+
+export const measureText: Measure = (span) => {
+  const { fontWeight, fontSize } = chartSpanFont(span);
+  return measureCode(span.text, fontWeight, fontSize) ?? estimatedWidth(span);
 };
+
+/**
+ * The width of `text` in the code stack, in em: a character that the code typeface lacks, such as
+ * a kanji, is wider than its `ch`. Before the stylesheet gives the stack, each character is
+ * estimated at the code typeface's `ch` of 0.6 em.
+ */
+export function codeWidthEm(text: string): number {
+  return (measureCode(text, CHART_TEXT_WEIGHT, 100) ?? text.length * 60) / 100;
+}
 
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);

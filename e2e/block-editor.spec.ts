@@ -555,6 +555,29 @@ test("a text is typed between its quotes and edited as any text field does", asy
   await expect(chart(page)).toContainText('print(1 + "ab")');
 });
 
+test("a field is as wide as a text whose characters the code typeface lacks", async ({ page }) => {
+  await seedProgress(page, {});
+  const id = "play-widetext001";
+  await seedProgram(page, id, { ...createStoredProgram([]), title: "Wide" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+  await insert(page, "main/main/0", "assign");
+  await keys(page, "x");
+  await page.keyboard.press("Enter");
+  // Each kana is about 1.7 times the code typeface's character, so a width counted in characters
+  // would leave the value's field too narrow for its line and scroll its text.
+  const text = `"${"あ".repeat(30)}"`;
+  await keys(page, text);
+  const field = editor(page).locator("[data-value-line]").nth(1);
+  await expect(field).toHaveValue(text);
+  const { scrolled, clientWidth } = await field.evaluate((element) => ({
+    scrolled: element.scrollWidth - element.clientWidth,
+    clientWidth: element.clientWidth,
+  }));
+  expect(scrolled).toBe(0);
+  expect(clientWidth).toBeGreaterThan(0);
+});
+
 test("an input method's composition edits the program once it ends", async ({ page }) => {
   await seedProgress(page, {});
   await page.goto("/#/p/hello");
