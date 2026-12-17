@@ -57,7 +57,6 @@ export type Heap = Map<HeapId, HeapEntry>;
 type S = { id: NodeId; caption?: string };
 export type Stmt =
   | (S & { type: "assign"; target: Expr; value: Expr })
-  | (S & { type: "delete"; target: Expr })
   | (S & { type: "if"; cond: Expr; then: Stmt[]; else: Stmt[] })
   | (S & { type: "each"; var: Expr; values: Expr; body: Stmt[] })
   | (S & { type: "while"; cond: Expr; body: Stmt[] })
