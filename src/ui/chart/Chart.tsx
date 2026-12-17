@@ -8,7 +8,7 @@ import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { NodeId } from "@/lang/types";
 import { cn } from "@/lib/utils";
-import { EDITOR_GAP, EDITOR_WIDTH } from "@/ui/editor/size";
+import { EDITOR_GAP, editorWidthPx } from "@/ui/editor/size";
 import { useElementSize } from "@/ui/hooks/useElementSize";
 import { isHovering } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
@@ -567,11 +567,17 @@ export function Chart(props: Props) {
   const height = paddedSize.height * scale;
   useWheelZoom(area, scroller, zoom.zoomAbout);
   usePinchZoom(area, scroller, zoom.zoomAbout);
+  // The chart node's left edge and the editor's right edge, each as far from the canvas's edge as
+  // the editor keeps from it.
   const editorRoom = useEditorRoom(scroller, {
     canvasWidth,
     contentWidth: offset + width,
-    widthForEditor: editedBox
-      ? offset + (PAD + editedBox.x + editedBox.w) * scale + EDITOR_WIDTH + 2 * EDITOR_GAP
+    edited: editedBox
+      ? {
+          left: offset + (PAD + editedBox.x) * scale - EDITOR_GAP,
+          right:
+            offset + (PAD + editedBox.x + editedBox.w) * scale + editorWidthPx() + 2 * EDITOR_GAP,
+        }
       : null,
   });
   useClickToSelect(svg, onSelect);

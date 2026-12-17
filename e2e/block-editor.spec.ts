@@ -179,6 +179,64 @@ test("the editor opens on the chart node's right inside the canvas, the chart sc
     .toBe("ok");
 });
 
+test("where the chart node and the editor don't fit side by side, the chart node's left edge stays within the canvas", async ({
+  page,
+}) => {
+  // The canvas at 1024 × 768 with the panel at its default width is narrower than `hello`'s print
+  // and the editor side by side.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await seedProgress(page, {});
+  await seedProgram(page, "hello", readSolution("hello"));
+  await page.goto("/#/p/hello");
+  const node = page.locator('[data-block="hel-prnt-001"][data-part="stmt"]');
+  await node.click({ position: { x: 8, y: 8 } });
+  await expect(editor(page)).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = await node.boundingBox();
+      const popup = await editor(page).boundingBox();
+      const canvas = await page.getByTestId("canvas").boundingBox();
+      if (!box || !popup || !canvas) return "not drawn";
+      if (box.x < canvas.x) return "the chart node's left edge outside the canvas";
+      if (popup.x + popup.width > canvas.x + canvas.width) return "the editor outside the canvas";
+      if (popup.x >= box.x + box.width) return "side by side";
+      return "ok";
+    })
+    .toBe("ok");
+});
+
+test("on a canvas narrower than the editor, the editor is as wide as the canvas less its margins", async ({
+  page,
+}) => {
+  // A window 1024 px wide with the panel at its widest leaves a canvas narrower than 32 rem.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "algoflow:layout",
+      JSON.stringify({ panel: 512, collapsed: false, speed: 4 }),
+    );
+  });
+  await seedProgress(page, {});
+  await seedProgram(page, "hello", readSolution("hello"));
+  await page.goto("/#/p/hello");
+  const node = page.locator('[data-block="hel-prnt-001"][data-part="stmt"]');
+  await node.click({ position: { x: 8, y: 8 } });
+  await expect(editor(page)).toBeVisible();
+  await expect
+    .poll(async () => {
+      const popup = await editor(page).boundingBox();
+      const canvas = await page.getByTestId("canvas").boundingBox();
+      if (!popup || !canvas) return "not drawn";
+      const margin = 8;
+      if (popup.x < canvas.x + margin - 1) return "past the canvas's left margin";
+      if (popup.x + popup.width > canvas.x + canvas.width - margin + 1)
+        return "past the canvas's right margin";
+      if (Math.abs(popup.width - (canvas.width - 2 * margin)) > 1) return `${popup.width} px wide`;
+      return "ok";
+    })
+    .toBe("ok");
+});
+
 test("the editor is placed by its chart node without a control on it", async ({ page }) => {
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));

@@ -10,23 +10,43 @@ type Widths = {
   canvasWidth: number;
   /** The width of the canvas's content: the chart and the space that centers it. */
   contentWidth: number;
-  /** The width the content needs to show the open editor; null while no editor is open. */
-  widthForEditor: number | null;
+  /**
+   * Where the edited chart node's left edge and the open editor's right edge stand in the content,
+   * each with the gap the canvas keeps beside it; null while no editor is open.
+   */
+  edited: { left: number; right: number } | null;
 };
 
+type Edited = NonNullable<Widths["edited"]>;
+
 /**
- * Adds room for the open editor where the content lacks it, and scrolls the canvas to show the
- * editor. Returns the width added to the content.
+ * Where the canvas scrolls to show the open editor (`editor.md`, Block editor). Where the chart node
+ * and the editor fit side by side, the canvas scrolls by the width that is missing on the right;
+ * otherwise it scrolls the chart node's left edge to the gap at the canvas's left edge, and the
+ * editor covers the chart node's right part.
+ */
+export function toEditorScroll(scrollLeft: number, canvasWidth: number, edited: Edited): number {
+  const { left, right } = edited;
+  return right - left <= canvasWidth ? Math.max(scrollLeft, right - canvasWidth) : left;
+}
+
+/**
+ * Adds room for the open editor where the content lacks it, and scrolls the canvas to show it
+ * (`toEditorScroll`). Returns the width added to the content.
  */
 export function useEditorRoom(scroller: RefObject<HTMLDivElement | null>, widths: Widths): number {
-  const { canvasWidth, contentWidth, widthForEditor } = widths;
+  const { canvasWidth, contentWidth, edited } = widths;
+  const left = edited?.left ?? null;
+  const right = edited?.right ?? null;
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (!element || widthForEditor === null) return;
-    const short = widthForEditor - (element.scrollLeft + canvasWidth);
-    if (short > 0) element.scrollBy({ left: short, behavior: "instant" });
-  }, [scroller, widthForEditor, canvasWidth]);
-  return widthForEditor === null ? 0 : Math.max(0, widthForEditor - contentWidth);
+    if (!element || left === null || right === null) return;
+    const target = toEditorScroll(element.scrollLeft, canvasWidth, { left, right });
+    if (target !== element.scrollLeft) element.scrollTo({ left: target, behavior: "instant" });
+  }, [scroller, left, right, canvasWidth]);
+  // The content's x that the canvas shows at its right edge while the editor is open.
+  const reach = left === null || right === null ? null : Math.min(right, left + canvasWidth);
+  return reach === null ? 0 : Math.max(0, reach - contentWidth);
 }
 
 /** Scrolls the current chart node of a run into view whenever it changes. */
