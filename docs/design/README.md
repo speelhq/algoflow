@@ -182,7 +182,7 @@ they are built.
 | ------------------------------------------------------------------------------- | ---------- | ------------------- |
 | Block menu 1 Build: each row is the step as Python writes it, then what it does | `block-menu.png`, `block-menu-program.png` | `editor.md`, Block menu; Block editor; `blocks.md`, Statements; Editor lines |
 | Block menu 2 Build: every row, today and proposed                               |            | `editor.md`, Block menu; Value list; Name list; `blocks.md`, Statements; Value list entries |
-| Block menu 3 Build: one heading style across the app                            |            | `pages.md`, Headings and lines; Problem tab; Result tab |
+| Block menu 3 Build: one heading style across the app                            | `build.png`, `run.png`, `variables-open.png`, `accepted.png`, `block-menu.png` | `pages.md`, Headings and lines; Problem tab; Result tab |
 
 Block menu 2 writes a rename's row as the new name beside
 `Rename <old> in <n> statements`, so once it is built it takes the place
