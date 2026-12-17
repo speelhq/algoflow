@@ -19,7 +19,7 @@ describe("t", () => {
 
   it("returns the en text for a nested key", () => {
     expect(t("app.name")).toBe("AlgoFlow");
-    expect(t("block.each.label")).toBe("For loop");
+    expect(t("block.each.label")).toBe("Repeat for each value");
   });
 
   it("the event limit's message names a loop and the amount of work, with no number", () => {

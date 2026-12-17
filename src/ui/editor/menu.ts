@@ -138,7 +138,11 @@ function createCallStatement(fn: LineFunction): Stmt {
   return { ...statement, expr: parseFieldText(callText(fn).text, "expr") };
 }
 
-/** The groups with only the entries whose label or help contains `query`. */
+/**
+ * The groups with only the entries whose line, label, or help contains `query`: the line as the
+ * entry's row writes it, because a problem's hint names a block by its keyword, such as `if`,
+ * which no label or help holds (`editor.md`, Block menu).
+ */
 export function searchMenu(groups: BlockMenuGroup[], query: string): BlockMenuGroup[] {
   const q = query.trim().toLowerCase();
   if (q === "") return groups;
@@ -146,7 +150,9 @@ export function searchMenu(groups: BlockMenuGroup[], query: string): BlockMenuGr
     .map((group) => ({
       ...group,
       entries: group.entries.filter((entry) =>
-        [joinSpans(entry.label), entry.help].some((text) => text.toLowerCase().includes(q)),
+        [joinSpans(entry.label), joinSpans(entry.notation ?? []), entry.help].some((text) =>
+          text.toLowerCase().includes(q),
+        ),
       ),
     }))
     .filter((group) => group.entries.length > 0);

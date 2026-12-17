@@ -26,9 +26,11 @@ describe("fieldLabel", () => {
   it("names a field by the block's label and the slot's name", () => {
     const set = assign("total", num(1));
     const field = (slot: string) => ({ slot, role: "expr" as const });
-    expect(fieldLabel(set, field("value"))).toBe("Assign, value");
-    expect(fieldLabel(print(v("total")), field("args"))).toBe("Print, values");
-    expect(fieldLabel(each("i", range(num(3)), []), field("values"))).toBe("For loop, values");
+    expect(fieldLabel(set, field("value"))).toBe("Store a value in a variable, value");
+    expect(fieldLabel(print(v("total")), field("args"))).toBe("Print values to Output, values");
+    expect(fieldLabel(each("i", range(num(3)), []), field("values"))).toBe(
+      "Repeat for each value, values",
+    );
     expect(fieldLabel(exprStmt(ast.call("max", v("a"), num(1))), field("expr"))).toBe("Call, call");
   });
 });
@@ -119,7 +121,9 @@ describe("a target", () => {
 
   it("is named by the block's label and the slot's name", () => {
     const target = { slot: "target", role: "target" } as const;
-    expect(fieldLabel(assign("total", num(1)), target)).toBe("Assign, variable");
+    expect(fieldLabel(assign("total", num(1)), target)).toBe(
+      "Store a value in a variable, variable",
+    );
   });
 });
 
