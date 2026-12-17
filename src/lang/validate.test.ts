@@ -316,6 +316,13 @@ describe("validate (language.md, Validation)", () => {
     ]);
     expect(codes(program([print(num(1), empty())]))).toEqual(["E_EMPTY_SLOT"]);
     expect(codes(program([assign("x", bin("+", num(1), num(2))), print()]))).toEqual([]);
+    const list = empty();
+    const position = empty();
+    const insert = exprStmt(ast.method(list, "insert", position, num(5)));
+    expect(validate(program([insert]))).toEqual([
+      { nodeId: list.id, code: "E_EMPTY_SLOT", params: {} },
+      { nodeId: position.id, code: "E_EMPTY_SLOT", params: {} },
+    ]);
   });
 
   it("a draft whose text doesn't parse: the parser's error at the draft, with its position", () => {

@@ -1,6 +1,6 @@
 // The only registry. The interpreter, the emitter, the parser, validation, the chart, the block
 // menu, and the block editor all dispatch through `getBlockDef(registryKey(block))`.
-import type { Block } from "@/lang/types";
+import type { Block, Expr, Stmt } from "@/lang/types";
 import { assign } from "./assign";
 import { binop } from "./binop";
 import { bool } from "./bool";
@@ -32,7 +32,7 @@ import { print } from "./print";
 import { returnStmt } from "./return";
 import { str } from "./str";
 import { swap } from "./swap";
-import { builtinKey, methodKey, type BlockDef, type Slot } from "./types";
+import { builtinKey, expectedArgs, methodKey, type BlockDef, type Slot } from "./types";
 import { unop } from "./unop";
 import { variable } from "./var";
 import { whileStmt } from "./while";
@@ -107,11 +107,45 @@ export function blockNotation(block: Block): string {
   return getBlockDef(registryKey(block)).notation(block);
 }
 
-/** A statement's lines in the block editor (`blocks.md`, Editor lines); throws for an expression. */
+/**
+ * The lines of a statement, or of a method that declares `statement`, in the block editor
+ * (`blocks.md`, Editor lines); throws for any other expression.
+ */
 export function getEditorLines(block: Block): readonly string[] {
   const { lines } = getBlockDef(registryKey(block));
   if (!lines) throw new Error(`${registryKey(block)} declares no editor lines`);
   return lines;
+}
+
+/**
+ * Whether a statement that wraps `expr` shows its lines: its block definition declares lines, and
+ * its parameters take the count of arguments it passes, because a line has one field per
+ * parameter (`blocks.md`, Methods).
+ */
+export function showsLines(expr: Expr): boolean {
+  const def = getBlockDef(registryKey(expr));
+  const argc = def.callee?.(expr).argc ?? 0;
+  return def.lines !== undefined && expectedArgs(def.params ?? [], argc) === undefined;
+}
+
+/**
+ * The block whose lines a statement shows, which holds the slots and the parameters of its
+ * fields: the expression it wraps when the statement shows that expression's lines
+ * (`showsLines`), else the statement itself (`blocks.md`, Methods).
+ */
+export function getLinesBlock(stmt: Stmt): Block {
+  const wrapped = getBlockDef(registryKey(stmt)).wraps?.(stmt);
+  return wrapped && showsLines(wrapped) ? wrapped : stmt;
+}
+
+/**
+ * The key of the block definition whose label and help a statement shows: that of the call it
+ * wraps, else its own, as while its field holds a draft (`blocks.md`, Methods).
+ */
+export function getShownKey(stmt: Stmt): string {
+  const wrapped = getBlockDef(registryKey(stmt)).wraps?.(stmt);
+  const isCall = wrapped !== undefined && getBlockDef(registryKey(wrapped)).callee !== undefined;
+  return registryKey(isCall ? wrapped : stmt);
 }
 
 /** Block menu entries of one category, in registration order. */

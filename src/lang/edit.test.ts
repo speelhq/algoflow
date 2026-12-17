@@ -131,6 +131,16 @@ describe("edit", () => {
     expect(lines(setExpr(p, loop.id, "var", ast.empty()))[1]).toBe("for ... in range(3):");
   });
 
+  it("setExpr sets the argument of a method's parameter", () => {
+    const insert = ast.method(v("nums"), "insert", num(0), ast.empty());
+    const p = program([assign("nums", ast.list()), ast.exprStmt(insert)]);
+    const next = setExpr(p, insert.id, "value", num(5));
+    expect(lines(next)[1]).toBe("nums.insert(0, 5)");
+    expect(lines(p)[1]).toBe("nums.insert(0, ...)");
+    expect(hasUniqueIds(next)).toBe(true);
+    expect(() => setExpr(p, insert.id, "nothing", num(5))).toThrow(EditError);
+  });
+
   it("removeExpr takes the value out of an optional slot, and refuses any other slot", () => {
     const back = ast.ret(v("a"));
     const p = program([], {

@@ -4,15 +4,22 @@
 // which no registered block definition constructs. What editing reaches is validate()'s job. A
 // draft whose text is now a value of its slot is read as that value, and a loop's variable that
 // still holds a draft is named (`naming.ts`).
-import { createDraft, getBlockDef, hasBlockDef, registryKey } from "@/blocks/registry";
+import {
+  createDraft,
+  getBlockDef,
+  getLinesBlock,
+  hasBlockDef,
+  registryKey,
+  showsLines,
+} from "@/blocks/registry";
 import { unparse } from "@/python/emit";
 import { storeCaption } from "./edit";
 import { createNodeId, isNodeId } from "./id";
-import { KINDS, type Expr, type InputDecl, type Program } from "./types";
+import { KINDS, type Expr, type InputDecl, type Program, type Stmt } from "./types";
 import { nameDraftLoops } from "./naming";
 import { isRecord } from "./record";
 import { parseSlotText } from "./drafts";
-import { draftText, isTarget } from "./walk";
+import { draftSlots, draftText, findPart, isTarget, paramArg, partSlots, setArg } from "./walk";
 
 export class MigrateError extends Error {
   constructor(
@@ -84,33 +91,33 @@ function rawChildren(
 }
 
 /**
- * Each draft of a statement whose text is a value of its slot, read as that value, because a later
+ * Each draft of a statement whose text is a value of its part, read as that value, because a later
  * release can register what the text names (`language.md`, Expressions, Drafts): an `expr` slot's
- * text that parses, a `target` slot's that parses as a target, and an `exprs` slot's only item
- * whose text parses as values separated by commas. An `exprs` slot's only item with no text is no
- * item, and an optional slot's draft with no text is no value, as a field with no text holds them.
+ * or a parameter's text that parses, a `target` slot's that parses as a target, and an `exprs`
+ * slot's only item whose text parses as values separated by commas. An `exprs` slot's only item
+ * with no text is no item, and an optional slot's draft with no text is no value, as a field with
+ * no text holds them.
  */
-function readDrafts(block: Record<string, unknown>): void {
-  for (const slot of getBlockDef(registryKey(block as unknown as Expr)).slots) {
-    if (slot.role !== "expr" && slot.role !== "target" && slot.role !== "exprs") continue;
-    const held = block[slot.name];
-    // An `exprs` slot holds a draft only as its only item (`checkItemDrafts`).
-    const text = draftText(slot.role === "exprs" && Array.isArray(held) ? held[0] : held);
-    if (text === undefined) continue;
-    if (slot.role === "expr" && slot.optional && text === "") {
-      delete block[slot.name];
+function readDrafts(stmt: Stmt): void {
+  const block = getLinesBlock(stmt);
+  const bag = block as unknown as Record<string, unknown>;
+  for (const { slot, role, text } of draftSlots(stmt)) {
+    if (text === "" && findPart(block, slot)?.optional) {
+      delete bag[slot];
       continue;
     }
-    const read = parseSlotText(slot.role, text);
-    if ("value" in read) block[slot.name] = read.value;
+    const read = parseSlotText(role, text);
+    if (!("value" in read)) continue;
+    if (paramArg(block, slot) && !Array.isArray(read.value)) setArg(block, slot, read.value);
+    else bag[slot] = read.value;
   }
 }
 
 /**
- * The fault of a draft outside a statement's slot, which no edit makes (`language.md`,
+ * The fault of a draft outside a part of a statement's lines, which no edit makes (`language.md`,
  * Expressions, Drafts).
  */
-const DRAFT_ELSEWHERE = "expected a draft only as a statement's slot";
+const DRAFT_ELSEWHERE = "expected a draft only as a part of a statement's lines";
 
 /** Rejects a draft beside other items of a statement's `exprs` slot, which no edit makes. */
 function checkItemDrafts(stmt: Record<string, unknown>, path: string): void {
@@ -125,7 +132,11 @@ function checkItemDrafts(stmt: Record<string, unknown>, path: string): void {
   }
 }
 
-function checkExpr(value: unknown, path: string): void {
+/**
+ * Checks an expression and those it holds; `wrapped` says that a statement wraps it, so that the
+ * parts of its lines may hold drafts when the statement shows them (`showsLines`).
+ */
+function checkExpr(value: unknown, path: string, wrapped: boolean): void {
   if (!isRecord(value)) throw new MigrateError(path, "expected an expression");
   expectNodeId(value.id, `${path}.id`);
   const type = expectString(value.type, `${path}.type`);
@@ -140,10 +151,17 @@ function checkExpr(value: unknown, path: string): void {
     (slot) => slot.role === "name" && value[slot.name] === "",
   );
   if (nothing) throw new MigrateError(`${path}.${nothing.name}`, "expected the slot filled");
-  for (const child of rawChildren(value, path)) {
-    checkExpr(child.value, child.path);
-    // No expression holds a draft, an empty slot included.
-    if (draftText(child.value) !== undefined) throw new MigrateError(child.path, DRAFT_ELSEWHERE);
+  const children = rawChildren(value, path);
+  // After `rawChildren`, which rejects arguments that are no list.
+  const block = value as unknown as Expr;
+  const parts = wrapped && showsLines(block) ? partSlots(block) : [];
+  for (const child of children) {
+    checkExpr(child.value, child.path, false);
+    // No other expression holds a draft, an empty slot included.
+    const part = parts.some((held) => held.expr === child.value);
+    if (!part && draftText(child.value) !== undefined) {
+      throw new MigrateError(child.path, DRAFT_ELSEWHERE);
+    }
   }
 }
 
@@ -164,9 +182,12 @@ function checkStmts(value: unknown, path: string): void {
       throw new MigrateError(`${at}.type`, `unknown type "${type}"`);
     }
     checkFields(stmt, at);
-    for (const child of rawChildren(stmt, at)) checkExpr(child.value, child.path);
+    const wrapped = getBlockDef(type).wraps?.(stmt as unknown as Stmt);
+    for (const child of rawChildren(stmt, at)) {
+      checkExpr(child.value, child.path, child.value === wrapped);
+    }
     checkItemDrafts(stmt, at);
-    readDrafts(stmt);
+    readDrafts(stmt as unknown as Stmt);
     // A target slot holds a target, or a draft: no edit makes any other value there.
     for (const slot of getBlockDef(type).slots) {
       const held = stmt[slot.name] as Expr;
@@ -220,8 +241,8 @@ function upgradeLoops(value: unknown, path: string): void {
   for (const [key, child] of Object.entries(value)) upgradeLoops(child, `${path}.${key}`);
   if (value.type !== "for") return;
   const { start, stop } = value;
-  checkExpr(start, `${path}.start`);
-  checkExpr(stop, `${path}.stop`);
+  checkExpr(start, `${path}.start`, false);
+  checkExpr(stop, `${path}.stop`, false);
   const bounds = [start, stop] as Expr[];
   const drafted = bounds.some((bound) => draftText(bound) !== undefined);
   const text = bounds.map((bound) => draftText(bound) ?? unparse(bound)).join(", ");

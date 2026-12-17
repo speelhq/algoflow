@@ -138,23 +138,52 @@ describe("migrate", () => {
   it("rejects a draft that an expression holds, or one beside other items", () => {
     const inside = asStored(program([assign("x", bin("+", num(1), ast.draft("2 *")))]));
     expect(() => migrate(inside)).toThrow(
-      /^main\[0\]\.value\.right: expected a draft only as a statement's slot/,
+      /^main\[0\]\.value\.right: expected a draft only as a part of a statement's lines/,
     );
     const empty = asStored(program([assign("x", bin("+", num(1), ast.empty()))]));
     expect(() => migrate(empty)).toThrow(
-      /^main\[0\]\.value\.right: expected a draft only as a statement's slot/,
+      /^main\[0\]\.value\.right: expected a draft only as a part of a statement's lines/,
     );
     const argument = asStored(program([print(ast.call("abs", ast.empty()))]));
     expect(() => migrate(argument)).toThrow(
-      /^main\[0\]\.args\[0\]\.args\[0\]: expected a draft only as a statement's slot/,
+      /^main\[0\]\.args\[0\]\.args\[0\]: expected a draft only as a part of a statement's lines/,
     );
     const beside = asStored(program([print(num(1), ast.draft("x y"))]));
     expect(() => migrate(beside)).toThrow(
-      /^main\[0\]\.args\[1\]: expected a draft only as a statement's slot/,
+      /^main\[0\]\.args\[1\]: expected a draft only as a part of a statement's lines/,
     );
     const emptyBeside = asStored(program([print(num(1), ast.empty())]));
     expect(() => migrate(emptyBeside)).toThrow(
-      /^main\[0\]\.args\[1\]: expected a draft only as a statement's slot/,
+      /^main\[0\]\.args\[1\]: expected a draft only as a part of a statement's lines/,
+    );
+  });
+
+  it("reads the drafts of the parts of a method that a statement wraps", () => {
+    const { exprStmt, method, draft, empty } = ast;
+    const stored = asStored(
+      program([
+        exprStmt(method(empty(), "insert", draft("0"), draft("x y"))),
+        exprStmt(method(draft("nums"), "append", empty())),
+      ]),
+    );
+    const [insert, append] = migrate(stored).main as Array<Record<string, unknown>>;
+    expect(insert?.expr).toMatchObject({
+      obj: { type: "draft", text: "" },
+      args: [
+        { type: "num", value: 0 },
+        { type: "draft", text: "x y" },
+      ],
+    });
+    expect(append?.expr).toMatchObject({ obj: { type: "var", name: "nums" } });
+    // A method that a statement doesn't wrap holds no draft.
+    const inside = asStored(program([print(method(v("nums"), "append", empty()))]));
+    expect(() => migrate(inside)).toThrow(
+      /^main\[0\]\.args\[0\]\.args\[0\]: expected a draft only as a part of a statement's lines/,
+    );
+    // Nor does one whose statement shows its own line, as a wrong count of arguments makes it.
+    const misfit = asStored(program([exprStmt(method(v("nums"), "insert", empty()))]));
+    expect(() => migrate(misfit)).toThrow(
+      /^main\[0\]\.expr\.args\[0\]: expected a draft only as a part of a statement's lines/,
     );
   });
 

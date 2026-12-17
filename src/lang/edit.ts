@@ -18,6 +18,8 @@ import {
   allStmts,
   isExpr,
   childSlots,
+  paramArg,
+  setArg,
   idsUnder,
   programIds,
   findRoutineDef,
@@ -184,9 +186,9 @@ export function duplicateStmt(program: Program, id: NodeId): Program {
 // ---------------------------------------------------------------- slots
 
 /**
- * Sets an expression or target slot to `value`, or an `exprs` slot to its items as a whole, because
- * a field edits the slot as one text (`language.md`, Edits, Statement positions). The ids of the
- * value replaced may stay.
+ * Sets an expression or target slot, or the argument of parameter `slot`, to `value`, or an
+ * `exprs` slot to its items as a whole, because a field edits the slot as one text (`language.md`,
+ * Edits, Statement positions). The ids of the value replaced may stay.
  */
 export function setExpr(program: Program, id: NodeId, slot: string, value: Expr | Expr[]): Program {
   const next = clone(program);
@@ -194,7 +196,11 @@ export function setExpr(program: Program, id: NodeId, slot: string, value: Expr 
   const role = findSlot(block, slot)?.role;
   const bag = block as unknown as Bag;
   const held = bag[slot];
-  if ((role === "expr" || role === "target") && !Array.isArray(value)) {
+  const arg = role === undefined ? paramArg(block, slot) : undefined;
+  if (arg && !Array.isArray(value)) {
+    const [taken] = cloneExprsWithUniqueIds([value], next, [arg.arg]);
+    if (taken) setArg(block, slot, taken);
+  } else if ((role === "expr" || role === "target") && !Array.isArray(value)) {
     [bag[slot]] = cloneExprsWithUniqueIds([value], next, isExpr(held) ? [held] : []);
   } else if (role === "exprs" && Array.isArray(value)) {
     bag[slot] = cloneExprsWithUniqueIds(

@@ -31,6 +31,21 @@ describe("draftSlots", () => {
     ]);
     expect(draftSlots(assign("x", bin("+", v("n"), num(1))))).toEqual([]);
   });
+
+  it("lists the drafts in the parts of a method that a statement wraps, named as its lines", () => {
+    const list = empty();
+    const value = draft("x y");
+    const insert = ast.exprStmt(ast.method(list, "insert", num(0), value));
+    expect(draftSlots(insert)).toEqual([
+      { slot: "obj", role: "expr", expr: list, text: "" },
+      { slot: "value", role: "expr", expr: value, text: "x y" },
+    ]);
+    // A call declares no lines, so the statement's own slot holds its draft.
+    const typed = draft("greet(");
+    expect(draftSlots(ast.exprStmt(typed))).toEqual([
+      { slot: "expr", role: "expr", expr: typed, text: "greet(" },
+    ]);
+  });
 });
 
 describe("draftText", () => {
