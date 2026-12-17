@@ -83,7 +83,7 @@ import {
 import { Spans } from "./Spans";
 import { Code } from "@/ui/text/Code";
 import { ValueLine } from "./ValueLine";
-import { EDITOR_GAP, EDITOR_HEIGHT, EDITOR_WIDTH } from "./size";
+import { EDITOR_GAP, EDITOR_HEIGHT, EDITOR_WIDTH_REM } from "./size";
 
 type Initial = { slot: string | null; insertedCaret: number | null };
 
@@ -522,8 +522,10 @@ export function BlockEditor({ id }: { id: NodeId }) {
     >
       <div ref={setAnchor} className="pointer-events-none size-full" aria-hidden />
       {/* On the chart node's right, where the chart makes room, and inside the chart's area, above
-          the bar below the chart, so the panel's statement stays readable; it moves only down or
-          up to fit. */}
+          the bar below the chart, so the panel's statement stays readable; it moves down or up to
+          fit, and left over the chart node's right part where the canvas is narrower than both. On a
+          canvas narrower than the editor, the positioner gives the canvas's width less its margins
+          as `--available-width`, because the editor shifts along the canvas. */}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
           anchor={anchor}
@@ -532,11 +534,11 @@ export function BlockEditor({ id }: { id: NodeId }) {
           sideOffset={EDITOR_GAP}
           collisionBoundary={anchor?.closest("[data-chart-area]") ?? "clipping-ancestors"}
           collisionPadding={EDITOR_GAP}
-          collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
+          collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
           className="isolate z-50"
         >
           <PopoverPrimitive.Popup
-            style={{ width: EDITOR_WIDTH }}
+            style={{ width: `min(${EDITOR_WIDTH_REM}rem, var(--available-width))` }}
             ref={setPopup}
             className="z-50 flex flex-col rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden"
             aria-label={t("editor.label")}
