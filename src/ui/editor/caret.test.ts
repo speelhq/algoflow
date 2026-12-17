@@ -35,6 +35,7 @@ const ctx: LineContext = {
   ]),
   functions: [{ name: "greet", params: ["name"] }],
   target: null,
+  receiver: null,
 };
 
 /** A line with the caret at its end, or at `|`. */
@@ -290,6 +291,34 @@ describe("a target's line (editor.md, Targets)", () => {
     // No `Show all` where the list holds no row, nor while a word is typed.
     expect(caretOffersAll(textLine("nums + "), target)).toBe(false);
     expect(caretOffersAll(textLine("x ab"), ctx)).toBe(false);
+  });
+});
+
+describe("a receiver's line (editor.md, Value list, Receivers)", () => {
+  const receiver: LineContext = {
+    ...ctx,
+    variables: ["i", "evens", "p", "nums"],
+    kinds: new Map<string, Kind>([
+      ["i", "number"],
+      ["evens", "list"],
+      ["nums", "list"],
+    ]),
+    receiver: "list",
+  };
+
+  it("offers only the variables of its kind, then those of no kind, with no `Show all`", () => {
+    expect(groups(textLine(""), receiver)).toEqual([["variables", ["evens", "nums", "p"]]]);
+    expect(groups(textLine("n"), receiver)).toEqual([["variables", ["nums"]]]);
+    expect(caretOffersAll(textLine(""), receiver)).toBe(false);
+    // Inside the receiver's value, and after it, a value line's rows.
+    expect(caretMatches(textLine("nums[i"), receiver).map(rowName)[0]).toBe("i");
+    expect(groups(textLine("nums "), receiver).map(([group]) => group)).toContain("items");
+  });
+
+  it("offers no row where no variable has its kind or no kind", () => {
+    const none = { ...receiver, variables: ["i"] };
+    expect(groups(textLine(""), none)).toEqual([]);
+    expect(caretOffersAll(textLine(""), none)).toBe(false);
   });
 });
 

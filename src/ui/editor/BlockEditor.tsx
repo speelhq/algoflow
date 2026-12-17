@@ -19,9 +19,9 @@ import { blockText, t } from "@/i18n/t";
 import { duplicateStmt, removeExpr, removeStmt, setExpr } from "@/lang/edit";
 import { kindsAt } from "@/lang/kinds";
 import { blocksById, findVisibleNames, getHoldingRoutine } from "@/lang/scope";
-import type { NodeId, Program, Stmt } from "@/lang/types";
+import type { Block, NodeId, Program, Stmt } from "@/lang/types";
 import { cn } from "@/lib/utils";
-import { getBlockDef, registryKey } from "@/blocks/registry";
+import { getLinesBlock, getShownKey } from "@/blocks/registry";
 import { useEditor } from "@/store/editor";
 import { useProgram } from "@/store/program";
 import { slotSpans } from "@/ui/chart/text";
@@ -35,6 +35,7 @@ import {
   explainDraft,
   explainEditor,
   explainLine,
+  explainNoList,
   helpSpans,
   type Explanation,
   type ExplanationSpan,
@@ -46,8 +47,9 @@ import {
   fieldHint,
   fieldLabel,
   fieldText,
-  stmtFields,
+  lineFields,
   isSameField,
+  findReceiverKind,
   startField,
   targetSlot,
   findFieldValue,
@@ -55,7 +57,7 @@ import {
   type FieldValue,
 } from "./fields";
 import { caretMatches, readCaret, wordAt } from "./caret";
-import { callableFunctions, type LineContext } from "./choices";
+import { callableFunctions, receiverNames, type LineContext } from "./choices";
 import { CaptionField } from "./CaptionField";
 import { isCompositionKey } from "./composition";
 import { tabTarget } from "./focus";
@@ -99,22 +101,27 @@ function Body(props: {
   editor: HTMLElement | null;
 }) {
   const { stmt, program, initial, editor } = props;
-  const def = getBlockDef(registryKey(stmt));
+  // The block whose lines the editor shows, whose slots or parameters its fields edit. An editor
+  // that opens on the statement's own line keeps it, though a field's edit makes the statement wrap
+  // a method whose lines it shows (`editor.md`, Block editor).
+  const [ownLine] = useState(() => getLinesBlock(stmt) === stmt);
+  const toLinesBlock = (current: Stmt): Block => (ownLine ? current : getLinesBlock(current));
+  const block = toLinesBlock(stmt);
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const typing = useEditor((s) => s.typing);
   const setTyping = useEditor((s) => s.setTyping);
   const select = useEditor((s) => s.select);
   const closeEditor = useEditor((s) => s.closeEditor);
-  const fields = stmtFields(stmt);
+  const fields = lineFields(block);
   const captionId = useId();
   const elements = useRef(new Map<string, HTMLElement | null>());
   const [kept, setSession] = useState(() => {
     const inserted = initial.insertedCaret !== null;
-    const start = startField(stmt, fields, initial.slot, inserted);
-    return openSession(stmt, start, initial.insertedCaret);
+    const start = startField(block, fields, initial.slot, inserted);
+    return openSession(block, start, initial.insertedCaret);
   });
   // A value changed elsewhere (an undo) reopens the line on it.
-  const session = followStatement(kept, stmt);
+  const session = followStatement(kept, block, fields);
   if (session !== kept) setSession(session);
   const { focus, line } = session;
   const [focused, setFocused] = useState<Field | null>(null);
@@ -169,8 +176,9 @@ function Body(props: {
     [program, routine, asked, stmt.id],
   );
   // The focused target slot's line keeps a target and offers names (`editor.md`, Targets).
-  const target = focus ? targetSlot(stmt, focus) : undefined;
+  const target = focus ? targetSlot(block, focus) : undefined;
   const binds = target ? target.binds === true : undefined;
+  const receiver = (focus && findReceiverKind(block, focus)) ?? null;
   const ctx: LineContext = useMemo(() => {
     const variables = findVisibleNames(program, stmt.id) ?? [];
     return {
@@ -183,8 +191,9 @@ function Body(props: {
           : binds
             ? { ...named, binds }
             : { asked: [], names: variables, binds },
+      receiver,
     };
-  }, [program, stmt.id, kinds, binds, named]);
+  }, [program, stmt.id, kinds, binds, named, receiver]);
   const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, typing);
   const draftError = ledDraft(program, stmt, ledDiagnostic);
   // A field of this editor no longer has the keyboard once the editor closes.
@@ -202,9 +211,9 @@ function Body(props: {
       applyTyped(
         (p) =>
           value === null
-            ? removeExpr(p, stmt.id, field.slot)
-            : setExpr(p, stmt.id, field.slot, value),
-        `${stmt.id}:${field.slot}`,
+            ? removeExpr(p, block.id, field.slot)
+            : setExpr(p, block.id, field.slot, value),
+        `${block.id}:${field.slot}`,
       );
     }
     setSession(transition.session);
@@ -213,7 +222,7 @@ function Body(props: {
 
   /** Moves the keyboard to `field`, its line opened as `how` says (`Entry`). */
   const enter = (field: Field | null, how: Entry): void => {
-    setSession(enterField(findCurrentStmt() ?? stmt, field, how));
+    setSession(enterField(toLinesBlock(findCurrentStmt() ?? stmt), field, how));
   };
 
   /**
@@ -270,8 +279,8 @@ function Body(props: {
         ref={register(field)}
         text={text}
         selection={shown}
-        hint={fieldHint(stmt, field)}
-        label={fieldLabel(stmt, field)}
+        hint={fieldHint(block, field)}
+        label={fieldLabel(stmt, block, field)}
         listbox={
           shown
             ? { id: listId, active: highlighted === null ? undefined : rowId(listId, highlighted) }
@@ -295,12 +304,12 @@ function Body(props: {
 
   const widget = (name: string): ReactNode => {
     const field = fields.find((each) => each.slot === name);
-    return field ? lineWidget(field, findFieldValue(stmt, field) ?? null) : null;
+    return field ? lineWidget(field, findFieldValue(block, field) ?? null) : null;
   };
 
   // Each line is its notation with no label, a slot that is no field drawn as its value
   // (`blocks.md`, Editor lines).
-  const lines = editedLines(stmt).map(({ tokens }, l) => (
+  const lines = editedLines(block).map(({ tokens }, l) => (
     // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
     <div key={l} className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
       {tokens.map(({ token, drawn }, i) => {
@@ -311,7 +320,7 @@ function Body(props: {
         }
         if (!drawn) return widget(token.placeholder);
         // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
-        return <Spans key={`v${i}`} spans={slotSpans(stmt, token.placeholder, program)} />;
+        return <Spans key={`v${i}`} spans={slotSpans(block, token.placeholder, program)} />;
       })}
     </div>
   ));
@@ -327,12 +336,18 @@ function Body(props: {
     list = (
       <EditorList
         id={listId}
-        label={fieldLabel(stmt, focus)}
+        label={fieldLabel(stmt, block, focus)}
         sections={sections}
         highlight={highlighted}
         enter={typed}
         empty={
-          readCaret(line, ctx.kinds).place === "text" ? t("editor.inText") : t("editor.noItems")
+          readCaret(line, ctx.kinds).place === "text" ? (
+            t("editor.inText")
+          ) : ctx.receiver && receiverNames(ctx.receiver, ctx).length === 0 ? (
+            <ExplanationSpans spans={explainNoList()} />
+          ) : (
+            t("editor.noItems")
+          )
         }
         onHighlight={(index) => setSession((s) => highlightRow(s, index))}
         onChoose={(index) => {
@@ -353,9 +368,11 @@ function Body(props: {
     );
   }
   if (onEditor) explanation ??= explainEditor();
+  // The statement's own label and help, or those of the expression it wraps (`blocks.md`, Methods).
+  const shown = getShownKey(stmt);
   explanation ??= {
-    name: [{ text: blockText(def.key, "label") }],
-    spans: helpSpans(blockText(def.key, "help")),
+    name: [{ text: blockText(shown, "label") }],
+    spans: helpSpans(blockText(shown, "help")),
   };
 
   return (

@@ -26,6 +26,7 @@ import {
   rankMatches,
   rowsAfter,
   sections,
+  receiverNames,
   targetNames,
   createCall,
   type LineContext,
@@ -251,11 +252,16 @@ function isOnlyWord(line: TextLine, word: Word): boolean {
   return line.text.slice(0, word.start).trim() === "" && line.text.slice(line.end).trim() === "";
 }
 
-/** The names a target's line offers where its text is only the word being typed, or nothing. */
-function wholeTarget(line: TextLine, place: CaretPlace, ctx: LineContext): Row[] | undefined {
-  if (!ctx.target || place.place === "text" || place.place === "none") return undefined;
+/**
+ * The rows a target's or a receiver's line offers where its text is only the word being typed, or
+ * nothing: a target's names (`editor.md`, Targets), or a receiver's variables (`editor.md`, Value
+ * list, Receivers); undefined for any other line, or elsewhere in the line.
+ */
+function wholeRows(line: TextLine, place: CaretPlace, ctx: LineContext): Row[] | undefined {
+  if (place.place === "text" || place.place === "none") return undefined;
   if (!isOnlyWord(line, place.word)) return undefined;
-  return targetNames(place.word.text, ctx.target);
+  if (ctx.target) return targetNames(place.word.text, ctx.target);
+  return ctx.receiver ? receiverNames(ctx.receiver, ctx) : undefined;
 }
 
 /**
@@ -281,7 +287,7 @@ function keptRows(
 /** The rows a word typed at the caret can name. */
 function wordRows(line: TextLine, place: CaretPlace, ctx: LineContext): Row[] {
   if (place.place === "text" || place.place === "none") return [];
-  const whole = wholeTarget(line, place, ctx);
+  const whole = wholeRows(line, place, ctx);
   if (whole) return whole;
   return keptRows(
     line,
@@ -310,7 +316,7 @@ export function caretSections(line: TextLine, ctx: LineContext, all: boolean): S
   const place = readCaret(line, ctx.kinds);
   // No entry can be chosen inside a text, and none has a value to take where no expression ends.
   if (place.place === "text" || place.place === "none") return [];
-  const whole = wholeTarget(line, place, ctx);
+  const whole = wholeRows(line, place, ctx);
   // The problem's names head a target's own list only, never the lists inside it.
   const asked = whole && ctx.target ? ctx.target.asked : [];
   if (place.word.text !== "") return matchSections(matchesAt(line, place, ctx), asked);
@@ -327,13 +333,13 @@ export function caretSections(line: TextLine, ctx: LineContext, all: boolean): S
 
 /**
  * Whether the value list ends with `Show all` (`editor.md`, Value list): not while a word is typed,
- * not where it holds no row, and not over a target's names, which it would list again. It is
- * gone once chosen, which the editor knows.
+ * not where it holds no row, and not over a target's names or a receiver's variables, which it
+ * would list again. It is gone once chosen, which the editor knows.
  */
 export function caretOffersAll(line: TextLine, ctx: LineContext): boolean {
   const place = readCaret(line, ctx.kinds);
   if (place.place === "text" || place.place === "none" || place.word.text !== "") return false;
-  return wholeTarget(line, place, ctx) === undefined && caretSections(line, ctx, false).length > 0;
+  return wholeRows(line, place, ctx) === undefined && caretSections(line, ctx, false).length > 0;
 }
 
 /** The rows a word can name at the caret, which the explanation line's `Did you mean` reads. */

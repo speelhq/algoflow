@@ -1,14 +1,15 @@
 // The lines of a statement in the block editor and their fields: each value, target, or values
-// slot, edited as one text, in the lines' reading order.
+// slot, or each part of the method that a method statement wraps, edited as one text, in the
+// lines' reading order.
 import { blockText, t } from "@/i18n/t";
 import { parseSlotText } from "@/lang/drafts";
-import type { Expr, Stmt } from "@/lang/types";
-import { draftText, isExpr, type ExprRole } from "@/lang/walk";
+import type { Block, Expr, Kind, Stmt } from "@/lang/types";
+import { draftText, findPart, isExpr, findPartValue, type ExprRole } from "@/lang/walk";
 import {
   createDraft,
   createEmptyDraft,
-  getBlockDef,
   getEditorLines,
+  getShownKey,
   isNamedSlot,
   registryKey,
   findSlot,
@@ -18,19 +19,25 @@ import { unparse } from "@/python/emit";
 import { notationTokens, SEPARATOR, slotHint, type NotationToken } from "@/ui/chart/text";
 
 /**
- * One field of the lines: a slot of a statement, edited as one text (`editor.md`, Block editor),
- * whose role says how its text is read; `optional` as its slot declares it, which then holds no
- * value while the field has no text.
+ * One field of the lines, edited as one text (`editor.md`, Block editor): a slot of a statement, or
+ * a part of the method it wraps, its receiver or a parameter, which `slot` names as the lines'
+ * placeholder does. Its role says how its text is read; `optional` as its slot or parameter
+ * declares it, which then holds no value while the field has no text.
+ *
+ * The functions below take the block whose lines the editor shows (`getLinesBlock`): the statement,
+ * or the method it wraps.
  */
 export type Field = { slot: string; role: ExprRole; optional?: true };
 
 /** What a field holds: a value or a target, or the items of an `exprs` slot. */
 export type FieldValue = Expr | Expr[];
 
-type Bag = Record<string, unknown>;
-
+/**
+ * Two fields alike in their slot, role, and optional: an undo can show other lines with a field of
+ * the same name that reads its text otherwise.
+ */
 export const isSameField = (a: Field | null, b: Field | null) =>
-  a !== null && b !== null && a.slot === b.slot;
+  a !== null && b !== null && a.slot === b.slot && a.role === b.role && a.optional === b.optional;
 
 /**
  * The field `step` on from `field` in the lines' reading order, which Tab and Shift+Tab move
@@ -47,25 +54,34 @@ export function fieldBeside(
 
 /** The target slot a field edits, which its line keeps a target in (`editor.md`, Targets). */
 export function targetSlot(
-  stmt: Stmt,
+  block: Block,
   field: Field,
 ): Extract<Slot, { role: "target" }> | undefined {
-  const slot = findSlot(stmt, field.slot);
+  const slot = findSlot(block, field.slot);
   return slot?.role === "target" ? slot : undefined;
+}
+
+/**
+ * The kind that a receiver's field takes, which its value list offers (`editor.md`, Value list,
+ * Receivers), or undefined for a field that is no receiver.
+ */
+export function findReceiverKind(block: Block, field: Field): Kind | undefined {
+  const slot = findSlot(block, field.slot);
+  return slot?.role === "expr" ? slot.kind : undefined;
 }
 
 /** A line the editor shows: its notation's tokens. */
 export type EditedLine = { tokens: { token: NotationToken; drawn: boolean }[] };
 
 /**
- * The lines the editor shows below the caption line, as the block definition declares them
+ * The lines the editor shows below the caption line, as `block`'s definition declares them
  * (`blocks.md`, Editor lines). `drawn` marks a slot drawn as its value rather than as a field: one
  * whose variable the application names (`editor.md`, Block editor).
  */
-export function editedLines(stmt: Stmt): EditedLine[] {
-  return getEditorLines(stmt).map((line) => ({
+export function editedLines(block: Block): EditedLine[] {
+  return getEditorLines(block).map((line) => ({
     tokens: notationTokens(line).map((token) => {
-      const slot = "placeholder" in token ? findSlot(stmt, token.placeholder) : undefined;
+      const slot = "placeholder" in token ? findSlot(block, token.placeholder) : undefined;
       return { token, drawn: slot !== undefined && isNamedSlot(slot) };
     }),
   }));
@@ -75,26 +91,24 @@ export function editedLines(stmt: Stmt): EditedLine[] {
  * The fields of the lines, in their reading order, an optional slot's whether it holds a value or
  * not (`editor.md`, Block editor).
  */
-export function stmtFields(stmt: Stmt): Field[] {
-  const out: Field[] = [];
-  for (const { token, drawn } of editedLines(stmt).flatMap((line) => line.tokens)) {
-    if ("text" in token || drawn) continue;
-    const slot = findSlot(stmt, token.placeholder);
-    if (slot?.role === "expr" && slot.optional)
-      out.push({ slot: slot.name, role: "expr", optional: true });
-    else if (slot?.role === "expr" || slot?.role === "target" || slot?.role === "exprs") {
-      out.push({ slot: slot.name, role: slot.role });
-    }
-  }
-  return out;
+export function lineFields(block: Block): Field[] {
+  return editedLines(block).flatMap(({ tokens }) =>
+    tokens.flatMap(({ token, drawn }): Field[] => {
+      if ("text" in token || drawn) return [];
+      const part = findPart(block, token.placeholder);
+      return part ? [{ slot: token.placeholder, ...part }] : [];
+    }),
+  );
 }
 
-/** A field's accessible name: the block's label and the slot's name (`Assign, value`). */
-export function fieldLabel(stmt: Stmt, field: Field): string {
-  const { key } = getBlockDef(registryKey(stmt));
+/**
+ * A field's accessible name: the label that the statement shows and the name of the field's slot
+ * or parameter in `block`, whose lines the editor shows (`Assign, value`; `blocks.md`, Methods).
+ */
+export function fieldLabel(stmt: Stmt, block: Block, field: Field): string {
   return t("editor.fieldName", {
-    label: blockText(key, "label"),
-    slot: blockText(key, `slot.${field.slot}`),
+    label: blockText(getShownKey(stmt), "label"),
+    slot: blockText(registryKey(block), `slot.${field.slot}`),
   });
 }
 
@@ -153,14 +167,13 @@ const OPTIONAL = "optional";
  * What a field shows while it has no text: its slot's hint, or `optional` for an optional slot
  * (`editor.md`, Value line, Empty slots).
  */
-export function fieldHint(stmt: Stmt, field: Field): string {
-  const slot = findSlot(stmt, field.slot);
-  return slot?.role === "expr" && slot.optional ? OPTIONAL : slotHint(stmt, field.slot);
+export function fieldHint(block: Block, field: Field): string {
+  return field.optional ? OPTIONAL : slotHint(block, field.slot);
 }
 
 /** What a field holds, or undefined while an optional slot holds no value. */
-export function findFieldValue(stmt: Stmt, field: Field): FieldValue | undefined {
-  const value = (stmt as unknown as Bag)[field.slot];
+export function findFieldValue(block: Block, field: Field): FieldValue | undefined {
+  const value = findPartValue(block, field.slot);
   if (field.role === "exprs") return Array.isArray(value) ? value.filter(isExpr) : undefined;
   return isExpr(value) ? value : undefined;
 }
@@ -171,14 +184,14 @@ export function findFieldValue(stmt: Stmt, field: Field): FieldValue | undefined
  * block menu has just inserted, its first field; else none.
  */
 export function startField(
-  stmt: Stmt,
+  block: Block,
   fields: readonly Field[],
   clicked: string | null,
   inserted: boolean,
 ): Field | null {
   if (clicked !== null) return fields.find((field) => field.slot === clicked) ?? null;
   const draft = fields.find((field) => {
-    const value = findFieldValue(stmt, field);
+    const value = findFieldValue(block, field);
     return value !== undefined && fieldDraft(value) !== undefined;
   });
   return draft ?? (inserted ? (fields[0] ?? null) : null);

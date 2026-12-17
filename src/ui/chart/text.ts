@@ -91,11 +91,20 @@ export function slotHint(block: Block, name: string): string {
 }
 
 /**
- * The hint of the value in slot position `index` of an expression: the parameter's name for an
- * argument of a call of the program's function, else `value`.
+ * The hint of an empty value in placeholder `name` of an expression, at position `index` of a list
+ * of values (`blocks.md`, Notation, Drawing): for a method that declares `statement`, its slot's
+ * hint or its parameter's name, as its line writes them; for an argument of a call of the
+ * program's function, the parameter's name; else `value`.
  */
-export function exprHint(holder: Expr, index: number | undefined, program: Program): string {
-  const callee = getBlockDef(registryKey(holder)).callee?.(holder);
+export function exprHint(
+  holder: Expr,
+  name: string,
+  index: number | undefined,
+  program: Program,
+): string {
+  const def = getBlockDef(registryKey(holder));
+  if (def.statement) return slotHint(holder, name);
+  const callee = def.callee?.(holder);
   const fn =
     callee?.family === "function"
       ? program.functions.find((each) => each.name === callee.name)
@@ -278,11 +287,11 @@ function placeholderSpans(
   switch (held?.role) {
     case "expr":
       return held.expr
-        ? operandSpans(held.expr, held, exprHint(expr, undefined, program), program, writing)
+        ? operandSpans(held.expr, held, exprHint(expr, name, undefined, program), program, writing)
         : [];
     case "exprs":
       return listSpans(held.items, (item, i) =>
-        operandSpans(item, ARGUMENT, exprHint(expr, i, program), program, writing),
+        operandSpans(item, ARGUMENT, exprHint(expr, name, i, program), program, writing),
       );
     case "name":
       return [{ text: held.name }];

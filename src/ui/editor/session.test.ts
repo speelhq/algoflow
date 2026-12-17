@@ -1,10 +1,11 @@
 // The field that takes the keyboard and how it opens; each change of the text writes the value
 // it parses as, or a draft; the keys a value line acts on.
 import { describe, expect, it } from "vitest";
-import type { Kind } from "@/lang/types";
+import type { Kind, Stmt } from "@/lang/types";
 import { ast } from "@/blocks/testing";
+import { getLinesBlock } from "@/blocks/registry";
 import { allEntries } from "./entries";
-import { stmtFields, startField, type Field } from "./fields";
+import { lineFields, startField, type Field } from "./fields";
 import type { LineContext, Row } from "./choices";
 import {
   changeText,
@@ -16,10 +17,17 @@ import {
   shownHighlight,
   stepHighlight,
   valueKey,
+  NO_FIELD,
   type Session,
 } from "./session";
 
-const { assign, assignTo, print, num, str, bin, v, empty, draft, item } = ast;
+const { assign, assignTo, print, num, str, bin, v, empty, draft, item, exprStmt, method } = ast;
+
+/** A session followed onto `stmt` as an undo leaves it, with the fields of the lines it shows. */
+const followOnto = (session: Session, stmt: Stmt) => {
+  const block = getLinesBlock(stmt);
+  return followStatement(session, block, lineFields(block));
+};
 
 const value: Field = { slot: "value", role: "expr" };
 const target: Field = { slot: "target", role: "target" };
@@ -33,6 +41,7 @@ const ctx: LineContext = {
   ]),
   functions: [],
   target: null,
+  receiver: null,
 };
 
 const targetCtx: LineContext = { ...ctx, target: { asked: [], names: ["x"], binds: true } };
@@ -63,12 +72,12 @@ const entry = (label: string): Row => {
 describe("opening a field (editor.md, Block editor; Value line, Selected text)", () => {
   it("the slot clicked takes the keyboard, else the first field that holds a draft", () => {
     const stmt = assign("total", draft("x +"));
-    const fields = stmtFields(stmt);
+    const fields = lineFields(stmt);
     expect(fields).toEqual([target, value]);
     expect(startField(stmt, fields, null, false)).toEqual(fields[1]);
     expect(startField(stmt, fields, "target", false)).toEqual(fields[0]);
     const settled = assign("total", num(1));
-    expect(startField(settled, stmtFields(settled), null, false)).toBeNull();
+    expect(startField(settled, lineFields(settled), null, false)).toBeNull();
   });
 
   it("a value opens selected, a draft with the caret at its end, and an inserted block at the caret given", () => {
@@ -131,7 +140,7 @@ describe("changing the text (editor.md, Value line)", () => {
     expect(none).toMatchObject({ focus: optional, line: { text: "", start: 0, end: 0 } });
     expect(typeText(none, "x").edits[0]?.value).toMatchObject({ type: "var", name: "x" });
     // An undo that takes the value out keeps the field, which then has no text.
-    expect(followStatement(open, ast.ret()).line).toEqual({ text: "", start: 0, end: 0 });
+    expect(followOnto(open, ast.ret()).line).toEqual({ text: "", start: 0, end: 0 });
   });
 
   it("writes nothing when the text writes the value it already holds", () => {
@@ -158,10 +167,21 @@ describe("changing the text (editor.md, Value line)", () => {
   it("a value changed elsewhere reopens the line on it, and a selection is the field's", () => {
     const stmt = assign("total", num(1));
     const open = openSession(stmt, value, null);
-    expect(followStatement(open, stmt)).toBe(open);
-    const undone = followStatement(open, assign("total", num(25)));
+    expect(followOnto(open, stmt)).toBe(open);
+    const undone = followOnto(open, assign("total", num(25)));
     expect(undone.line).toEqual({ text: "25", start: 2, end: 2 });
     expect(selectText(open, 1, 1).line).toEqual({ text: "1", start: 1, end: 1 });
+  });
+
+  it("leaves every field when an undo shows lines without the focused field", () => {
+    // An undo can take out the method whose lines the editor shows (`editor.md`, Block editor).
+    const insert = exprStmt(method(v("nums"), "insert", num(0), num(5)));
+    const position: Field = { slot: "position", role: "expr" };
+    const open = openSession(getLinesBlock(insert), position, null);
+    expect(followOnto(open, exprStmt(draft("nums.insert(0, 5")))).toEqual(NO_FIELD);
+    // A field of the same name that reads its text otherwise is no longer the focused one.
+    const optional: Field = { ...position, optional: true };
+    expect(followStatement(open, getLinesBlock(insert), [optional, value])).toEqual(NO_FIELD);
   });
 });
 
@@ -266,6 +286,20 @@ describe("the keys a value line acts on (editor.md, Value list; Block editor)", 
     expect(pickRow(list, entry("Item at a position"), targetCtx).after).toBeUndefined();
   });
 
+  it("in a receiver's line, a choice of a variable moves on; a choice of an entry stays", () => {
+    const obj: Field = { slot: "obj", role: "expr" };
+    const insert = ast.exprStmt(ast.method(empty(), "insert", empty(), empty()));
+    const receiverCtx: LineContext = { ...ctx, receiver: "list" };
+    const open = openSession(insert, obj, 0);
+    const chosen = pickRow(open, { type: "variable", name: "nums" }, receiverCtx);
+    expect(chosen.edits[0]?.value).toMatchObject({ type: "var", name: "nums" });
+    expect(chosen.after).toEqual({ go: 1, entry: "tab" });
+    const list = typeText(open, "nums ").session;
+    expect(pickRow(list, entry("Item at a position"), receiverCtx).after).toBeUndefined();
+    // In a line that is no receiver's, a variable stays.
+    expect(pickRow(open, { type: "variable", name: "nums" }, ctx).after).toBeUndefined();
+  });
+
   it("`,` is typed as any other character, in a list of values as in any value", () => {
     const open = typeText(openSession(print(num(1)), args, null), "x").session;
     expect(valueKey(open, key(","), NO_LIST, ctx, movesEitherWay).taken).toBe(false);
@@ -317,7 +351,7 @@ describe("a list of values (editor.md, Block editor; language.md, Expressions, D
 
   it("a value changed elsewhere reopens the line on the list's text", () => {
     const open = openSession(print(num(1)), args, null);
-    const undone = followStatement(open, print());
+    const undone = followOnto(open, print());
     expect(undone).toMatchObject({ focus: args, line: { text: "", start: 0, end: 0 } });
   });
 });
