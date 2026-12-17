@@ -3,7 +3,8 @@
 // when it declares one, those that can't stand at the place (`findPlacementError`) disabled with
 // the reason that the refused statement's `requires` gives, and under `Your functions` after them
 // the program's functions a call can name, as calls. Reads `shape`, `hidden`, `category`,
-// `requires`, `menu`, and the notation of the block that `create()` makes, never a type.
+// `requires`, `menu`, and the line or the notation of the block that `create()` makes, never a
+// type.
 import { blockText, t } from "@/i18n/t";
 import { findPlacementError } from "@/lang/validate";
 import { allStmts, draftText, isExpr } from "@/lang/walk";
@@ -29,15 +30,15 @@ export type BlockMenuEntry = {
    * for a function of the program.
    */
   id: string;
-  /** The block's label, or a program function's call as the value list labels it (`double(x)`). */
-  label: NotationSpan[];
   /**
-   * The line of the block it inserts, every empty slot written as its hint; absent for a call,
-   * whose label it is.
+   * What its row writes: the line of the block it inserts, every empty slot written as its hint,
+   * or a program function's call as the value list writes it (`double(x)`).
    */
-  notation?: NotationSpan[];
+  line: NotationSpan[];
+  /** The block's label, on the row's right; absent for a call, which its line alone names. */
+  label?: string;
   help: string;
-  /** Why the block cannot go here; absent when it can. */
+  /** Why the block cannot go here, which the row writes in place of its label; absent when it can. */
   disabled?: string;
   create: () => Stmt;
   /**
@@ -73,8 +74,8 @@ function statementEntries(category: Category, program: Program, place: Place): B
         const part = (text: string) => (name === "" ? text : `${name}.${text}`);
         const entry: BlockMenuEntry = {
           id: name === "" ? def.key : `${def.key}.${name}`,
-          label: [{ text: blockText(def.key, part("label")) }],
-          notation: rowSpans(create(), program),
+          line: rowSpans(create(), program),
+          label: blockText(def.key, part("label")),
           help: blockText(def.key, part("help")),
           create,
           caret: openingCaret(create()),
@@ -90,7 +91,7 @@ function statementEntries(category: Category, program: Program, place: Place): B
 function callEntries(program: Program): BlockMenuEntry[] {
   return callableFunctions(program).map((fn) => ({
     id: `call:${fn.name}`,
-    label: functionLabel(fn),
+    line: functionLabel(fn),
     help: blockText("call", "help"),
     create: () => createCallStatement(fn),
     caret: callText(fn).start,
@@ -150,7 +151,7 @@ export function searchMenu(groups: BlockMenuGroup[], query: string): BlockMenuGr
     .map((group) => ({
       ...group,
       entries: group.entries.filter((entry) =>
-        [joinSpans(entry.label), joinSpans(entry.notation ?? []), entry.help].some((text) =>
+        [joinSpans(entry.line), entry.label ?? "", entry.help].some((text) =>
           text.toLowerCase().includes(q),
         ),
       ),

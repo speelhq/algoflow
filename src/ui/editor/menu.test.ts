@@ -56,9 +56,9 @@ describe("block menu", () => {
     expect(last?.title).toBe("Your functions");
     expect(last?.entries.map((entry) => entry.id)).toEqual(["return", "call:double"]);
     const call = last?.entries[1];
-    expect([joinSpans(call?.label ?? []), call?.notation]).toEqual(["double(x)", undefined]);
+    expect([joinSpans(call?.line ?? []), call?.label]).toEqual(["double(x)", undefined]);
     // The parameter is the hint of its argument, gray (`blocks.md`, Notation, Drawing).
-    expect(call?.label).toContainEqual({ text: "x", hint: true });
+    expect(call?.line).toContainEqual({ text: "x", hint: true });
     // The statement's slot holds the text that a choice of the call writes (`editor.md`, Block menu).
     const stmt = call?.create();
     expect(stmt).toMatchObject({ type: "expr", expr: { type: "call", fn: "double", args: [] } });
@@ -79,22 +79,28 @@ describe("block menu", () => {
     expect(offered).toEqual(["return", "call:double"]);
   });
 
-  it("an entry reads as its label followed by the line of the block it inserts, each empty slot as its hint", () => {
+  it("an entry reads as the line of the block it inserts, each empty slot as its hint, beside its label", () => {
     const entries = menuGroups(program([]), MAIN).flatMap((group) => group.entries);
     const read = (id: string) => {
       const entry = entries.find((e) => e.id === id);
-      return `${joinSpans(entry?.label ?? [])}  ${joinSpans(entry?.notation ?? [])}`;
+      return `${joinSpans(entry?.line ?? [])}  ${entry?.label ?? ""}`;
     };
     const ids = ["assign", "print", "each.count", "each.list", "while", "break", "return"];
     expect(ids.map(read)).toEqual([
-      "Store a value in a variable  variable ← value",
-      "Print values to Output  print(values)",
-      "Repeat for each number in a range  for i in range()",
-      "Repeat for each item of a list  for x in values",
-      "Repeat while a condition is true  while condition",
-      "Leave the loop  break",
-      "Return a value from the function  return value",
+      "variable ← value  Store a value in a variable",
+      "print(values)  Print values to Output",
+      "for i in range()  Repeat for each number in a range",
+      "for x in values  Repeat for each item of a list",
+      "while condition  Repeat while a condition is true",
+      "break  Leave the loop",
+      "return value  Return a value from the function",
     ]);
+    // Each empty slot is a hint, which the row draws in a box (`editor.md`, Block menu).
+    expect(entries.find((e) => e.id === "while")?.line).toContainEqual({
+      text: "condition",
+      hint: true,
+      slot: "cond",
+    });
   });
 
   it("opens a count loop's values with the caret inside range(), as a choice of range puts it", () => {
