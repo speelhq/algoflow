@@ -6,7 +6,6 @@ import { defineBuiltin } from "./builtin";
 
 export const sum = defineBuiltin({
   name: "sum",
-  category: "list",
   params: [{ name: "a" }],
   yields: () => "number",
   entries: [{ name: "", group: "items", on: ["list"] }],

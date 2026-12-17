@@ -20,7 +20,7 @@
     { "inputs": { "name": "Ada" }, "expect": { "stdout": ["Hello, Ada"] } }
   ],
   "hints": [
-    { "en": "Click the `+` under `Start` and choose **Print** under Basic." },
+    { "en": "Click the `+` under `Start` and choose **print** under Output." },
     {
       "en": "Fill the print's first value with a text, then add a second value and choose `name`."
     },

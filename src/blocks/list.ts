@@ -8,7 +8,6 @@ const createEmptyList = () => ({ id: createNodeId(), type: "list" as const, item
 
 export const list = defineExpr<"list">({
   key: "list",
-  category: "list",
   slots: [{ name: "items", role: "exprs" }],
   create: createEmptyList,
   createZero: createEmptyList,

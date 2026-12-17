@@ -4,7 +4,7 @@ import { defineStmt } from "./types";
 
 export const returnStmt = defineStmt<"return">({
   key: "return",
-  category: "function",
+  category: "functions",
   requires: "function",
   flow: { jump: "end" },
   slots: [{ name: "value", role: "expr", hint: "value", optional: true }],

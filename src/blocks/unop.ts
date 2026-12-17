@@ -15,7 +15,6 @@ const unopPrecedence = (block: Unop) => OPS[block.op];
 
 export const unop = defineExpr<"unop">({
   key: "unop",
-  category: "basic",
   slots: [
     { name: "op", role: "operator" },
     { name: "operand", role: "expr", side: "right" },

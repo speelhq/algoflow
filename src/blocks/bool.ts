@@ -4,7 +4,6 @@ import { defineExpr } from "./types";
 
 export const bool = defineExpr<"bool">({
   key: "bool",
-  category: "basic",
   slots: [],
   create: () => ({ id: createNodeId(), type: "bool", value: true }),
   fieldsError: (fields) =>

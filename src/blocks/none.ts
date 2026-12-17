@@ -4,7 +4,6 @@ import { defineExpr } from "./types";
 
 export const none = defineExpr<"none">({
   key: "none",
-  category: "basic",
   slots: [],
   create: () => ({ id: createNodeId(), type: "none" }),
   *run() {

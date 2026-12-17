@@ -163,7 +163,7 @@ test("Block menu with the program's own functions", async ({ page }) => {
   await seedProgram(page, "fizzbuzz", { ...readSolution("fizzbuzz"), functions: [greet] });
   await page.goto("/#/p/fizzbuzz");
   await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
-  const own = page.getByRole("region", { name: "This program" });
+  const own = page.getByRole("region", { name: "Your functions" });
   await own.scrollIntoViewIfNeeded();
   await expect(own.getByRole("button", { name: /greet/ })).toBeInViewport();
   await page.screenshot({ path: shot("block-menu-program"), animations: "disabled" });

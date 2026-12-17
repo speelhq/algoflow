@@ -8,7 +8,6 @@ const itemCount = (entry: HeapEntry): number =>
 
 export const len = defineBuiltin({
   name: "len",
-  category: "list",
   params: [{ name: "a" }],
   yields: () => "number",
   entries: [{ name: "", group: "items", on: ["list", "text", "dict"] }],

@@ -5,7 +5,6 @@ import { defineBuiltin } from "./builtin";
 
 export const max = defineBuiltin({
   name: "max",
-  category: "basic",
   params: [{ name: "a" }, { name: "b" }],
   yields: ([first], findKind) => (first ? findKind(first) : undefined),
   entries: [{ name: "", group: "calculate", on: ["number", "text"] }],

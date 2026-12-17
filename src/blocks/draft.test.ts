@@ -8,6 +8,7 @@ import {
   blockNotation,
 } from "./registry";
 import { ast, evalExpr } from "./testing";
+import { CATEGORIES } from "./categories";
 
 describe("draft (language.md, Expressions, Drafts)", () => {
   it("emits its text, so the Python tab shows what the learner is correcting", () => {
@@ -27,7 +28,8 @@ describe("draft (language.md, Expressions, Drafts)", () => {
   });
 
   it("is hidden from the block menu", () => {
-    expect(menuBlockDefs("basic").some((def) => def.key === "draft")).toBe(false);
+    const listed = CATEGORIES.flatMap((category) => menuBlockDefs(category));
+    expect(listed.some((def) => def.key === "draft")).toBe(false);
     expect(getBlockDef("draft").hidden).toBe(true);
   });
 

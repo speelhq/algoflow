@@ -10,7 +10,7 @@ const NOTATION = "{a} ↔ {b}";
 
 export const swap = defineStmt<"swap">({
   key: "swap",
-  category: "list",
+  category: "variables",
   slots: [
     // Each target stores the value that the other held (`blocks.md`, Slots).
     { name: "a", role: "target", hint: "first", stores: "b" },

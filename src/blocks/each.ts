@@ -38,7 +38,7 @@ const createCountLoop = () =>
 
 export const each = defineStmt<"each">({
   key: "each",
-  category: "control",
+  category: "loops",
   flow: { each: { var: "var", values: "values", body: "body" } },
   slots: [
     { name: "var", role: "target", hint: "variable", binds: true, names: true },

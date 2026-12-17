@@ -1,9 +1,9 @@
 // The block menu's entries for one connector: the registered statement blocks
 // grouped by category in menu order, each in registration order and as the entries of its `menu`
 // when it declares one, those that can't stand at the place (`findPlacementError`) disabled with
-// the reason that the refused statement's `requires` gives, then the program's functions a call can
-// name, as calls. Reads `shape`, `hidden`, `category`, `requires`, `menu`, and the notation of
-// the block that `create()` makes, never a type.
+// the reason that the refused statement's `requires` gives, and under `Your functions` after them
+// the program's functions a call can name, as calls. Reads `shape`, `hidden`, `category`,
+// `requires`, `menu`, and the notation of the block that `create()` makes, never a type.
 import { blockText, t } from "@/i18n/t";
 import { findPlacementError } from "@/lang/validate";
 import { allStmts, draftText, isExpr } from "@/lang/walk";
@@ -41,46 +41,54 @@ export type BlockMenuEntry = {
    */
   caret: number;
 };
-export type BlockMenuGroup = { id: Category | "program"; title: string; entries: BlockMenuEntry[] };
+export type BlockMenuGroup = { id: Category; title: string; entries: BlockMenuEntry[] };
 
 /** The groups of the block menu at `place`; empty groups are left out. */
 export function menuGroups(program: Program, place: Place): BlockMenuGroup[] {
-  const groups: BlockMenuGroup[] = [];
-  for (const category of CATEGORIES) {
-    const entries = menuBlockDefs(category)
-      .filter((def) => def.shape === "stmt")
-      .flatMap((def): BlockMenuEntry[] => {
-        const own = { name: "", create: () => def.create() as Stmt };
-        return (def.menu ?? [own]).map(({ name, create }) => {
-          const part = (text: string) => (name === "" ? text : `${name}.${text}`);
-          const entry: BlockMenuEntry = {
-            id: name === "" ? def.key : `${def.key}.${name}`,
-            label: [{ text: blockText(def.key, part("label")) }],
-            notation: notationWithHints(create(), program),
-            help: blockText(def.key, part("help")),
-            create,
-            caret: openingCaret(create()),
-          };
-          const reason = refusedRequires(program, create(), place);
-          if (reason) entry.disabled = t(`menu.requires.${reason}`);
-          return entry;
-        });
-      });
-    if (entries.length > 0) {
-      groups.push({ id: category, title: t(`menu.category.${category}`), entries });
-    }
-  }
-  const calls = callableFunctions(program).map((fn): BlockMenuEntry => {
-    return {
-      id: `call:${fn.name}`,
-      label: functionLabel(fn),
-      help: blockText("call", "help"),
-      create: () => createCallStatement(fn),
-      caret: callText(fn).start,
-    };
+  return CATEGORIES.flatMap((category) => {
+    const entries = [
+      ...statementEntries(category, program, place),
+      // The program's own functions follow `return` (`editor.md`, Block menu).
+      ...(category === "functions" ? callEntries(program) : []),
+    ];
+    return entries.length > 0
+      ? [{ id: category, title: t(`menu.category.${category}`), entries }]
+      : [];
   });
-  if (calls.length > 0) groups.push({ id: "program", title: t("menu.program"), entries: calls });
-  return groups;
+}
+
+/** The entries of the statements of `category`, a statement that can't stand at `place` disabled. */
+function statementEntries(category: Category, program: Program, place: Place): BlockMenuEntry[] {
+  return menuBlockDefs(category)
+    .filter((def) => def.shape === "stmt")
+    .flatMap((def): BlockMenuEntry[] => {
+      const own = { name: "", create: () => def.create() as Stmt };
+      return (def.menu ?? [own]).map(({ name, create }) => {
+        const part = (text: string) => (name === "" ? text : `${name}.${text}`);
+        const entry: BlockMenuEntry = {
+          id: name === "" ? def.key : `${def.key}.${name}`,
+          label: [{ text: blockText(def.key, part("label")) }],
+          notation: notationWithHints(create(), program),
+          help: blockText(def.key, part("help")),
+          create,
+          caret: openingCaret(create()),
+        };
+        const reason = refusedRequires(program, create(), place);
+        if (reason) entry.disabled = t(`menu.requires.${reason}`);
+        return entry;
+      });
+    });
+}
+
+/** The entries of the program's functions that a call can name, each inserting a call. */
+function callEntries(program: Program): BlockMenuEntry[] {
+  return callableFunctions(program).map((fn) => ({
+    id: `call:${fn.name}`,
+    label: functionLabel(fn),
+    help: blockText("call", "help"),
+    create: () => createCallStatement(fn),
+    caret: callText(fn).start,
+  }));
 }
 
 /**

@@ -1,5 +1,5 @@
-// The block menu's groups, order, disabled entries, search, and This program, which lists only
-// functions a call can name.
+// The block menu's groups, order, disabled entries, search, and the program's functions under Your
+// functions, which lists only functions a call can name.
 import { describe, expect, it } from "vitest";
 import { ast } from "@/blocks/testing";
 import { joinSpans } from "@/ui/chart/text";
@@ -9,12 +9,22 @@ const { v, while_, program } = ast;
 const MAIN = { parent: "main", slot: "main", index: 0 } as const;
 
 describe("block menu", () => {
-  it("groups follow the category order, each starting with its first blocks", () => {
+  it("groups follow the topics' order, each keeping its order, and an empty group is left out", () => {
     const groups = menuGroups(program([]), MAIN);
-    expect(groups.map((group) => group.title)).toEqual(["Basic", "Control", "List", "Function"]);
-    const ids = groups.map((group) => group.entries.map((entry) => entry.id));
-    expect(ids[0]?.slice(0, 2)).toEqual(["assign", "print"]);
-    expect(ids[1]?.slice(0, 4)).toEqual(["if", "each.count", "each.list", "while"]);
+    expect(groups.map((group) => group.title)).toEqual([
+      "Output",
+      "Variables",
+      "Conditions",
+      "Loops",
+      "Your functions",
+    ]);
+    expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([
+      ["print"],
+      ["assign", "swap"],
+      ["if"],
+      ["each.count", "each.list", "while", "break", "continue"],
+      ["return"],
+    ]);
   });
 
   it("only statement blocks that are not hidden are listed", () => {
@@ -37,22 +47,22 @@ describe("block menu", () => {
     expect(inside.find((e) => e.id === "continue")?.disabled).toBeUndefined();
   });
 
-  it("the program's functions follow under This program as calls", () => {
+  it("the program's functions follow return under Your functions as calls", () => {
     const p = program([], {
       functions: [{ id: "fn0000000001", name: "double", params: ["x"], body: [] }],
     });
     const groups = menuGroups(p, MAIN);
     const last = groups[groups.length - 1];
-    expect(last?.title).toBe("This program");
-    expect(last?.entries.map((entry) => [joinSpans(entry.label), entry.notation])).toEqual([
-      ["double(x)", undefined],
-    ]);
+    expect(last?.title).toBe("Your functions");
+    expect(last?.entries.map((entry) => entry.id)).toEqual(["return", "call:double"]);
+    const call = last?.entries[1];
+    expect([joinSpans(call?.label ?? []), call?.notation]).toEqual(["double(x)", undefined]);
     // The parameter is the hint of its argument, gray (`blocks.md`, Notation, Drawing).
-    expect(last?.entries[0]?.label).toContainEqual({ text: "x", hint: true });
+    expect(call?.label).toContainEqual({ text: "x", hint: true });
     // The statement's slot holds the text that a choice of the call writes (`editor.md`, Block menu).
-    const stmt = last?.entries[0]?.create();
+    const stmt = call?.create();
     expect(stmt).toMatchObject({ type: "expr", expr: { type: "call", fn: "double", args: [] } });
-    expect(last?.entries[0]?.caret).toBe("double(".length);
+    expect(call?.caret).toBe("double(".length);
   });
 
   it("a function no call can name is not offered: a word of the language, a builtin's name", () => {
@@ -66,7 +76,7 @@ describe("block menu", () => {
     const offered = menuGroups(reserved, MAIN)
       .at(-1)
       ?.entries.map((entry) => entry.id);
-    expect(offered).toEqual(["call:double"]);
+    expect(offered).toEqual(["return", "call:double"]);
   });
 
   it("an entry reads as its label followed by the notation of the block it inserts, each empty slot as its hint", () => {

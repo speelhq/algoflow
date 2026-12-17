@@ -7,7 +7,7 @@ import { defineStmt } from "./types";
 
 export const print = defineStmt<"print">({
   key: "print",
-  category: "basic",
+  category: "output",
   slots: [{ name: "args", role: "exprs", hint: "values" }],
   create: () => ({ id: createNodeId(), type: "print", args: [] }),
   *run(block, ctx) {

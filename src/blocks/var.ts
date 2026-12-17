@@ -15,7 +15,6 @@ export function createVariable(name: Name): Extract<Expr, { type: "var" }> {
 
 export const variable = defineExpr<"var">({
   key: "var",
-  category: "basic",
   slots: [{ name: "name", role: "name" }],
   // Nothing calls it: a variable is made only from its name, by `createVariable()`.
   create: () => ({ id: createNodeId(), type: "var", name: "" }),

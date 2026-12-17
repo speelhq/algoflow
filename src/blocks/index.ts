@@ -7,7 +7,6 @@ import { createEmptyDraft } from "./draft";
 
 export const index = defineExpr<"index">({
   key: "index",
-  category: "list",
   slots: [
     { name: "list", role: "expr", atom: true },
     { name: "index", role: "expr" },

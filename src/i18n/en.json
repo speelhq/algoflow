@@ -459,13 +459,13 @@
     "label": "Blocks",
     "search": "Search blocks",
     "empty": "No block matches",
-    "program": "This program",
     "category": {
-      "basic": "Basic",
-      "control": "Control",
-      "list": "List",
-      "function": "Function",
-      "dict": "Dict"
+      "output": "Output",
+      "variables": "Variables",
+      "conditions": "Conditions",
+      "loops": "Loops",
+      "lists": "Lists",
+      "functions": "Your functions"
     },
     "requires": {
       "loop": "only inside a loop",

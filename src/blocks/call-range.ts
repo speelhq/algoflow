@@ -34,7 +34,6 @@ function* rangeValues(bounds: Bounds): Generator<Value, void, void> {
 
 export const range = defineBuiltin({
   name: "range",
-  category: "basic",
   params: [{ name: "a" }, { name: "b", optional: true }, { name: "c", optional: true }],
   yields: () => "list",
   items: "number",

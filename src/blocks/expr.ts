@@ -5,7 +5,6 @@ import { createEmptyDraft } from "./draft";
 
 export const exprStmt = defineStmt<"expr">({
   key: "expr",
-  category: "basic",
   // The menu offers it only as method statements and calls.
   hidden: true,
   slots: [{ name: "expr", role: "expr", hint: "call" }],
