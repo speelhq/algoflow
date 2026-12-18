@@ -24,11 +24,11 @@ describe("unop (blocks.md)", () => {
     expect(evalExpr(not(v("xs")), { xs: [] }).data).toBe(true);
   });
 
-  it("negating a non-number → E_VALUE naming the operation and the type", () => {
+  it("negating a non-number → E_OPERAND naming the type", () => {
     const e = neg(str("a"));
     expect(evalExpr(e).done).toMatchObject({
       type: "error",
-      error: { nodeId: e.id, code: "E_VALUE", params: { op: "unop", type: "str" } },
+      error: { nodeId: e.id, code: "E_OPERAND", params: { type: "str" } },
     });
   });
 });

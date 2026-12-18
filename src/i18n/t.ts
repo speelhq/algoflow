@@ -115,15 +115,9 @@ export function blockText(key: string, part: string, params?: Record<string, str
   return t(blockKey(key, part), params);
 }
 
-/** An error's params as its message writes them: `op`, a registry key, as that block definition's label. */
-export function errorParams(params: Params): Params {
-  const { op } = params;
-  return typeof op === "string" ? { ...params, op: blockText(op, "label") } : params;
-}
-
 /** The message of a diagnostic or runtime error. */
 export function errorText(error: { code: ErrorCode; params: Params }): string {
-  return t(errorKey(error.code), errorParams(error.params));
+  return t(errorKey(error.code), error.params);
 }
 
 /** A challenge-file text (`Localized`) in the current locale, falling back to `en`. */

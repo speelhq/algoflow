@@ -57,6 +57,13 @@ function getSlotExpr(block: Stmt, slot: string): Expr {
   return value;
 }
 
+/** The name that `call` calls, as its block definition's `callee` gives it and `E_ARITY` writes it. */
+function getCalleeName(call: Expr): string {
+  const callee = getBlockDef(registryKey(call)).callee?.(call);
+  if (!callee) throw new Error(`${registryKey(call)} calls nothing`);
+  return callee.name;
+}
+
 /** A loop over values' slots that hold its values and its target (`blocks.md`, Flow). */
 function getEachSlots(block: Stmt): { values: Expr; target: Expr } {
   const flow = getBlockDef(registryKey(block)).flow;
@@ -90,7 +97,7 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
 
   /**
    * The values that `loop` takes from `values`, one at a time: a builtin's `iterate`, a list's
-   * items read live, or a text's characters; `E_VALUE` for any other value (`language.md`,
+   * items read live, or a text's characters; `E_LOOP_VALUES` for any other value (`language.md`,
    * Semantics, Loops).
    */
   function* iterate(values: Expr, loop: Stmt): Generator<Event, Iterator<Value>, void> {
@@ -99,7 +106,7 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
     const value = yield* ctx.eval(values);
     // oxlint-disable-next-line no-misused-spread -- Python takes code points, as the spread does
     if (value.t === "str") return [...value.v].map((v): Value => ({ t: "str", v })).values();
-    if (value.t !== "list") return ctx.valueError(loop, value);
+    if (value.t !== "list") return ctx.fail(loop.id, "E_LOOP_VALUES", { type: typeName(value) });
     return listItems(heap, value.ref);
   }
 
@@ -238,12 +245,11 @@ export function run(program: Program, inputs: Readonly<Record<Name, Data>>, seed
     fail(nodeId: NodeId, code: RuntimeCode, params = {}) {
       throw new RuntimeFailure(nodeId, code, params);
     },
-    // The operation is named by the block's registry key; a message writes its label.
-    valueError(block, value) {
-      return ctx.fail(block.id, "E_VALUE", { op: registryKey(block), type: typeName(value) });
+    valueError(call, value) {
+      return ctx.fail(call.id, "E_VALUE", { name: getCalleeName(call), type: typeName(value) });
     },
-    textError(block, text) {
-      return ctx.fail(block.id, "E_NUMBER_TEXT", { op: registryKey(block), text });
+    textError(call, text) {
+      return ctx.fail(call.id, "E_NUMBER_TEXT", { name: getCalleeName(call), text });
     },
     random: {
       int: (a, b) => random.int(a, b),

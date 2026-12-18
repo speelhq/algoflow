@@ -153,16 +153,16 @@ describe("Loops (language.md, Semantics)", () => {
     expect(countPasses(runAll(made.program, made.inputs).events)).toBe(3);
   });
 
-  it("values that aren't a list, a text, or a range call → E_VALUE naming the loop", () => {
+  it("values that aren't a list, a text, or a range call → E_LOOP_VALUES naming the type", () => {
     const stmt = each("x", num(5), []);
     expect(runAll(program([stmt])).done).toMatchObject({
       type: "error",
-      error: { nodeId: stmt.id, code: "E_VALUE", params: { op: "each", type: "int" } },
+      error: { nodeId: stmt.id, code: "E_LOOP_VALUES", params: { type: "int" } },
     });
     // Python takes a dict's keys; the block language refuses a dict.
     const made = createProgramWithInputs({ d: { a: 1 } }, [each("x", v("d"), [])]);
     expect(runAll(made.program, made.inputs).done).toMatchObject({
-      error: { code: "E_VALUE", params: { op: "each", type: "dict" } },
+      error: { code: "E_LOOP_VALUES", params: { type: "dict" } },
     });
   });
 

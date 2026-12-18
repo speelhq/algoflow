@@ -147,14 +147,14 @@ describe("values and the run", () => {
 });
 
 describe("the params a runtime error carries", () => {
-  it("E_VALUE and E_NUMBER_TEXT carry the registry key of the failing expression as op", () => {
-    expect(evalExpr(neg(v("xs")), { xs: [] }).done).toMatchObject({
+  it("E_VALUE and E_NUMBER_TEXT carry the name that the failing call calls", () => {
+    expect(evalExpr(call("abs", v("xs")), { xs: [] }).done).toMatchObject({
       type: "error",
-      error: { code: "E_VALUE", params: { op: "unop", type: "list" } },
+      error: { code: "E_VALUE", params: { name: "abs", type: "list" } },
     });
     expect(evalExpr(call("int", str("seven"))).done).toMatchObject({
       type: "error",
-      error: { code: "E_NUMBER_TEXT", params: { op: "call:int", text: "seven" } },
+      error: { code: "E_NUMBER_TEXT", params: { name: "int", text: "seven" } },
     });
   });
 

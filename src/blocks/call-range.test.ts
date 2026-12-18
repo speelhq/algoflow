@@ -28,7 +28,7 @@ describe("Ranges (language.md, Semantics)", () => {
     const e = call("range", float(1));
     expect(evalExpr(e).done).toMatchObject({
       type: "error",
-      error: { nodeId: e.id, code: "E_VALUE", params: { op: "call:range", type: "float" } },
+      error: { nodeId: e.id, code: "E_VALUE", params: { name: "range", type: "float" } },
     });
     expect(evalExpr(call("range", num(0), str("3"))).done).toMatchObject({
       error: { code: "E_VALUE", params: { type: "str" } },

@@ -4,7 +4,7 @@
 // them, a comparison with the values of the shown frame and of the items the step read.
 import type { WatchStep } from "@/challenges/rows";
 import { keyValue, toData } from "@/lang/data";
-import { errorKey, errorParams, t, toCodeText, type MessageKey, type Params } from "@/i18n/t";
+import { errorKey, t, toCodeText, type MessageKey, type Params } from "@/i18n/t";
 import { toFlowGraph } from "@/lang/flow";
 import type { ChartNodeId, Data, Expr, Heap, NodeId, Program } from "@/lang/types";
 import { blocksById } from "@/lang/scope";
@@ -203,7 +203,7 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
  */
 export function narrateEnd(outcome: Done, total: number): Narration {
   return outcome.type === "error"
-    ? { key: errorKey(outcome.error.code), params: errorParams(outcome.error.params) }
+    ? { key: errorKey(outcome.error.code), params: outcome.error.params }
     : { key: "run.narrate.done", params: { steps: total } };
 }
 

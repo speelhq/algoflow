@@ -19,7 +19,7 @@ describe("builtin abs (blocks.md)", () => {
     const e = call("abs", str("a"));
     expect(evalExpr(e).done).toMatchObject({
       type: "error",
-      error: { nodeId: e.id, code: "E_VALUE", params: { op: "call:abs", type: "str" } },
+      error: { nodeId: e.id, code: "E_VALUE", params: { name: "abs", type: "str" } },
     });
   });
 });

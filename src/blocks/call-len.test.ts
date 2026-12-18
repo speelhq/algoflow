@@ -27,7 +27,7 @@ describe("builtin len (blocks.md)", () => {
     const e = call("len", num(5));
     expect(evalExpr(e).done).toMatchObject({
       type: "error",
-      error: { nodeId: e.id, code: "E_VALUE", params: { op: "call:len", type: "int" } },
+      error: { nodeId: e.id, code: "E_VALUE", params: { name: "len", type: "int" } },
     });
   });
 });

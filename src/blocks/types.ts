@@ -140,10 +140,10 @@ export type RunContext = {
   store(target: Expr, value: Value, at: NodeId): Generator<Event, void, void>;
   call(fn: Name, args: Value[], nodeId: NodeId): Generator<Event, Value, void>;
   fail(nodeId: NodeId, code: RuntimeCode, params?: Record<string, string | number>): never;
-  /** `E_VALUE`: the operation of `block` does not take a value of this type. */
-  valueError(block: Stmt | Expr, value: Value): never;
-  /** `E_NUMBER_TEXT`: the operation of `block` cannot read this text as its number. */
-  textError(block: Expr, text: string): never;
+  /** `E_VALUE`: what `call` calls does not take a value of this type. */
+  valueError(call: Expr, value: Value): never;
+  /** `E_NUMBER_TEXT`: what `call` calls cannot read this text as its number. */
+  textError(call: Expr, text: string): never;
   random: { int(a: number, b: number): number };
   print(line: string): void;
 };

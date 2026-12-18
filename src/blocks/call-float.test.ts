@@ -20,11 +20,11 @@ describe("builtin float (blocks.md)", () => {
   it("non-numeric text → E_NUMBER_TEXT, none → E_VALUE", () => {
     expect(evalExpr(call("float", str("x"))).done).toMatchObject({
       type: "error",
-      error: { code: "E_NUMBER_TEXT", params: { op: "call:float", text: "x" } },
+      error: { code: "E_NUMBER_TEXT", params: { name: "float", text: "x" } },
     });
     expect(evalExpr(call("float", none())).done).toMatchObject({
       type: "error",
-      error: { code: "E_VALUE", params: { op: "call:float", type: "none" } },
+      error: { code: "E_VALUE", params: { name: "float", type: "none" } },
     });
   });
 });
