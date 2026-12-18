@@ -588,9 +588,6 @@ parse, and runtime code has the key `error.<code>` in `en.json`, and
 that key's text takes the code's params (`language.md`, Validation;
 `parser.md`; `interpreter.md`, Errors).
 
-A message writes its `op` parameter as the label of the block definition
-that `op` names (`block.<op>.label`; `interpreter.md`, Errors).
-
 A message, a `help` text, and an explanation say that a variable gets
 or has a value, never that it is created, because a variable has no
 form of its own for its first value (`blocks.md`, Notation).

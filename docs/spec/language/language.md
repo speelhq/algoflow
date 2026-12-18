@@ -490,7 +490,7 @@ emitted Python with no message.
 | Rule | Example |
 | --- | --- |
 | the check evaluates `values` once, at the visit that enters the loop | |
-| `values` that aren't a list or a text, and aren't a `range` call that the loop's values hold → `E_VALUE` | `for x in 5` |
+| `values` that aren't a list or a text, and aren't a `range` call that the loop's values hold → `E_LOOP_VALUES` | `for x in 5` |
 | a list gives `list[0]`, `list[1]`, …, and each check reads the list's length, as Python does, so changing the list inside the loop changes the passes | appending in the body adds a pass |
 | a text gives its characters in order | `for x in "ab"` gives `"a"`, then `"b"` |
 | a `range` call that the loop's values hold gives its numbers one at a time, without building a list (`interpreter.md`, Block definitions, `iterate`) | |
@@ -519,8 +519,8 @@ values, Int range), is stricter and ends in an error:
   `E_LOOP_VARIABLE_OUTSIDE` (Scope, Visibility).
 - A variable that shares its name with a loop's variable of its routine
   gives `E_DUPLICATE_NAME` (Scope, Names a definition can't take).
-- A loop over a dict gives `E_VALUE` (Loops), where Python takes its
-  keys.
+- A loop over a dict gives `E_LOOP_VALUES` (Loops), where Python takes
+  its keys.
 - A `range` of more than 1,000,000 values outside a loop's values
   gives `E_RANGE_SIZE` (Ranges).
 

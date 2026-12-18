@@ -276,8 +276,10 @@ lists the codes, what raises each, and its params:
 | `E_KEY`        | a missing dict key (same)                         | `key`                     |
 | `E_ATTRIBUTE`  | a missing attribute (`language.md`, Semantics, Objects) | `cls`, `attr`       |
 | `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
-| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, `range`, or unary `-` of a value of a type it doesn't take, and a loop's values that it can't take (`language.md`, Semantics, Loops) | `op`, `type` |
-| `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `op`, `text`     |
+| `E_OPERAND`    | unary `-` of a value that isn't a number          | `type`                    |
+| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, or `range` of a value of a type it doesn't take | `name`, `type` |
+| `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `name`, `text`   |
+| `E_LOOP_VALUES`| a loop's values that it can't take (`language.md`, Semantics, Loops) | `type` |
 | `E_EMPTY_RANGE`| `randint(a, b)` with `a > b`                      | `a`, `b`                  |
 | `E_RANGE_STEP` | `range` with a step of 0 (`language.md`, Semantics, Ranges) |               |
 | `E_DIV_ZERO`   | division or modulo by zero; zero to a negative power | |
@@ -291,11 +293,17 @@ The params hold:
 
 - `left` and `right`, of `E_TYPE`: the type names of the two operands,
   `int`, `float`, `str`, `bool`, `none`, `list`, `dict`, or the class name
-- `op`, of `E_VALUE` and `E_NUMBER_TEXT`: the registry key of the failing
-  block (`registryKey`)
-- `type`, of `E_VALUE`: the type name of the value
+- `name`, of `E_VALUE` and `E_NUMBER_TEXT`: the failing call's `callee`
+  name, such as `abs` (`blocks.md`, The block definition)
+- `type`, of `E_OPERAND`, `E_VALUE`, and `E_LOOP_VALUES`: the type name of
+  the value
 - `count`, of `E_RANGE_SIZE`: the number of values that the `range`
   would give
+
+Writing the call's label as `name` was rejected, because a label is
+worded to stand beside the call's form in a row of the value list
+(`blocks.md`, Value list entries), not to be a message's subject. For
+example: `As whole number cannot read the text "4.2"`.
 
 A `bool` isn't a number for arithmetic, ordering, a list index, or `sum`,
 because no program of the block language needs Python's reading of
@@ -306,8 +314,9 @@ two operand types, which fits an operator but names neither the
 operation nor the fault. For example, for `abs("x")` an `E_TYPE` message
 would read `abs and str …`.
 
-A message writes `op` as the block definition's label, so the message
-follows the locale, and no block definition spells a message key.
+`E_LOOP_VALUES` and `E_OPERAND` are codes of their own, not `E_VALUE`,
+because neither a loop nor unary `-` has a `callee` name for the message
+to write.
 
 
 ## Block definitions
@@ -331,8 +340,8 @@ export type RunContext = {
   store(target: Expr, value: Value, at: NodeId): Generator<Event, void, void>; // locate, save, its `write`
   call(fn: Name, args: Value[], nodeId: NodeId): Generator<Event, Value, void>;
   fail(nodeId: NodeId, code: RuntimeCode, params?: Record<string, string | number>): never;
-  valueError(block: Expr, value: Value): never; // E_VALUE (Errors)
-  textError(block: Expr, text: string): never;  // E_NUMBER_TEXT (Errors)
+  valueError(call: Expr, value: Value): never; // E_VALUE (Errors)
+  textError(call: Expr, text: string): never;  // E_NUMBER_TEXT (Errors)
   random: { int(a: number, b: number): number };
   print(line: string): void;
 };
