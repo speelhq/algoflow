@@ -48,12 +48,18 @@ describe("t", () => {
     expect(interpolate("{toString} {constructor}", {})).toBe("{toString} {constructor}");
   });
 
-  it("a message writes its op parameter as the label of that block", () => {
-    expect(errorText({ code: "E_VALUE", params: { op: "call:abs", type: "str" } })).toBe(
-      "Absolute value cannot be used on str",
+  it("a message writes each param as the error holds it", () => {
+    expect(errorText({ code: "E_VALUE", params: { name: "abs", type: "str" } })).toBe(
+      "abs cannot be used on str",
     );
-    expect(errorText({ code: "E_NUMBER_TEXT", params: { op: "call:int", text: "4.2" } })).toBe(
-      'As whole number cannot read the text "4.2"',
+    expect(errorText({ code: "E_NUMBER_TEXT", params: { name: "int", text: "4.2" } })).toBe(
+      'int cannot read the text "4.2"',
+    );
+    expect(errorText({ code: "E_OPERAND", params: { type: "str" } })).toBe(
+      "str cannot be used in this operation",
+    );
+    expect(errorText({ code: "E_LOOP_VALUES", params: { type: "int" } })).toBe(
+      "A for loop can go through a list, a text, or a range, not int",
     );
     expect(errorText({ code: "E_EMPTY_RANGE", params: { a: 5, b: 1 } })).toBe(
       "There is no whole number from 5 to 1",

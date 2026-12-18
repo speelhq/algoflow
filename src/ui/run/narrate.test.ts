@@ -231,9 +231,9 @@ describe("narrate", () => {
     expect(say(narrateEnd({ type: "error", error, events: 8 }, 9))).toBe(
       "Item 5 does not exist (length 3)",
     );
-    const value = { nodeId: "x", code: "E_VALUE" as const, params: { op: "unop", type: "str" } };
+    const value = { nodeId: "x", code: "E_VALUE" as const, params: { name: "abs", type: "str" } };
     expect(say(narrateEnd({ type: "error", error: value, events: 2 }, 3))).toBe(
-      "Negate cannot be used on str",
+      "abs cannot be used on str",
     );
     expect(say(narrateDifference({ step: 4, line: 1 }))).toBe("This printed line 1");
     expect(say(narrateDifference({ step: 9 }))).toBe("The run ended here");

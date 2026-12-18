@@ -55,7 +55,7 @@ describe("builtin sum (blocks.md)", () => {
     const e = call("sum", num(5));
     expect(evalExpr(e).done).toMatchObject({
       type: "error",
-      error: { nodeId: e.id, code: "E_VALUE", params: { op: "call:sum", type: "int" } },
+      error: { nodeId: e.id, code: "E_VALUE", params: { name: "sum", type: "int" } },
     });
   });
 });

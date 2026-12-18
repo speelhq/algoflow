@@ -20,11 +20,11 @@ describe("builtin int (blocks.md)", () => {
   it("non-integer text → E_NUMBER_TEXT, none → E_VALUE", () => {
     expect(evalExpr(call("int", str("4.2"))).done).toMatchObject({
       type: "error",
-      error: { code: "E_NUMBER_TEXT", params: { op: "call:int", text: "4.2" } },
+      error: { code: "E_NUMBER_TEXT", params: { name: "int", text: "4.2" } },
     });
     expect(evalExpr(call("int", none())).done).toMatchObject({
       type: "error",
-      error: { code: "E_VALUE", params: { op: "call:int", type: "none" } },
+      error: { code: "E_VALUE", params: { name: "int", type: "none" } },
     });
   });
 });
