@@ -70,6 +70,9 @@ An entry of the program's own function reads as its call alone, each
 parameter written as its hint, as the value list's `Your functions`
 writes it (Value list). For example: `greet(name)`.
 
+An entry of a statement that declares no line reads as its notation
+(`blocks.md`, Statements). For example: `break`.
+
 `New function…` and `Modules ▸` read as their names alone, because
 neither inserts a block: `New function…` prompts for a name, creates the
 function, and inserts a call to it, and `Modules ▸` opens one group per
