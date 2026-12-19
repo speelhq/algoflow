@@ -164,6 +164,9 @@ line. A width in px was rejected, because the editor's text, fields, and
 padding are sized in rem, and a px width would break the line again when
 a learner enlarges the browser's font size.
 
+On a canvas narrower than 32 rem and its margins, the editor is as wide
+as the canvas less its margins.
+
 While a value list is shown (Value list), the editor and its parts keep
 fixed heights:
 
