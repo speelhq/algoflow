@@ -122,5 +122,22 @@ export function menuBlockDefs(category: Category): BlockDef[] {
 export { createAssignment } from "./assign";
 export { createDraft, createEmptyDraft } from "./draft";
 export { createVariable } from "./var";
-export { builtinKey, findBuiltinName, isLoopDef, isNamedSlot, methodKey } from "./types";
-export type { EmitContext, BlockDef, NamedSlot, Param, PyLine, RunContext, Slot } from "./types";
+export {
+  builtinKey,
+  expectedArgs,
+  findBuiltinName,
+  isLoopDef,
+  isNamedSlot,
+  methodKey,
+  notationTokens,
+} from "./types";
+export type {
+  EmitContext,
+  BlockDef,
+  NamedSlot,
+  NotationToken,
+  Param,
+  PyLine,
+  RunContext,
+  Slot,
+} from "./types";

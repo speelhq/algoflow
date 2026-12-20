@@ -138,23 +138,47 @@ describe("migrate", () => {
   it("rejects a draft that an expression holds, or one beside other items", () => {
     const inside = asStored(program([assign("x", bin("+", num(1), ast.draft("2 *")))]));
     expect(() => migrate(inside)).toThrow(
-      /^main\[0\]\.value\.right: expected a draft only as a statement's slot/,
+      /^main\[0\]\.value\.right: expected a draft only where a field edits one text/,
     );
     const empty = asStored(program([assign("x", bin("+", num(1), ast.empty()))]));
     expect(() => migrate(empty)).toThrow(
-      /^main\[0\]\.value\.right: expected a draft only as a statement's slot/,
+      /^main\[0\]\.value\.right: expected a draft only where a field edits one text/,
     );
     const argument = asStored(program([print(ast.call("abs", ast.empty()))]));
     expect(() => migrate(argument)).toThrow(
-      /^main\[0\]\.args\[0\]\.args\[0\]: expected a draft only as a statement's slot/,
+      /^main\[0\]\.args\[0\]\.args\[0\]: expected a draft only where a field edits one text/,
     );
     const beside = asStored(program([print(num(1), ast.draft("x y"))]));
     expect(() => migrate(beside)).toThrow(
-      /^main\[0\]\.args\[1\]: expected a draft only as a statement's slot/,
+      /^main\[0\]\.args\[1\]: expected a draft only where a field edits one text/,
     );
     const emptyBeside = asStored(program([print(num(1), ast.empty())]));
     expect(() => migrate(emptyBeside)).toThrow(
-      /^main\[0\]\.args\[1\]: expected a draft only as a statement's slot/,
+      /^main\[0\]\.args\[1\]: expected a draft only where a field edits one text/,
+    );
+  });
+
+  it("keeps a draft in the receiver or an argument of the method whose lines a statement shows, reading one whose text parses", () => {
+    const shown = asStored(
+      program([ast.exprStmt(ast.method(ast.empty(), "insert", ast.draft("1 +"), ast.draft("x")))]),
+    );
+    const read = migrate(shown).main[0] as Record<string, unknown>;
+    expect(read.expr).toMatchObject({
+      type: "method",
+      obj: { type: "draft", text: "" },
+      args: [
+        { type: "draft", text: "1 +" },
+        { type: "var", name: "x" },
+      ],
+    });
+  });
+
+  it("rejects a draft in a method that passes another number of arguments, whose lines no statement shows", () => {
+    const unfit = asStored(
+      program([ast.exprStmt(ast.method(ast.v("nums"), "insert", ast.empty()))]),
+    );
+    expect(() => migrate(unfit)).toThrow(
+      /^main\[0\]\.expr\.args\[0\]: expected a draft only where a field edits one text/,
     );
   });
 

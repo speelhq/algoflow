@@ -1,13 +1,18 @@
-// The traversal by slots: a statement's drafts, an argument by its parameter, a diamond's
-// condition, the statements inside each compound statement, and a routine's statements.
+// The traversal by slots: the block whose lines a statement shows and its parts, a statement's
+// drafts, an argument by its parameter, a diamond's condition, the statements inside each compound
+// statement, and a routine's statements.
 import { describe, expect, it } from "vitest";
 import { ast, createTestId } from "@/blocks/testing";
+import type { Stmt } from "./types";
 import {
   findCondition,
   conditionOperands,
   diamondExprs,
   allExprs,
-  draftSlots,
+  labeledBlock,
+  shownBlock,
+  stmtDrafts,
+  stmtParts,
   draftText,
   findRoutineDef,
   getRoutineDef,
@@ -16,20 +21,86 @@ import {
 } from "./walk";
 
 const { assign, num, bin, v, if_, each, range, while_, print, call, empty, draft, program } = ast;
+const { exprStmt, method } = ast;
 
-describe("draftSlots", () => {
-  it("lists the drafts in a statement's slots, with their slots and their texts", () => {
+/** A draft's part as a name, a role, and the draft's text. */
+const draftsOf = (stmt: Stmt) =>
+  stmtDrafts(stmt).map(({ part, expr, text }) => ({
+    name: part.name,
+    role: part.role,
+    expr,
+    text,
+  }));
+
+describe("stmtDrafts", () => {
+  it("lists the drafts in a statement's slots, with their parts and their texts", () => {
     const variable = empty();
     const loop = ast.eachTo(variable, range(v("n")), []);
     const item = empty();
     const typed = draft("abs(");
     const shown = print(num(1), item, typed);
-    expect(draftSlots(loop)).toEqual([{ slot: "var", role: "target", expr: variable, text: "" }]);
-    expect(draftSlots(shown)).toEqual([
-      { slot: "args", role: "exprs", index: 1, expr: item, text: "" },
-      { slot: "args", role: "exprs", index: 2, expr: typed, text: "abs(" },
+    expect(draftsOf(loop)).toEqual([{ name: "var", role: "target", expr: variable, text: "" }]);
+    expect(draftsOf(shown)).toEqual([
+      { name: "args", role: "exprs", expr: item, text: "" },
+      { name: "args", role: "exprs", expr: typed, text: "abs(" },
     ]);
-    expect(draftSlots(assign("x", bin("+", v("n"), num(1))))).toEqual([]);
+    expect(draftsOf(assign("x", bin("+", v("n"), num(1))))).toEqual([]);
+  });
+
+  it("lists the drafts in the receiver and the arguments of the method whose lines a statement shows", () => {
+    const list = empty();
+    const position = draft("1 +");
+    const stmt = exprStmt(method(list, "insert", position, num(5)));
+    expect(draftsOf(stmt)).toEqual([
+      { name: "obj", role: "expr", expr: list, text: "" },
+      { name: "position", role: "expr", expr: position, text: "1 +" },
+    ]);
+  });
+});
+
+describe("shownBlock and stmtParts (blocks.md, Methods)", () => {
+  it("a statement shows the method in its wrapped slot when the method declares lines and its arguments fit", () => {
+    const append = method(v("nums"), "append", num(5));
+    const stmt = exprStmt(append);
+    expect(shownBlock(stmt)).toBe(append);
+    expect(stmtParts(stmt).map((part) => [part.name, part.holder, part.role, part.index])).toEqual([
+      ["obj", append, "expr", undefined],
+      ["value", append, "expr", 0],
+    ]);
+  });
+
+  it("a statement shows its own line for a call, and for a method passed another number of arguments", () => {
+    for (const wrapped of [
+      call("greet"),
+      method(v("nums"), "insert", num(5)),
+      method(v("nums"), "append", num(1), num(2)),
+      empty(),
+    ]) {
+      const stmt = exprStmt(wrapped);
+      expect(shownBlock(stmt)).toBe(stmt);
+      expect(stmtParts(stmt).map((part) => part.name)).toEqual(["expr"]);
+    }
+  });
+
+  it("a statement's own slots are its parts, a loop's variable included", () => {
+    const loop = each("i", range(v("n")), []);
+    expect(stmtParts(loop).map((part) => [part.name, part.role])).toEqual([
+      ["var", "target"],
+      ["values", "expr"],
+    ]);
+  });
+});
+
+describe("labeledBlock (blocks.md, Methods)", () => {
+  it("is the call that a statement's wrapped slot holds, else the statement", () => {
+    const append = method(v("nums"), "append", num(5));
+    expect(labeledBlock(exprStmt(append))).toBe(append);
+    const greet = call("greet");
+    expect(labeledBlock(exprStmt(greet))).toBe(greet);
+    const cleared = exprStmt(empty());
+    expect(labeledBlock(cleared)).toBe(cleared);
+    const sum = exprStmt(bin("+", v("a"), num(1)));
+    expect(labeledBlock(sum)).toBe(sum);
   });
 });
 

@@ -12,6 +12,8 @@ import {
   fieldText,
   parseFieldValue,
   findFieldValue,
+  isSameField,
+  stmtFields,
   type Field,
   type FieldValue,
 } from "./fields";
@@ -113,10 +115,15 @@ export function enterField(stmt: Stmt, field: Field | null, how: Entry): Session
   });
 }
 
-/** The session over `stmt` as it is now: a value changed elsewhere (an undo) reopens the line. */
+/**
+ * The session over `stmt` as it is now: a value changed elsewhere (an undo) reopens the line, and
+ * a field that the lines no longer have, because an edit, an undo, or a redo changed the lines
+ * the statement shows, leaves no field with the keyboard (`editor.md`, Block editor).
+ */
 export function followStatement(session: Session, stmt: Stmt): Session {
   const { focus, fieldValue } = session;
   if (!focus) return session;
+  if (!stmtFields(stmt).some((field) => isSameField(field, focus))) return NO_FIELD;
   const value = findFieldValue(stmt, focus) ?? null;
   if (isSameValue(value, fieldValue)) return session;
   const text = fieldText(value);

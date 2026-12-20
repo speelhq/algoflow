@@ -391,11 +391,20 @@
     },
     "method:append": {
       "label": "Add an item at the end",
-      "help": "Adds an item after the last one, so the list holds one more. Example: adding 2 to [4, 9] makes [4, 9, 2]."
+      "help": "Adds an item after the last one, so the list holds one more. Example: adding 2 to [4, 9] makes [4, 9, 2].",
+      "slot": {
+        "obj": "list",
+        "value": "value"
+      }
     },
     "method:insert": {
       "label": "Add an item at a position",
-      "help": "Adds an item before the one at the position, and the items after it move one place on. Positions start at 0, and -1 is the last item. Example: adding 7 at 1 makes [4, 9] into [4, 7, 9]."
+      "help": "Adds an item before the one at the position, and the items after it move one place on. Positions start at 0, and -1 is the last item. Example: adding 7 at 1 makes [4, 9] into [4, 7, 9].",
+      "slot": {
+        "obj": "list",
+        "position": "position",
+        "value": "value"
+      }
     },
     "call:len": {
       "label": "Number of items",

@@ -17,7 +17,10 @@ export function panelTabs(challenge: boolean): readonly [PanelTab, ...PanelTab[]
 export type EditorState = {
   tab: PanelTab;
   selectedId: NodeId | null;
-  /** The slot the editor opens focused on: the one clicked on the chart node. */
+  /**
+   * The slot the editor opens focused on: the one clicked on the chart node, an argument of the
+   * method whose lines a statement shows named by its parameter (`NotationSpan`).
+   */
   slot: string | null;
   /**
    * In a block that the block menu has just inserted, where the caret goes in the field it opens

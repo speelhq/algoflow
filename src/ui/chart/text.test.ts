@@ -20,9 +20,10 @@ import {
   holdsDraft,
   notationSpans,
   notationText,
-  notationTokens,
+  templateWithHints,
   valueText,
 } from "./text";
+import { notationTokens } from "@/blocks/registry";
 
 const {
   assign,
@@ -221,6 +222,27 @@ describe("notation", () => {
     // A print with no value draws nothing for its values (`editor.md`, Value line, Empty slots).
     expect(slotSpans(print(), "args", P)).toEqual([]);
     expect(notationText(print(), P)).toBe("print()");
+  });
+
+  it("writes a statement that holds a fitting method as the method, each span naming its part (blocks.md, Methods)", () => {
+    const insert = ast.exprStmt(ast.method(v("nums"), "insert", empty(), num(7)));
+    expect(notationSpans(insert, P)).toEqual([
+      { text: "nums", variable: true, slot: "obj" },
+      { text: ".insert(" },
+      { text: "position", hint: true, slot: "position" },
+      { text: ", " },
+      { text: "7", slot: "value" },
+      { text: ")" },
+    ]);
+    // An empty method, as the block menu inserts it, writes each part as its hint.
+    const fresh = ast.exprStmt(ast.method(empty(), "insert", empty(), empty()));
+    expect(joinSpans(templateWithHints("{obj}.insert({position}, {value})", fresh, P))).toBe(
+      "list.insert(position, value)",
+    );
+    // A method whose arguments don't fit is written in the statement's own slot, which a click
+    // opens. How its arguments are written waits on #464.
+    const short = ast.exprStmt(ast.method(v("nums"), "insert", num(5)));
+    expect(notationSpans(short, P).every((span) => span.slot === "expr")).toBe(true);
   });
 
   it("writes an argument of a call of the program's function as its parameter's name, any other slot of an expression as value", () => {

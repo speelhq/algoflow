@@ -63,12 +63,13 @@ describe("registry", () => {
     expect(new Set(roles)).toEqual(new Set(["literal", "operator", "name"]));
   });
 
-  it("every expression slot of a statement declares a hint, and no slot of an expression does", () => {
+  it("every expression slot of a statement, and a statement method's receiver, declares a hint, and no other slot of an expression does", () => {
     for (const def of BLOCK_DEFS.values()) {
       for (const slot of def.slots) {
         if (slot.role !== "expr" && slot.role !== "target" && slot.role !== "exprs") continue;
         const hint = slot.hint ?? "";
-        if (def.shape === "stmt") expect(hint, `${def.key}.${slot.name}`).not.toBe("");
+        const receiver = def.statement === true && slot.name === "obj";
+        if (def.shape === "stmt" || receiver) expect(hint, `${def.key}.${slot.name}`).not.toBe("");
         else expect(slot.hint, `${def.key}.${slot.name}`).toBeUndefined();
       }
     }
@@ -125,6 +126,18 @@ describe("registry", () => {
     }
   });
 
+  it("a statement method's receiver and each parameter have their names, as its fields (blocks.md, Catalog keys)", () => {
+    for (const def of BLOCK_DEFS.values()) {
+      const named = [...keys].filter((key) => key.startsWith(`block.${def.key}.slot.`));
+      const fields = def.statement
+        ? ["obj", ...(def.params ?? []).map((param) => param.name)]
+        : undefined;
+      if (fields)
+        expect(named, def.key).toEqual(fields.map((name) => `block.${def.key}.slot.${name}`));
+      else if (def.shape === "expr") expect(named, def.key).toEqual([]);
+    }
+  });
+
   it("each expr slot of a block definition with a precedence declares its side", () => {
     for (const def of BLOCK_DEFS.values()) {
       if (def.shape !== "expr" || !def.precedence) continue;
@@ -159,22 +172,30 @@ describe("registry", () => {
       "expr | {expr}",
       "return | return {value}",
       "swap | {a} ↔ {b}",
+      "method:append | {obj}.append({value})",
+      "method:insert | {obj}.insert({position}, {value})",
     ]);
   });
 
-  it("only a statement declares lines, no line has a catalog key, and each field is in one line", () => {
+  it("only a statement and a statement method declare lines, no line has a catalog key, and each field is in one line", () => {
     expect([...keys].filter((key) => /^block\.[^.]+\.line\./.test(key))).toEqual([]);
     for (const def of BLOCK_DEFS.values()) {
-      expect(def.lines !== undefined, def.key).toBe(def.shape === "stmt");
+      expect(def.lines !== undefined, def.key).toBe(def.shape === "stmt" || def.statement === true);
       const placeholders = (def.lines ?? []).flatMap((line) =>
         [...line.matchAll(/\{(\w+)\}/g)].map((match) => match[1]),
       );
+      const times = (name: string) => placeholders.filter((each) => each === name).length;
       for (const slot of def.slots) {
         const edited = slot.role === "expr" || slot.role === "target" || slot.role === "exprs";
-        const times = placeholders.filter((name) => name === slot.name).length;
         // A loop's variable that the application names is drawn as text, in no field.
         if (def.shape === "stmt" && edited && !isNamedSlot(slot))
-          expect(times, `${def.key}.${slot.name}`).toBe(1);
+          expect(times(slot.name), `${def.key}.${slot.name}`).toBe(1);
+      }
+      // A method's line has its receiver and each parameter, and not the slot of its arguments.
+      if (def.statement) {
+        const parts = ["obj", ...(def.params ?? []).map((param) => param.name)];
+        for (const name of parts) expect(times(name), `${def.key}.${name}`).toBe(1);
+        expect(placeholders, def.key).toHaveLength(parts.length);
       }
     }
   });

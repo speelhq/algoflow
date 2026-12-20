@@ -27,7 +27,7 @@ import {
   type PlaceContext,
   type StatementScope,
 } from "./scope";
-import { bodyRegions, draftSlots, programIds, stmtExprs, findVariableName } from "./walk";
+import { bodyRegions, programIds, stmtDrafts, stmtExprs, findVariableName } from "./walk";
 
 export function isValidName(name: string): boolean {
   return NAME_PATTERN.test(name) && !RESERVED.has(name);
@@ -226,16 +226,16 @@ class Collector {
 
   /**
    * Every draft of a statement, at the draft's own node (`language.md`, Expressions, Drafts): one
-   * with no text as an empty slot, one whose text doesn't parse as its slot's values by the
-   * parser's error, and one in a target slot whose text parses as no target.
+   * with no text as an empty slot, one whose text doesn't parse as its part's value by the parser's
+   * error, and one in a target slot whose text parses as no target.
    */
   private drafts(stmt: Stmt): void {
-    for (const { role, expr: draft, text } of draftSlots(stmt)) {
+    for (const { part, expr: draft, text } of stmtDrafts(stmt)) {
       if (text === "") {
         this.report(draft.id, "E_EMPTY_SLOT");
         continue;
       }
-      const read = parseSlotText(role, text);
+      const read = parseSlotText(part.role, text);
       if (!("error" in read)) continue;
       const { error } = read;
       if (error === "E_NOT_TARGET") this.report(draft.id, error);

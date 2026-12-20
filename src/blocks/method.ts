@@ -13,6 +13,7 @@ import {
   type BlockDef,
   type Param,
   type RunContext,
+  type Slot,
 } from "./types";
 import { createEmptyDraft } from "./draft";
 
@@ -23,6 +24,11 @@ export type MethodDef = {
   /** The kind of value the method is called on: a list or a dict, which the run holds on its heap. */
   on: "list" | "dict";
   params: Param[];
+  /**
+   * The block menu also lists it as a statement, which the block editor writes in its line, its
+   * receiver a field that offers the variables of its kind (`blocks.md`, Methods; Editor lines).
+   */
+  statement?: true;
   /** Its effect and value, given the receiver's heap entry and the arguments' values. */
   evaluate(
     receiver: HeapId,
@@ -32,14 +38,21 @@ export type MethodDef = {
   ): Generator<Event, Value, void>;
 };
 
+/** The line of a method that declares `statement`: its receiver and every parameter as fields. */
+const methodLine = (def: MethodDef) =>
+  `{obj}.${def.name}(${def.params.map((param) => `{${param.name}}`).join(", ")})`;
+
 export function defineMethod(def: MethodDef): BlockDef {
+  // A statement's receiver declares the kind that the method is on, and its hint is the same word
+  // (`blocks.md`, Slots).
+  const obj: Slot = def.statement
+    ? { name: "obj", role: "expr", atom: true, kind: def.on, hint: def.on }
+    : { name: "obj", role: "expr", atom: true };
   return defineExpr<"method">({
     key: methodKey(def.name),
-    slots: [
-      { name: "obj", role: "expr", atom: true },
-      { name: "args", role: "exprs" },
-    ],
+    slots: [obj, { name: "args", role: "exprs" }],
     params: def.params,
+    ...(def.statement ? { statement: true, lines: [methodLine(def)] } : {}),
     callee: (block) => ({
       name: def.name,
       argc: block.type === "method" ? block.args.length : 0,

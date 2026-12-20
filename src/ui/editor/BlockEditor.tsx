@@ -16,12 +16,13 @@ import {
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { findChallenge } from "@/challenges";
 import { blockText, t } from "@/i18n/t";
-import { duplicateStmt, removeExpr, removeStmt, setExpr } from "@/lang/edit";
+import { duplicateStmt, removeStmt } from "@/lang/edit";
 import { kindsAt } from "@/lang/kinds";
 import { blocksById, findVisibleNames, getHoldingRoutine } from "@/lang/scope";
 import type { NodeId, Program, Stmt } from "@/lang/types";
+import { labeledBlock } from "@/lang/walk";
 import { cn } from "@/lib/utils";
-import { getBlockDef, registryKey } from "@/blocks/registry";
+import { registryKey } from "@/blocks/registry";
 import { useEditor } from "@/store/editor";
 import { useProgram } from "@/store/program";
 import { slotSpans } from "@/ui/chart/text";
@@ -51,6 +52,7 @@ import {
   startField,
   targetSlot,
   findFieldValue,
+  writeField,
   type Field,
   type FieldValue,
 } from "./fields";
@@ -99,7 +101,6 @@ function Body(props: {
   editor: HTMLElement | null;
 }) {
   const { stmt, program, initial, editor } = props;
-  const def = getBlockDef(registryKey(stmt));
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const typing = useEditor((s) => s.typing);
   const setTyping = useEditor((s) => s.setTyping);
@@ -121,7 +122,7 @@ function Body(props: {
 
   // The focused field takes the keyboard once it is drawn.
   useEffect(() => {
-    if (focus && !isSameField(focus, focused)) elements.current.get(focus.slot)?.focus();
+    if (focus && !isSameField(focus, focused)) elements.current.get(focus.name)?.focus();
   }, [focus, focused]);
 
   // Where the keyboard goes in the editor. Anywhere but a field, no field has it, so the value list
@@ -151,10 +152,14 @@ function Body(props: {
   }, [editor]);
 
   // While no field has it, the keyboard stays in the editor: the editor itself takes it when the
-  // editor opens on no field, and when the field that had it goes (`editor.md`, Block editor).
+  // editor opens on no field, and when an edit, an undo, or a redo takes the field that had it away
+  // (`editor.md`, Block editor). Then no field has the keyboard, which a field that goes doesn't
+  // report as it leaves.
   useEffect(() => {
-    if (editor && focus === null && !editor.contains(document.activeElement)) editor.focus();
-  }, [editor, focus]);
+    if (!editor || focus !== null || editor.contains(document.activeElement)) return;
+    setTyping(null);
+    editor.focus();
+  }, [editor, focus, setTyping]);
 
   const routine = getHoldingRoutine(program, stmt.id);
   const kinds = useMemo(() => kindsAt(program, stmt.id), [program, stmt.id]);
@@ -199,13 +204,7 @@ function Body(props: {
   /** Writes a transition's values into the program and keeps the session it leaves. */
   const applyTransition = (transition: Transition): Session => {
     for (const { field, value } of transition.edits) {
-      applyTyped(
-        (p) =>
-          value === null
-            ? removeExpr(p, stmt.id, field.slot)
-            : setExpr(p, stmt.id, field.slot, value),
-        `${stmt.id}:${field.slot}`,
-      );
+      applyTyped((p) => writeField(p, stmt.id, field, value), `${stmt.id}:${field.name}`);
     }
     setSession(transition.session);
     return transition.session;
@@ -257,7 +256,7 @@ function Body(props: {
   };
 
   const register = (field: Field) => (element: HTMLElement | null) => {
-    elements.current.set(field.slot, element);
+    elements.current.set(field.name, element);
   };
 
   const lineWidget = (field: Field, value: FieldValue | null): ReactNode => {
@@ -266,7 +265,7 @@ function Body(props: {
     const led = draftError !== undefined && fieldDraft(value)?.id === draftError.draft;
     return (
       <ValueLine
-        key={field.slot}
+        key={field.name}
         ref={register(field)}
         text={text}
         selection={shown}
@@ -294,7 +293,7 @@ function Body(props: {
   // ------------------------------------------------------------ the lines
 
   const widget = (name: string): ReactNode => {
-    const field = fields.find((each) => each.slot === name);
+    const field = fields.find((each) => each.name === name);
     return field ? lineWidget(field, findFieldValue(stmt, field) ?? null) : null;
   };
 
@@ -353,9 +352,11 @@ function Body(props: {
     );
   }
   if (onEditor) explanation ??= explainEditor();
+  // The label and the help that the statement shows (`blocks.md`, Methods).
+  const labeled = registryKey(labeledBlock(stmt));
   explanation ??= {
-    name: [{ text: blockText(def.key, "label") }],
-    spans: helpSpans(blockText(def.key, "help")),
+    name: [{ text: blockText(labeled, "label") }],
+    spans: helpSpans(blockText(labeled, "help")),
   };
 
   return (

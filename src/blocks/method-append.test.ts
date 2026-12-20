@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emit, unparse } from "@/python/emit";
 import type { Data, Stmt } from "@/lang/types";
-import { ast, runAll, varData, createProgramWithInputs } from "./testing";
-import { blockNotation } from "./registry";
+import { ast, hints, runAll, varData, createProgramWithInputs } from "./testing";
+import { blockNotation, getBlockDef } from "./registry";
 
 const { bin, exprStmt, item, method, num, v, program } = ast;
 const runWith = (values: Record<string, Data>, main: Stmt[]) => {
@@ -62,6 +62,11 @@ describe("append, Semantics (language.md, Lists)", () => {
 });
 
 describe("notation (blocks.md, Notation)", () => {
+  it("writes its line, its receiver's hint the kind it is on (blocks.md, Editor lines; Slots)", () => {
+    expect(getBlockDef("method:append").lines).toEqual(["{obj}.append({value})"]);
+    expect(hints("method:append")).toEqual(["list", undefined]);
+  });
+
   it("writes the notation of its table", () => {
     expect(blockNotation(method(v("nums"), "append", num(5)))).toBe("{obj}.append({value})");
   });

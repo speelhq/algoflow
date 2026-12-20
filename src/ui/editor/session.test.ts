@@ -1,7 +1,7 @@
 // The field that takes the keyboard and how it opens; each change of the text writes the value
 // it parses as, or a draft; the keys a value line acts on.
 import { describe, expect, it } from "vitest";
-import type { Kind } from "@/lang/types";
+import type { Expr, Kind } from "@/lang/types";
 import { ast } from "@/blocks/testing";
 import { allEntries } from "./entries";
 import { stmtFields, startField, type Field } from "./fields";
@@ -16,14 +16,15 @@ import {
   shownHighlight,
   stepHighlight,
   valueKey,
+  NO_FIELD,
   type Session,
 } from "./session";
 
 const { assign, assignTo, print, num, str, bin, v, empty, draft, item } = ast;
 
-const value: Field = { slot: "value", role: "expr" };
-const target: Field = { slot: "target", role: "target" };
-const args: Field = { slot: "args", role: "exprs" };
+const value: Field = { name: "value", role: "expr" };
+const target: Field = { name: "target", role: "target" };
+const args: Field = { name: "args", role: "exprs" };
 
 const ctx: LineContext = {
   variables: ["x", "total", "nums"],
@@ -122,7 +123,7 @@ describe("changing the text (editor.md, Value line)", () => {
   });
 
   it("takes an optional slot's value out when its field has no text, and opens it with none", () => {
-    const optional: Field = { slot: "value", role: "expr", optional: true };
+    const optional: Field = { name: "value", role: "expr", optional: true };
     const open = openSession(ast.ret(num(1)), optional, null);
     const cleared = typeText(open, "");
     expect(cleared.edits).toEqual([{ field: optional, value: null }]);
@@ -162,6 +163,21 @@ describe("changing the text (editor.md, Value line)", () => {
     const undone = followStatement(open, assign("total", num(25)));
     expect(undone.line).toEqual({ text: "25", start: 2, end: 2 });
     expect(selectText(open, 1, 1).line).toEqual({ text: "1", start: 1, end: 1 });
+  });
+
+  it("leaves every field once the lines no longer have the focused one (editor.md, Block editor)", () => {
+    // Typing a fitting `append` into a call's line shows the method's line, which has no `expr`.
+    const call: Field = { name: "expr", role: "expr" };
+    const stmt = ast.exprStmt(draft("nums.append(5"));
+    const open = openSession(stmt, call, null);
+    const typed = typeText(open, "nums.append(5)");
+    const written = ast.exprStmt(typed.edits[0]?.value as Expr);
+    expect(stmtFields(written).map((field) => field.name)).toEqual(["obj", "value"]);
+    expect(followStatement(typed.session, written)).toEqual(NO_FIELD);
+    // An undo back to the method's line leaves its field the same way.
+    const method = ast.exprStmt(ast.method(v("nums"), "append", num(5)));
+    const onValue = openSession(method, { name: "value", role: "expr" }, null);
+    expect(followStatement(onValue, stmt)).toEqual(NO_FIELD);
   });
 });
 

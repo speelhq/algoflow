@@ -56,10 +56,29 @@ export function expectedArgs(params: readonly Param[], got: number): number | un
   return undefined;
 }
 
+/** A token of a notation or a template: its own text, or a placeholder naming a slot or a param. */
+export type NotationToken = { text: string } | { placeholder: string };
+
+/**
+ * A notation or a template as its own text and its placeholders in reading order: the one
+ * reading of either.
+ */
+export function notationTokens(template: string): NotationToken[] {
+  const tokens: NotationToken[] = [];
+  let at = 0;
+  for (const found of template.matchAll(/\{(\w+)\}/g)) {
+    if (found.index > at) tokens.push({ text: template.slice(at, found.index) });
+    tokens.push({ placeholder: found[1] ?? "" });
+    at = found.index + found[0].length;
+  }
+  if (at < template.length) tokens.push({ text: template.slice(at) });
+  return tokens;
+}
+
 /**
  * The word written in place of a statement's slot that holds an expression, while it holds no
- * text, the same in every locale; no slot of an expression declares one (`blocks.md`, Notation,
- * Drawing).
+ * text, the same in every locale; no slot of an expression declares one, except the `obj` slot of
+ * a method that declares `statement` (`blocks.md`, Notation, Drawing).
  */
 type Hinted = { hint?: string };
 
@@ -76,6 +95,13 @@ export type Slot =
       side?: Side;
       /** A loop takes its values one at a time (`each`'s `values`; `emitter.md`, Block definitions). */
       iterated?: true;
+      /** The kind of a receiver, whose value line offers the variables that can take the method. */
+      kind?: Kind;
+      /**
+       * The statement shows the expression it holds as itself, with that expression's lines,
+       * label, and help (`expr`'s `expr`; `blocks.md`, Slots).
+       */
+      wrapped?: true;
     })
   | (Hinted & {
       name: string;
@@ -222,6 +248,8 @@ export type BlockDef = {
   precedence?: (block: Expr) => number;
   /** Not in the block menu (`draft`, `expr`). */
   hidden?: boolean;
+  /** An expression that the block menu also lists as a statement (`blocks.md`, Methods). */
+  statement?: true;
   /** For literal blocks: the zero-like literal of the same type. */
   createZero?(block: Expr): Expr;
   /** For call-like expressions: what is called and with how many arguments. */
@@ -240,9 +268,10 @@ export type BlockDef = {
   /** The block's notation with `{slot}` placeholders, the same in every locale (Notation). */
   notation(block: Stmt | Expr): string;
   /**
-   * A statement's: the lines of the block editor below its caption line, each a notation with
-   * `{slot}` placeholders that writes the step as Python writes it, its keyword included
-   * (`blocks.md`, Editor lines).
+   * A statement's, or a method's that declares `statement`: the lines of the block editor below
+   * its caption line, each a notation with a placeholder for each slot, or for each parameter of a
+   * method, that writes the step as Python writes it, its keyword included (`blocks.md`, Editor
+   * lines).
    */
   lines?: readonly string[];
   /**

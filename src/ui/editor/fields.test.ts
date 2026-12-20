@@ -18,20 +18,26 @@ import {
   parseFieldText,
   parseFieldValue,
   findFieldValue,
+  writeField,
 } from "./fields";
 
 const { assign, assignTo, print, each, range, num, v, exprStmt, ret, bin, draft } = ast;
 
 describe("fieldLabel", () => {
-  it("names a field by the block's label and the slot's name", () => {
+  it("names a field by the label the statement shows and the slot's name", () => {
     const set = assign("total", num(1));
-    const field = (slot: string) => ({ slot, role: "expr" as const });
+    const field = (name: string) => ({ name, role: "expr" as const });
     expect(fieldLabel(set, field("value"))).toBe("Store a value in a variable, value");
     expect(fieldLabel(print(v("total")), field("args"))).toBe("Print values to Output, values");
     expect(fieldLabel(each("i", range(num(3)), []), field("values"))).toBe(
       "Repeat for each value, values",
     );
-    expect(fieldLabel(exprStmt(ast.call("max", v("a"), num(1))), field("expr"))).toBe("Call, call");
+    // A statement that holds a call shows the call's label, and its own once the call is cleared
+    // (blocks.md, Methods).
+    expect(fieldLabel(exprStmt(ast.call("max", v("a"), num(1))), field("expr"))).toBe(
+      "Larger of two, call",
+    );
+    expect(fieldLabel(exprStmt(draft("")), field("expr"))).toBe("Call, call");
   });
 });
 
@@ -47,7 +53,7 @@ describe("the lines the editor shows (blocks.md, Editor lines)", () => {
   it("are a loop's one line, its variable drawn as text and its values one field", () => {
     const loop = each("i", range(num(1), v("n")), []);
     expect(readLines(loop)).toEqual([["for ", "={var}", " in ", "{values}"]]);
-    expect(stmtFields(loop)).toEqual([{ slot: "values", role: "expr" }]);
+    expect(stmtFields(loop)).toEqual([{ name: "values", role: "expr" }]);
   });
 
   it("gives the field beside one in reading order, and none past either end", () => {
@@ -60,7 +66,7 @@ describe("the lines the editor shows (blocks.md, Editor lines)", () => {
   });
 
   it("draws a return's value field whether the return holds a value or not", () => {
-    const field = { slot: "value", role: "expr", optional: true } as const;
+    const field = { name: "value", role: "expr", optional: true } as const;
     expect(stmtFields(ret())).toEqual([field]);
     expect(stmtFields(ret(num(1)))).toEqual([field]);
     expect(findFieldValue(ret(), field)).toBeUndefined();
@@ -72,16 +78,16 @@ describe("the lines the editor shows (blocks.md, Editor lines)", () => {
     expect(readLines(shown)).toEqual([["print(", "{args}", ")"]]);
     expect(readLines(ret())).toEqual([["return ", "{value}"]]);
     expect(readLines(ast.brk())).toEqual([]);
-    expect(stmtFields(shown)).toEqual([{ slot: "args", role: "exprs" }]);
-    expect(stmtFields(print())).toEqual([{ slot: "args", role: "exprs" }]);
+    expect(stmtFields(shown)).toEqual([{ name: "args", role: "exprs" }]);
+    expect(stmtFields(print())).toEqual([{ name: "args", role: "exprs" }]);
   });
 });
 
 describe("a target", () => {
   it("is a value field, its line keeping a target", () => {
     const stmt = assignTo(ast.item(v("nums"), v("i")), num(5));
-    const target = { slot: "target", role: "target" } as const;
-    const value = { slot: "value", role: "expr" } as const;
+    const target = { name: "target", role: "target" } as const;
+    const value = { name: "value", role: "expr" } as const;
     expect(stmtFields(stmt)).toEqual([target, value]);
     expect(findFieldValue(stmt, target)).toBe(stmt.target);
     expect(targetSlot(stmt, target)).toMatchObject({ binds: true });
@@ -94,7 +100,7 @@ describe("a target", () => {
   });
 
   it("gives the keyboard to the first field that holds a draft, or to the slot clicked", () => {
-    const args = { slot: "args", role: "exprs" } as const;
+    const args = { name: "args", role: "exprs" } as const;
     const unread = print(draft("1, x y"));
     expect(startField(unread, stmtFields(unread), null, false)).toEqual(args);
     // A click on a print's values opens its one field.
@@ -108,22 +114,84 @@ describe("a target", () => {
     // A new count loop opens on its values, which hold `range()`.
     const fresh = getBlockDef("each").create() as Stmt;
     expect(startField(fresh, stmtFields(fresh), null, true)).toEqual({
-      slot: "values",
+      name: "values",
       role: "expr",
     });
     const call = exprStmt(ast.call("abs", v("n")));
-    expect(startField(call, stmtFields(call), null, true)).toEqual({ slot: "expr", role: "expr" });
+    expect(startField(call, stmtFields(call), null, true)).toEqual({ name: "expr", role: "expr" });
     expect(startField(print(), stmtFields(print()), null, true)).toEqual({
-      slot: "args",
+      name: "args",
       role: "exprs",
     });
   });
 
   it("is named by the block's label and the slot's name", () => {
-    const target = { slot: "target", role: "target" } as const;
+    const target = { name: "target", role: "target" } as const;
     expect(fieldLabel(assign("total", num(1)), target)).toBe(
       "Store a value in a variable, variable",
     );
+  });
+});
+
+describe("a statement that holds a method (blocks.md, Methods)", () => {
+  /** Each line as its tokens, each placeholder in braces. */
+  const readLines = (stmt: Stmt) =>
+    editedLines(stmt).map(({ tokens }) =>
+      tokens.map(({ token }) => ("text" in token ? token.text : `{${token.placeholder}}`)),
+    );
+  const insert = () => exprStmt(ast.method(v("nums"), "insert", num(1), v("x")));
+
+  it("shows the method's line, a field for its receiver and each argument", () => {
+    const stmt = insert();
+    expect(readLines(stmt)).toEqual([["{obj}", ".insert(", "{position}", ", ", "{value}", ")"]]);
+    expect(stmtFields(stmt)).toEqual([
+      { name: "obj", role: "expr" },
+      { name: "position", role: "expr" },
+      { name: "value", role: "expr" },
+    ]);
+    expect(stmtFields(stmt).map((field) => fieldLabel(stmt, field))).toEqual([
+      "Add an item at a position, list",
+      "Add an item at a position, position",
+      "Add an item at a position, value",
+    ]);
+    expect(stmtFields(stmt).map((field) => fieldHint(stmt, field))).toEqual([
+      "list",
+      "position",
+      "value",
+    ]);
+    expect(findFieldValue(stmt, { name: "position", role: "expr" })).toMatchObject({ value: 1 });
+  });
+
+  it("shows its own line while the arguments don't fit the method's parameters", () => {
+    const short = exprStmt(ast.method(v("nums"), "insert", num(5)));
+    expect(readLines(short)).toEqual(readLines(exprStmt(ast.call("abs", v("n")))));
+    expect(stmtFields(short)).toEqual([{ name: "expr", role: "expr" }]);
+    expect(fieldLabel(short, { name: "expr", role: "expr" })).toBe(
+      "Add an item at a position, call",
+    );
+  });
+
+  it("writes an argument at its parameter's place, keeping the others, and the receiver", () => {
+    const stmt = insert();
+    const program = ast.program([stmt]);
+    const position = { name: "position", role: "expr" } as const;
+    const moved = writeField(program, stmt.id, position, num(-1)).main[0]!;
+    expect(
+      stmtFields(moved).map((field) => fieldText(findFieldValue(moved, field) ?? null)),
+    ).toEqual(["nums", "-1", "x"]);
+    const obj = { name: "obj", role: "expr" } as const;
+    const other = writeField(program, stmt.id, obj, v("evens")).main[0]!;
+    expect(fieldText(findFieldValue(other, obj) ?? null)).toBe("evens");
+    const drafted = writeField(program, stmt.id, position, draft("1 +")).main[0]!;
+    expect(findFieldValue(drafted, position)).toMatchObject({ type: "draft", text: "1 +" });
+  });
+
+  it("opens on the part clicked on the chart node", () => {
+    const stmt = insert();
+    expect(startField(stmt, stmtFields(stmt), "value", false)).toEqual({
+      name: "value",
+      role: "expr",
+    });
   });
 });
 
@@ -151,19 +219,19 @@ describe("a value line's text (editor.md, Value line)", () => {
   });
 
   it("reads an optional slot's field with no text as no value, and any other field's as a draft", () => {
-    const optional = { slot: "value", role: "expr", optional: true } as const;
+    const optional = { name: "value", role: "expr", optional: true } as const;
     expect(parseFieldValue("", optional)).toBeNull();
     expect(parseFieldValue("x", optional)).toMatchObject({ type: "var", name: "x" });
-    expect(parseFieldValue("", { slot: "value", role: "expr" })).toMatchObject({
+    expect(parseFieldValue("", { name: "value", role: "expr" })).toMatchObject({
       type: "draft",
       text: "",
     });
   });
 
   it("shows its slot's hint with no text, or `optional` for an optional slot", () => {
-    expect(fieldHint(assign("x", num(1)), { slot: "value", role: "expr" })).toBe("value");
-    expect(fieldHint(print(num(1)), { slot: "args", role: "exprs" })).toBe("values");
-    expect(fieldHint(ret(num(1)), { slot: "value", role: "expr" })).toBe("optional");
+    expect(fieldHint(assign("x", num(1)), { name: "value", role: "expr" })).toBe("value");
+    expect(fieldHint(print(num(1)), { name: "args", role: "exprs" })).toBe("values");
+    expect(fieldHint(ret(num(1)), { name: "value", role: "expr" })).toBe("optional");
   });
 
   it("puts a line break on one line as a space, as in a caption", () => {
