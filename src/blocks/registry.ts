@@ -107,7 +107,10 @@ export function blockNotation(block: Block): string {
   return getBlockDef(registryKey(block)).notation(block);
 }
 
-/** A statement's lines in the block editor (`blocks.md`, Editor lines); throws for an expression. */
+/**
+ * The lines in the block editor of a statement, or of a method that declares `statement`
+ * (`blocks.md`, Editor lines); throws for any other expression.
+ */
 export function getEditorLines(block: Block): readonly string[] {
   const { lines } = getBlockDef(registryKey(block));
   if (!lines) throw new Error(`${registryKey(block)} declares no editor lines`);
