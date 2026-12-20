@@ -264,6 +264,20 @@ describe("toTouches", () => {
     );
   });
 
+  it("lights the new item of an insertion as a write (views.md, Highlight)", () => {
+    const insert: Event = {
+      type: "insert",
+      nodeId: "nodeId000006",
+      ref: { heap: 7, index: 2 },
+      value: { t: "int", v: 5 },
+    };
+    expect(
+      toTouches([readItems(7, 2), insert])
+        .items.get(7)
+        ?.get(2),
+    ).toBe("write");
+  });
+
   it("keeps the write of a place that the step reads after writing it", () => {
     const touches = toTouches([writeItem(7, 0), readItems(7, 0)]);
     expect(touches.items.get(7)?.get(0)).toBe("write");

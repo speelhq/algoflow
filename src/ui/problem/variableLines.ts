@@ -72,6 +72,7 @@ function eventTouch(event: Event): { refs: readonly Ref[]; touch: Touch } | null
     case "read":
       return { refs: event.refs, touch: "read" };
     case "write":
+    case "insert":
       return { refs: [event.ref], touch: "write" };
     case "visit":
     case "compare":

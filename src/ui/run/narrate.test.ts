@@ -4,7 +4,8 @@
 // holds it. Its code apart from its words.
 import { describe, expect, it } from "vitest";
 import { t, tParts } from "@/i18n/t";
-import type { Data, Program } from "@/lang/types";
+import { toValue } from "@/lang/data";
+import type { Data, Heap, Program } from "@/lang/types";
 import { ast, createTestId, createProgramWithInputs } from "@/blocks/testing";
 import { run } from "@/runtime/run";
 import type { Event } from "@/runtime/types";
@@ -221,6 +222,22 @@ describe("narrate", () => {
     ]);
     // `grid` holds the inner list, which no variable references itself.
     expect(narrateNth(p, "write", 1, inputs)).toBe("a list[1] is now 5");
+  });
+
+  it("an insertion names the value and the new item's place (run.md, Narration)", () => {
+    const heap: Heap = new Map();
+    const nums = toValue([4, 9, 5, 7], heap);
+    if (nums.t !== "list") throw new Error("nums is no list");
+    const p = program([print(v("nums"))]);
+    const state = { frames: [{ routine: "main", vars: new Map([["nums", nums]]) }], heap };
+    const insert: Event = {
+      type: "insert",
+      nodeId: createTestId(),
+      ref: { heap: nums.ref, index: 3 },
+      value: { t: "int", v: 7 },
+    };
+    const ctx = { program: p, state, frame: 0, pass: null, node: 1 };
+    expect(say(narrate([insert], ctx))).toBe("Added 7 at nums[3]");
   });
 
   it("the end of the run, an error, and the step Watch this case opens at", () => {
