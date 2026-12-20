@@ -17,6 +17,7 @@ describe("block menu", () => {
       "Variables",
       "Conditions",
       "Loops",
+      "Lists",
       "Your functions",
     ]);
     expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([
@@ -24,6 +25,7 @@ describe("block menu", () => {
       ["assign", "swap"],
       ["if"],
       ["each.count", "each.list", "while", "break", "continue"],
+      ["method:append", "method:insert"],
       ["return"],
     ]);
   });
@@ -102,6 +104,22 @@ describe("block menu", () => {
       hint: true,
       slot: "cond",
     });
+  });
+
+  it("lists a method statement as the method's line, and inserts an expr statement that wraps it (blocks.md, Methods)", () => {
+    const lists = menuGroups(program([]), MAIN).find((group) => group.id === "lists")?.entries;
+    expect(lists?.map((entry) => `${joinSpans(entry.line)}  ${entry.label ?? ""}`)).toEqual([
+      "list.append(value)  Add an item at the end",
+      "list.insert(position, value)  Add an item at a position",
+    ]);
+    const insert = lists?.[1];
+    expect(insert?.line).toContainEqual({ text: "list", hint: true, slot: "obj" });
+    expect(insert?.create()).toMatchObject({
+      type: "expr",
+      expr: { type: "method", name: "insert", obj: { type: "draft", text: "" } },
+    });
+    // The editor opens on its list, which holds no text (`editor.md`, Block editor).
+    expect(insert?.caret).toBe(0);
   });
 
   it("opens a count loop's values with the caret inside range(), as a choice of range puts it", () => {

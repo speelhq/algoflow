@@ -8,6 +8,7 @@ export const insert = defineMethod({
   name: "insert",
   on: "list",
   statement: true,
+  category: "lists",
   params: [{ name: "position" }, { name: "value" }],
   *evaluate(list, [position = { t: "none" }, value = { t: "none" }], block, ctx) {
     // The position is a list index (`language.md`, Semantics, Lists).

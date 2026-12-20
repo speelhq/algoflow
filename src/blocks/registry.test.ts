@@ -46,7 +46,14 @@ describe("registry", () => {
       "print | output",
       "return | functions",
       "swap | variables",
+      "method:append | lists",
+      "method:insert | lists",
     ]);
+    // An expression in the menu is a method that the menu lists as a statement (`blocks.md`, Methods).
+    for (const def of BLOCK_DEFS.values()) {
+      if (def.shape === "expr")
+        expect(def.category !== undefined, def.key).toBe(def.statement === true);
+    }
   });
 
   it("only an expression has a literal, an operator, or a name slot", () => {

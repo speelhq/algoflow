@@ -15,6 +15,7 @@ import {
   type RunContext,
   type Slot,
 } from "./types";
+import type { Category } from "./categories";
 import { createEmptyDraft } from "./draft";
 
 type Method = Extract<Expr, { type: "method" }>;
@@ -25,10 +26,12 @@ export type MethodDef = {
   on: "list" | "dict";
   params: Param[];
   /**
-   * The block menu also lists it as a statement, which the block editor writes in its line, its
-   * receiver a field that offers the variables of its kind (`blocks.md`, Methods; Editor lines).
+   * The block menu also lists it as a statement, in its `category`, which the block editor writes
+   * in its line, its receiver a field that offers the variables of its kind (`blocks.md`, Methods;
+   * Editor lines).
    */
   statement?: true;
+  category?: Category;
   /** Its effect and value, given the receiver's heap entry and the arguments' values. */
   evaluate(
     receiver: HeapId,
@@ -53,6 +56,7 @@ export function defineMethod(def: MethodDef): BlockDef {
     slots: [obj, { name: "args", role: "exprs" }],
     params: def.params,
     ...(def.statement ? { statement: true, lines: [methodLine(def)] } : {}),
+    ...(def.category ? { category: def.category } : {}),
     callee: (block) => ({
       name: def.name,
       argc: block.type === "method" ? block.args.length : 0,
