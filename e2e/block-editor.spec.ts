@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  createNum,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -825,4 +826,108 @@ test("a value line names its list's highlighted row for a screen reader", async 
     "aria-activedescendant",
     (await text.getAttribute("id")) ?? "",
   );
+});
+
+test("append and insert are listed under Lists, typed list, position, and value in turn, and run", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  const id = "play-listmethod01";
+  const nums = {
+    id: "lme-nums-001",
+    type: "assign",
+    target: { id: "lme-tgt-0001", type: "var", name: "nums" },
+    value: {
+      id: "lme-list-001",
+      type: "list",
+      items: [createNum("lme-num-0004", 4), createNum("lme-num-0009", 9)],
+    },
+  };
+  const x = {
+    id: "lme-xasg-001",
+    type: "assign",
+    target: { id: "lme-tgt-0002", type: "var", name: "x" },
+    value: createNum("lme-num-0007", 7),
+  };
+  await seedProgram(page, id, { ...createStoredProgram([nums, x]), title: "List methods" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+
+  // Where no variable holds a list yet, the list's field says to store one first.
+  await insert(page, "main/main/0", "method:append");
+  const list = editor(page).getByTestId("value-list");
+  await expect(list).toHaveText(
+    "No variable holds a list here yet. Store a list in one first, such as evens ← [].",
+  );
+  await page.getByRole("button", { name: "Delete" }).click();
+
+  // The menu lists both under Lists, each as its line beside its label.
+  await page.locator('[data-testid="connector"][data-place="main/main/2"]').click();
+  const menu = page.getByTestId("block-menu");
+  await expect(menu.locator('[data-entry="method:append"]')).toHaveText(
+    /list\.append\(value\)\s*Add an item at the end/,
+  );
+  const entry = menu.locator('[data-entry="method:insert"]');
+  await expect(entry).toHaveText(/list\.insert\(position, value\)\s*Add an item at a position/);
+  await entry.click();
+
+  // A new insert reads as its line and opens on the list, which offers only the lists.
+  await expect(chart(page)).toContainText("list.insert(position, value)");
+  await expect(editor(page).locator("[data-value-line]")).toHaveCount(3);
+  await expect(
+    editor(page).getByRole("combobox", { name: "Add an item at a position, list" }),
+  ).toBeFocused();
+  await expect(list.locator("[data-row]")).toHaveText([/nums/]);
+  // Choosing the list moves the keyboard to the position, and the value follows it.
+  await keys(page, "nu");
+  await page.keyboard.press("Enter");
+  await expect(
+    editor(page).getByRole("combobox", { name: "Add an item at a position, position" }),
+  ).toBeFocused();
+  await keys(page, "1");
+  await page.keyboard.press("Tab");
+  await keys(page, "x");
+  await page.keyboard.press("Enter");
+  await expect(chart(page)).toContainText("nums.insert(1, x)");
+
+  await insert(page, "main/main/3", "method:append");
+  await keys(page, "nums");
+  await page.keyboard.press("Enter");
+  await keys(page, "2");
+  await page.keyboard.press("Enter");
+  await expect(chart(page)).toContainText("nums.append(2)");
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  await expect(page.getByTestId("variables")).toContainText("nums ← [4, 7, 9, 2]");
+});
+
+test("a call typed into a fitting append shows the method's line, and the editor itself takes the keyboard", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  const id = "play-callmethod01";
+  const fn = { id: "fn0000000001", name: "show", params: [], body: [] };
+  await seedProgram(page, id, { ...createStoredProgram([]), functions: [fn], title: "Call" });
+  await seedPlayground(page, { [id]: { edited: 0 } });
+  await page.goto(`/#/play/${id}`);
+
+  await insert(page, "main/main/0", "call:show");
+  await expect(editor(page).getByRole("combobox", { name: "Call function, call" })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await keys(page, "nums.append(5");
+  // Until the call fits the method, it stays in the call's line, named as the statement while it
+  // holds a draft.
+  const call = editor(page).getByRole("combobox", { name: "Call, call" });
+  await expect(call).toHaveValue("nums.append(5");
+  await expect(call).toBeFocused();
+  await keys(page, ")");
+  const lines = editor(page).getByTestId("editor-lines");
+  await expect(lines.locator("[data-value-line]")).toHaveCount(2);
+  await expect(page.getByRole("dialog", { name: "Edit block" })).toBeFocused();
+  await expect(editor(page).getByTestId("explanation")).toContainText("closes the editor");
+  // An undo brings the call's line back, its field holding the text as it was.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(lines.locator("[data-value-line]")).toHaveCount(1);
 });

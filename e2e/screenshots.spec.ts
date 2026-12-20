@@ -98,6 +98,14 @@ test.describe("FizzBuzz", () => {
     await page.screenshot({ path: shot("block-menu"), animations: "disabled" });
   });
 
+  test("Block menu's list methods", async ({ page }) => {
+    await page.goto("/#/p/fizzbuzz");
+    await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
+    await page.keyboard.type("add an item");
+    await expect(page.locator('[data-entry="method:insert"]')).toBeVisible();
+    await page.screenshot({ path: shot("block-menu-lists"), animations: "disabled" });
+  });
+
   test("Block menu with an entry's help", async ({ page }) => {
     await page.goto("/#/p/fizzbuzz");
     await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
@@ -638,5 +646,23 @@ test.describe("Block editor", () => {
     await page.keyboard.type("nums[");
     await expect(editor(page).getByTestId("editor-lines")).toContainText("nums[");
     await page.screenshot({ path: shot("editor-item"), animations: "disabled" });
+  });
+
+  test("a list method's receiver", async ({ page }) => {
+    await insert(page, "method:insert");
+    // The list's field offers only the variables that hold a list.
+    await expect(list(page).locator("[data-row]")).toHaveText([/nums/]);
+    await page.screenshot({ path: shot("editor-receiver"), animations: "disabled" });
+  });
+
+  test("a list method's line", async ({ page }) => {
+    await insert(page, "method:insert");
+    await page.keyboard.type("nums");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("0");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("i");
+    await expect(editor(page).locator("[data-value-line]").last()).toHaveValue("i");
+    await page.screenshot({ path: shot("editor-method"), animations: "disabled" });
   });
 });
