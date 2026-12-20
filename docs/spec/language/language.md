@@ -149,9 +149,9 @@ can only come from editing the file by hand:
 - a `Data` value that isn't canonical
 - an expression whose `name` slot holds `""` (`blocks.md`, The block
   definition, Slots)
-- a draft that an expression holds, a draft beside other items of an
-  `exprs` slot, or a draft whose text isn't one line (Expressions,
-  Drafts)
+- a draft that stands where no field edits one text, a draft beside
+  other items of an `exprs` slot, or a draft whose text isn't one line
+  (Expressions, Drafts)
 
 `migrate()` rejects a file with one of those faults, so `validate()` never
 reads a field that `fieldsError` checks. `migrate()` rejects the file
@@ -306,11 +306,11 @@ export type BinOp =
 
 ### Drafts
 
-A draft is the text typed into a statement's slot that is no value of the
-slot yet: text that doesn't parse (`parser.md`), or, in a `target` slot,
-text that parses as no target (Statements, Targets). A draft holds
-`{ type: "draft", text }`, with the text as typed (`editor.md`, Value
-line).
+A draft is the text typed into a field (`editor.md`, Block editor) that
+is no value yet: text that doesn't parse (`parser.md`), or, in a
+`target` slot, text that parses as no target (Statements, Targets). A
+draft holds `{ type: "draft", text }`, with the text as typed
+(`editor.md`, Value line).
 
 Three alternatives were rejected:
 
@@ -327,11 +327,19 @@ Three alternatives were rejected:
 An empty slot is a slot that still needs filling: a slot whose draft has
 no text.
 
-In a program, only a statement's slot holds a draft: an `expr` or
-`target` slot as its value, or an `exprs` slot as its only item, when the
-slot's text doesn't parse as its values separated by commas. No
-expression holds a draft, because a field edits one slot of a statement
-as one text (`editor.md`, Block editor).
+In a program, a draft stands only where a field edits one text
+(`editor.md`, Block editor):
+
+- in a statement's slot: an `expr` or `target` slot holds it as its
+  value, and an `exprs` slot as its only item, when the slot's text
+  doesn't parse as its values separated by commas
+- in the `obj` slot or an argument of a method whose lines a statement
+  shows (`blocks.md`, Methods), which holds it as its value
+
+No other expression holds a draft, because no field edits one of its
+slots alone. For example: the arguments of the `range` call in a loop's
+values hold no draft, because the loop's field edits the values as one
+text.
 
 Each consumer handles a draft in its own way:
 
@@ -357,7 +365,9 @@ Each consumer handles a draft in its own way:
   text holds it. For example: a new `print` writes `print()`.
 - What an expression's `create()` makes only gives the text that a choice
   writes, in the value list or in the block menu (`editor.md`, Value
-  list, Choosing).
+  list, Choosing), except a method that declares `statement`: the block
+  menu inserts its block as `create()` makes it, with its `obj` and its
+  arguments empty slots (`blocks.md`, Methods).
 - The emitter writes its text, or `...` when it has none (`emitter.md`,
   Expressions).
 - The chart writes its text, or its hint when it has none (`blocks.md`,
@@ -549,12 +559,28 @@ may have (`run.md`, Starting a run).
 Allowing `range` only as a loop's values was
 rejected, because Python allows it anywhere.
 
-### Lists (`swap`, `method:copy`)
+### Lists (`swap`, `method:copy`, `method:append`, `method:insert`)
 
 | Rule | Example |
 | --- | --- |
 | `a ↔ b` runs as `a, b = b, a`: `b`'s place is found and its value read, then `a`'s; then `a`'s place is found again and written, then `b`'s | `nums[0] ↔ nums[2]` on `[1, 2, 3]` → `[3, 2, 1]`; `i ↔ nums[i]` with `i = 0`, `nums = [1, 9]` → `i = 1`, `nums = [1, 0]` |
 | `copy()` copies one list level | |
+| `append(x)` adds `x` after the last item | `nums.append(5)` on `[1, 2]` → `[1, 2, 5]` |
+| `insert(i, x)` adds `x` before the item at `i`; a negative `i` counts from the end; an `i` past either end adds `x` at that end | on `[1, 2]`: `nums.insert(-1, 5)` → `[1, 5, 2]`, `nums.insert(9, 5)` → `[1, 2, 5]`, `nums.insert(-9, 5)` → `[5, 1, 2]` |
+| an `insert` position that isn't an `int` → `E_TYPE`, as a list index | `nums.insert(1.0, 5)` |
+| `append` or `insert` on a value that isn't a list → `E_VALUE` | `n.append(5)` with `n = 3` |
+
+An `insert` position that isn't an `int` gives `E_TYPE`, as a list index
+does (Values and the run), because the position is an index into the
+list. `E_VALUE`, as an argument of `range` gives, was rejected, because
+its message names the type that the method can't be used on, so
+`insert cannot be used on float` would read as if the list were the
+float.
+
+A receiver that isn't a list gives `E_VALUE`, which names the method and
+the receiver's type. `E_ATTRIBUTE`, as Python's `AttributeError`, was
+rejected, because an attribute belongs to an object (Objects), while the
+learner calls a method on a list.
 
 ### Calls (`call`, `print`, `call:randint`)
 
@@ -999,7 +1025,8 @@ turn it into one of `version` 2:
   `var` whose `values` are `range(start, stop)`
 - when `start` or `stop` holds a draft, the `values` are a draft whose
   text is `range(<start>, <stop>)`, each written as its field writes it,
-  because no expression holds a draft (Expressions, Drafts)
+  because a call inside a field's value holds no draft (Expressions,
+  Drafts)
 
 It rejects any other `version`. It reads `version` 1 so that the programs
 that learners stored or exported before the loop over values keep

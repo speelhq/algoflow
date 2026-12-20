@@ -130,6 +130,10 @@ The precedence levels, from low to high:
 7. unary `-`
 8. `**`
 
+The emitter also writes an `int` literal before a `.` in parentheses,
+such as `(1).append(5)`, because Python reads the digits and the `.`
+after them as a float.
+
 ### Literals
 
 The emitter writes each literal as its Python text:
