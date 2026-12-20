@@ -277,7 +277,7 @@ lists the codes, what raises each, and its params:
 | `E_ATTRIBUTE`  | a missing attribute (`language.md`, Semantics, Objects) | `cls`, `attr`       |
 | `E_TYPE`       | `+` mixing `str` and a number, ordering a number with a `str`, a dict key, a `randint` bound, a list index that isn't an `int` or an item of a value that isn't a list, a `sum` item that isn't a number (`language.md`, Semantics) | `left`, `right` |
 | `E_OPERAND`    | unary `-` of a value that isn't a number          | `type`                    |
-| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, or `range` of a value of a type it doesn't take | `name`, `type` |
+| `E_VALUE`      | `abs`, `int`, `float`, `len`, `sum`, or `range` of a value of a type it doesn't take, or a method on a receiver of a type it doesn't take | `name`, `type` |
 | `E_NUMBER_TEXT`| `int` or `float` of a text that isn't such a number | `name`, `text`   |
 | `E_LOOP_VALUES`| a loop's values that it can't take (`language.md`, Semantics, Loops) | `type` |
 | `E_EMPTY_RANGE`| `randint(a, b)` with `a > b`                      | `a`, `b`                  |

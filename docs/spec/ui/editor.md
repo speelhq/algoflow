@@ -289,6 +289,16 @@ counting loop would then open on its values with the caret before
 When no field takes it, the editor itself takes it: the popup, outside
 every field and control.
 
+The lines write the statement as it stands after each edit, so an edit
+can change them while the editor is open (`blocks.md`, Methods). When an
+edit, an undo, or a redo removes the field that has the keyboard, the
+editor itself takes the keyboard. For example: typing `nums.append(5)`
+into a call's line turns the lines into `nums.append(5)`, with one field
+for `nums` and one for `5`, and Enter then closes the editor. Keeping
+the lines that the editor opened with was rejected, because they would
+then need a state beside the program, and an undo that changes the
+statement would need a rule of its own.
+
 Tab and Shift+Tab never move the keyboard out of an open editor.
 
 Tab and Shift+Tab move the keyboard to the next and previous field of the
@@ -340,11 +350,12 @@ takes the keyboard.
 
 ## Value line
 
-A value line is a text field that edits one slot of a statement as
-text. It writes the slot's value as `unparse` writes it (`emitter.md`,
-Expressions), and a draft as its text (`language.md`, Expressions,
-Drafts). While it has the keyboard, it keeps the text as the learner
-typed it, spaces included.
+A value line is a text field that edits one part of a statement as
+text: one of its slots, or the `obj` slot or an argument of the method
+whose lines it shows (`blocks.md`, Methods). It writes the part's value
+as `unparse` writes it (`emitter.md`, Expressions), and a draft as its
+text (`language.md`, Expressions, Drafts). While it has the keyboard, it
+keeps the text as the learner typed it, spaces included.
 
 These editors were rejected:
 
@@ -655,27 +666,35 @@ because a click in a text field places the caret.
 ### Receivers
 
 A receiver is a slot that declares `kind`: a method's `obj`
-(`blocks.md`, Slots). Where a value is expected in its value line, the
-value list holds only `Variables`: the visible variables of that kind,
-most recently assigned first, then those of no kind, each with its kind.
+(`blocks.md`, Slots). The value list of its value line holds:
+
+- where the line's text is only the word being typed, or nothing: only
+  `Variables`, the visible variables of that kind, most recently
+  assigned first, then those of no kind, each with its kind
+- anywhere else: a value line's value list (Value list)
+
 For example: the list of an `insert` offers `evens` and `nums`, then a
-parameter.
+parameter, and after `rows[` it offers what any value line offers where
+a value is expected.
 
-Offering every value there was rejected, because the receiver is a
-variable far more often than anything else, and a value of another kind,
-such as `True`, can't take the method.
+Offering every value where the line's text is only a word was rejected,
+because the receiver is a variable far more often than anything else,
+and a value of another kind, such as `True`, can't take the method.
 
-A receiver's value list ends with no `Show all`, because every row that
-it could hold is in it.
+A receiver's value list of `Variables` ends with no `Show all`, because
+every row that it could hold is in it.
 
-Where no visible variable has that kind or no kind, the value list holds
-no row and reads `editor.noList`, which says to store a list in a
+Where no visible variable has that kind or no kind, that value list
+holds no row and reads `editor.noList`, which says to store a list in a
 variable first. For example:
 `No variable holds a list here yet. Store a list in one first, such as evens ← [].`
 
-In a receiver's line, Enter or a click that chooses a variable moves the
-keyboard to the next field, as in a target's line (Targets), so `evens`,
-Enter, and the value are typed in turn.
+In a receiver's line, Enter or a click that chooses a variable and leaves
+that variable alone in the line moves the keyboard to the next field, as
+a choice that leaves a target does in a target's line (Targets), so
+`evens`, Enter, and the value are typed in turn. A variable chosen inside
+the receiver, such as `i` after `rows[`, keeps the keyboard in the line,
+because the receiver isn't written yet.
 
 ## Targets
 
@@ -795,9 +814,9 @@ The learner types the caption in the editor's caption field
 The application never translates the caption and never asks for it.
 
 A chart node whose block has a caption shows the caption alone, in place
-of its notation or its condition. While a slot of the block holds a draft,
-the chart node shows its notation instead, with each draft's text or
-each empty slot's hint.
+of its notation or its condition. While the block holds a draft, the
+chart node shows its notation instead, with each draft's text or each
+empty slot's hint.
 
 A loop over values with a caption shows it on its check, and its take
 keeps its text.

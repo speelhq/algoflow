@@ -143,9 +143,9 @@ underlines a draft's text from there (`editor.md`, Value line, Drafts).
 This section states that the parser reads back what the emitter
 writes.
 
-For an expression `e` that is no draft (`language.md`, Expressions,
-Drafts), `parse(unparse(e))` is `e` apart from each `NodeId`, so
-`unparse(parse(s))` is a fixed point of `unparse ∘ parse`.
+For an expression `e` that neither is nor holds a draft (`language.md`,
+Expressions, Drafts), `parse(unparse(e))` is `e` apart from each
+`NodeId`, so `unparse(parse(s))` is a fixed point of `unparse ∘ parse`.
 
 The round trip compares expressions, not texts, because only the
 expression shows a lost meaning. For example: `a - (b - c)` written as

@@ -58,7 +58,7 @@ export type Callee = {
   family: "builtin" | "function" | "class" | "method"; // builtin, method: arity from `params`
 };
 export type Slot = // Slots
-  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true; kind?: Kind } // hint: the word that a statement's slot shows while it holds no text (Slots); kind: the kind of a receiver (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions)
+  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true; kind?: Kind; wrapped?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); kind: the kind of a receiver (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions); wrapped: the statement shows the expression it holds as itself (Slots)
   | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
@@ -142,6 +142,10 @@ position writes `nums[i]` where `i` already holds the item.
 
 `iterated` marks the `expr` slot whose values a loop takes one at a time:
 `each`'s `values`.
+
+`wrapped` marks the `expr` slot whose expression the statement shows as
+itself, with that expression's lines, label, and help (Methods):
+`expr`'s `expr`.
 
 An `exprs` slot with no item is no empty slot. A list that must hold an
 item was rejected, because a builtin's parameters already say how many
@@ -270,8 +274,8 @@ as two entries:
 
 `create()` gives the block of `count`. The values of `count` are a
 `range` call with no argument, as a choice of `range` in the value list
-writes it (`editor.md`, Value list, Choosing), because no expression
-holds a draft (`language.md`, Expressions, Drafts).
+writes it (`editor.md`, Value list, Choosing), because a call inside a
+field's value holds no draft (`language.md`, Expressions, Drafts).
 
 Two loop block definitions, one that counts and one over a list, were
 rejected, because Python has one `for`, and a counting loop of its own,
@@ -403,17 +407,29 @@ it gives a value. One block definition serves both, because they are
 one method of Python.
 
 The `expr` block definition itself is `hidden`, so the block menu offers
-it only as those method statements and as calls. An `expr` statement
-shows the label and the help of the block definition of the expression
-it wraps, in the block editor and in the names of its fields (`editor.md`,
-Block editor), because the label of the hidden `expr` block definition
-names no block that a learner chose.
+it only as those method statements and as calls. Its `expr` slot
+declares `wrapped` (Slots).
 
-An `expr` statement shows the lines of the block definition of the
-expression it wraps when that block definition declares `lines` (Editor
-lines), and its own line otherwise. For example: a call of a function
-reads `greet(name)`, and an `insert` reads
-`list.insert(position, value)`.
+A statement shows the lines of the block definition of the expression in
+its `wrapped` slot when that block definition declares `lines` (Editor
+lines) and the expression passes a number of arguments that its
+parameters take (Parameters), and its own line otherwise. The number
+must fit, because each field of a method's line edits the argument at
+its parameter's place, so with any other number an argument would have
+no field, or a parameter that isn't optional would have no argument. For
+example: a call of a function reads `greet(name)`, an `insert` reads
+`list.insert(position, value)`, and `nums.insert(5)` typed into a call's
+line keeps that line.
+
+While a `wrapped` slot holds a call, an expression whose block
+definition declares `callee`, the statement shows the label and the help
+of that block definition, in the block editor and in the names of its
+fields (`editor.md`, Block editor), because the label of the hidden
+`expr` block definition names no block that a learner chose. While the
+slot holds anything else, such as a draft, the statement shows its own
+label and help. For example: an `append` is named
+`Add an item at the end`, and an `expr` statement whose call was
+cleared is named `Call`.
 
 ## Classes
 
