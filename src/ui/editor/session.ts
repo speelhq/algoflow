@@ -3,6 +3,7 @@
 // Every change is a pure transition from one session to the next, returning the values it
 // writes.
 import type { Stmt } from "@/lang/types";
+import { findVariableName } from "@/lang/walk";
 import { choose, wordAt, type TextLine } from "./caret";
 import { stepRow } from "./highlight";
 import type { LineContext, Row } from "./choices";
@@ -188,18 +189,24 @@ export type KeyTransition = Transition & { taken: boolean; after?: After };
 const takeKey = (transition: Transition, after?: After): KeyTransition =>
   after === undefined ? { ...transition, taken: true } : { ...transition, taken: true, after };
 
+/** Whether a field holds a variable alone. */
+const isVariable = (fieldValue: FieldValue | null) =>
+  fieldValue !== null && !Array.isArray(fieldValue) && findVariableName(fieldValue) !== undefined;
+
 /**
  * A row chosen by Enter or a click writes its text at the caret (`editor.md`, Value list,
- * Choosing). In a target's line, a choice that leaves a target moves on to the next field
- * (`editor.md`, Targets).
+ * Choosing). A choice that leaves a target in a target's line, or a variable in a receiver's,
+ * moves on to the next field (`editor.md`, Targets; Receivers).
  */
 export function pickRow(session: Session, row: Row, ctx: LineContext): KeyTransition {
   const { line } = session;
   const chosen = line ? choose(line, row, ctx.kinds) : undefined;
   if (!chosen) return takeKey(withoutEdits(session));
   const changed = changeText(session, chosen, false);
-  const target = session.focus?.role === "target" && isValue(changed.session.fieldValue);
-  return takeKey(changed, target ? { go: 1, entry: "tab" } : undefined);
+  const { fieldValue } = changed.session;
+  const target = session.focus?.role === "target" && isValue(fieldValue);
+  const receiver = ctx.receiver !== null && isVariable(fieldValue);
+  return takeKey(changed, target || receiver ? { go: 1, entry: "tab" } : undefined);
 }
 
 /**

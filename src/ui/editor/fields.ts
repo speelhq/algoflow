@@ -6,7 +6,7 @@ import { blockText, t } from "@/i18n/t";
 import { parseSlotText } from "@/lang/drafts";
 import { EditError, removeExpr, setExpr } from "@/lang/edit";
 import { blocksById } from "@/lang/scope";
-import type { Expr, NodeId, Program, Stmt } from "@/lang/types";
+import type { Expr, Kind, NodeId, Program, Stmt } from "@/lang/types";
 import {
   draftText,
   isExpr,
@@ -69,6 +69,15 @@ export function targetSlot(
 ): Extract<Slot, { role: "target" }> | undefined {
   const slot = findPart(stmt, field)?.slot;
   return slot?.role === "target" ? slot : undefined;
+}
+
+/**
+ * The kind that a field's slot declares when it is a receiver, whose line offers the variables
+ * that can take the method (`editor.md`, Receivers).
+ */
+export function receiverKind(stmt: Stmt, field: Field): Kind | undefined {
+  const part = findPart(stmt, field);
+  return part?.index === undefined && part?.slot.role === "expr" ? part.slot.kind : undefined;
 }
 
 /** A line the editor shows: its notation's tokens. */

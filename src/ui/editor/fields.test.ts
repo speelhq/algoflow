@@ -18,6 +18,7 @@ import {
   parseFieldText,
   parseFieldValue,
   findFieldValue,
+  receiverKind,
   writeField,
 } from "./fields";
 
@@ -184,6 +185,15 @@ describe("a statement that holds a method (blocks.md, Methods)", () => {
     expect(fieldText(findFieldValue(other, obj) ?? null)).toBe("evens");
     const drafted = writeField(program, stmt.id, position, draft("1 +")).main[0]!;
     expect(findFieldValue(drafted, position)).toMatchObject({ type: "draft", text: "1 +" });
+  });
+
+  it("makes its receiver's field a receiver of the method's kind (editor.md, Receivers)", () => {
+    const stmt = insert();
+    expect(stmtFields(stmt).map((field) => receiverKind(stmt, field))).toEqual([
+      "list",
+      undefined,
+      undefined,
+    ]);
   });
 
   it("opens on the part clicked on the chart node", () => {

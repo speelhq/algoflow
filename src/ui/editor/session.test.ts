@@ -34,6 +34,7 @@ const ctx: LineContext = {
   ]),
   functions: [],
   target: null,
+  receiver: null,
 };
 
 const targetCtx: LineContext = { ...ctx, target: { asked: [], names: ["x"], binds: true } };
@@ -280,6 +281,19 @@ describe("the keys a value line acts on (editor.md, Value list; Block editor)", 
     });
     const list = typeText(open, "nums ").session;
     expect(pickRow(list, entry("Item at a position"), targetCtx).after).toBeUndefined();
+  });
+
+  it("in a receiver's line, a choice that leaves a variable moves on; one inside it stays (editor.md, Receivers)", () => {
+    const stmt = ast.exprStmt(ast.method(empty(), "append", empty()));
+    const receiver: Field = { name: "obj", role: "expr" };
+    const lists: LineContext = { ...ctx, receiver: "list" };
+    const open = openSession(stmt, receiver, null);
+    expect(pickRow(open, { type: "variable", name: "nums" }, lists).after).toEqual({
+      go: 1,
+      entry: "tab",
+    });
+    const inside = typeText(open, "rows[").session;
+    expect(pickRow(inside, { type: "variable", name: "x" }, lists).after).toBeUndefined();
   });
 
   it("`,` is typed as any other character, in a list of values as in any value", () => {

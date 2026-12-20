@@ -51,12 +51,13 @@ import {
   isSameField,
   startField,
   targetSlot,
+  receiverKind,
   findFieldValue,
   writeField,
   type Field,
   type FieldValue,
 } from "./fields";
-import { caretMatches, readCaret, wordAt } from "./caret";
+import { caretMatches, emptyListKey, wordAt } from "./caret";
 import { callableFunctions, type LineContext } from "./choices";
 import { CaptionField } from "./CaptionField";
 import { isCompositionKey } from "./composition";
@@ -173,9 +174,11 @@ function Body(props: {
     () => routineNames(program, routine, asked, stmt.id),
     [program, routine, asked, stmt.id],
   );
-  // The focused target slot's line keeps a target and offers names (`editor.md`, Targets).
+  // The focused target slot's line keeps a target and offers names (`editor.md`, Targets), and a
+  // receiver's offers the variables of its kind (`editor.md`, Receivers).
   const target = focus ? targetSlot(stmt, focus) : undefined;
   const binds = target ? target.binds === true : undefined;
+  const receiver = (focus && receiverKind(stmt, focus)) ?? null;
   const ctx: LineContext = useMemo(() => {
     const variables = findVisibleNames(program, stmt.id) ?? [];
     return {
@@ -188,8 +191,9 @@ function Body(props: {
           : binds
             ? { ...named, binds }
             : { asked: [], names: variables, binds },
+      receiver,
     };
-  }, [program, stmt.id, kinds, binds, named]);
+  }, [program, stmt.id, kinds, binds, named, receiver]);
   const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, typing);
   const draftError = ledDraft(program, stmt, ledDiagnostic);
   // A field of this editor no longer has the keyboard once the editor closes.
@@ -330,9 +334,7 @@ function Body(props: {
         sections={sections}
         highlight={highlighted}
         enter={typed}
-        empty={
-          readCaret(line, ctx.kinds).place === "text" ? t("editor.inText") : t("editor.noItems")
-        }
+        empty={t(emptyListKey(line, ctx))}
         onHighlight={(index) => setSession((s) => highlightRow(s, index))}
         onChoose={(index) => {
           const row = rows[index];

@@ -487,6 +487,7 @@
     "label": "Edit block",
     "noItems": "Nothing matches",
     "inText": "Inside a text. End it with its quote to choose a value.",
+    "noList": "No variable holds a list here yet. Store a list in one first, such as evens ← [].",
     "duplicate": "Duplicate",
     "delete": "Delete",
     "caption": {
