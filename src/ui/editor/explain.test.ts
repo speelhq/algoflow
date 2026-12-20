@@ -20,6 +20,7 @@ const ctx: LineContext = {
   ]),
   functions: [],
   target: null,
+  receiver: null,
 };
 
 /** A line holding `text`, the caret at its end. */

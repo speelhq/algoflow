@@ -10,6 +10,7 @@ import {
   caretOperation,
   caretSections,
   choose,
+  emptyListKey,
   readCaret,
   rowForm,
   choiceLine,
@@ -35,6 +36,7 @@ const ctx: LineContext = {
   ]),
   functions: [{ name: "greet", params: ["name"] }],
   target: null,
+  receiver: null,
 };
 
 /** A line with the caret at its end, or at `|`. */
@@ -290,6 +292,42 @@ describe("a target's line (editor.md, Targets)", () => {
     // No `Show all` where the list holds no row, nor while a word is typed.
     expect(caretOffersAll(textLine("nums + "), target)).toBe(false);
     expect(caretOffersAll(textLine("x ab"), ctx)).toBe(false);
+  });
+});
+
+describe("a receiver's line (editor.md, Receivers)", () => {
+  // `rows` is a parameter, whose kind no one knows.
+  const receiver: LineContext = {
+    ...ctx,
+    variables: ["evens", "i", "rows", "nums"],
+    kinds: new Map<string, Kind>([
+      ["evens", "list"],
+      ["i", "number"],
+      ["nums", "list"],
+    ]),
+    receiver: "list",
+  };
+
+  it("offers the variables of its kind, then those of no kind, where the text is only the word being typed, or nothing", () => {
+    expect(groups(textLine(""), receiver)).toEqual([["variables", ["evens", "nums", "rows"]]]);
+    expect(groups(textLine("ev"), receiver)).toEqual([["variables", ["evens"]]]);
+    expect(caretOffersAll(textLine(""), receiver)).toBe(false);
+  });
+
+  it("offers a value line's value list anywhere else", () => {
+    const anyValue: LineContext = { ...receiver, receiver: null };
+    expect(groups(textLine("rows["), receiver)).toEqual(groups(textLine("rows["), anyValue));
+    expect(groups(textLine("rows[0] "), receiver).map(([group]) => group)).toContain("items");
+  });
+
+  it("reads editor.noList where no visible variable can take the method", () => {
+    const none: LineContext = { ...receiver, variables: ["i"] };
+    expect(groups(textLine(""), none)).toEqual([]);
+    expect(emptyListKey(textLine(""), none)).toBe("editor.noList");
+    // A word that matches no variable leaves the list empty as in any value line.
+    expect(emptyListKey(textLine("zz"), receiver)).toBe("editor.noItems");
+    expect(emptyListKey(textLine('"a'), receiver)).toBe("editor.inText");
+    expect(emptyListKey(textLine(""), ctx)).toBe("editor.noItems");
   });
 });
 
