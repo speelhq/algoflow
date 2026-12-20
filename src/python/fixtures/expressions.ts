@@ -231,6 +231,15 @@ export const EXPRESSION_FIXTURE: Case[] = [
   ["(xs)[0]", "xs[0]"],
   ["xs[ (i) ]", "xs[i]"],
   ["[ 1,2 ]", "[1, 2]"],
+  // methods: an operation or an int literal before the `.` in parentheses
+  "xs.append(1)",
+  "rows[0].append(x)",
+  "(a + b).append(1)",
+  "(-1).append(5)",
+  "(1).append(5)",
+  "1.5.append(5)",
+  "1e3.append(5)",
+  ["((1)).append(5)", "(1).append(5)"],
   // literals and names
   "1",
   "0",

@@ -61,6 +61,13 @@ export const ast = {
   list: (...items: Expr[]): Expr => ({ id: createTestId(), type: "list", items }),
   item: (list: Expr, index: Expr): Expr => ({ id: createTestId(), type: "index", list, index }),
   call: (fn: string, ...args: Expr[]): Expr => ({ id: createTestId(), type: "call", fn, args }),
+  method: (obj: Expr, name: string, ...args: Expr[]): Expr => ({
+    id: createTestId(),
+    type: "method",
+    obj,
+    name,
+    args,
+  }),
 
   assign: (name: string, value: Expr): Stmt => ({
     id: createTestId(),

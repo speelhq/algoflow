@@ -23,11 +23,14 @@ export function asList(
   return { ref: list.ref, items: entry.items };
 }
 
+/** `E_TYPE` for a list index that isn't an `int`: the list and the index's type. */
+export function listIndexError(index: Value, nodeId: NodeId, ctx: RunContext): never {
+  return ctx.fail(nodeId, "E_TYPE", { left: "list", right: typeName(index) });
+}
+
 /** An int index, negative from the end; out of range → E_INDEX. */
 export function listIndex(items: Value[], index: Value, nodeId: NodeId, ctx: RunContext): number {
-  if (index.t !== "int") {
-    return ctx.fail(nodeId, "E_TYPE", { left: "list", right: typeName(index) });
-  }
+  if (index.t !== "int") return listIndexError(index, nodeId, ctx);
   const i = index.v < 0 ? items.length + index.v : index.v;
   if (i < 0 || i >= items.length) {
     return ctx.fail(nodeId, "E_INDEX", { index: index.v, length: items.length });

@@ -389,6 +389,14 @@
       "label": "Item at a position",
       "help": "One item of a list, found by its position. Positions start at 0, and -1 is the last item. Example: [4, 9, 2][0] is 4."
     },
+    "method:append": {
+      "label": "Add an item at the end",
+      "help": "Adds an item after the last one, so the list holds one more. Example: adding 2 to [4, 9] makes [4, 9, 2]."
+    },
+    "method:insert": {
+      "label": "Add an item at a position",
+      "help": "Adds an item before the one at the position, and the items after it move one place on. Positions start at 0, and -1 is the last item. Example: adding 7 at 1 makes [4, 9] into [4, 7, 9]."
+    },
     "call:len": {
       "label": "Number of items",
       "help": "How many items a list or a dict holds, or characters a text holds."
