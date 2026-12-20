@@ -24,6 +24,8 @@ import { each } from "./each";
 import { ifStmt } from "./if";
 import { index } from "./index";
 import { list } from "./list";
+import { append } from "./method-append";
+import { insert } from "./method-insert";
 import { none } from "./none";
 import { num } from "./num";
 import { print } from "./print";
@@ -70,6 +72,9 @@ const ALL: BlockDef[] = [
   intCall,
   floatCall,
   call,
+  // the methods, in the block menu's order of `Lists` (`editor.md`, Block menu)
+  append,
+  insert,
 ];
 
 export const BLOCK_DEFS: ReadonlyMap<string, BlockDef> = new Map(ALL.map((def) => [def.key, def]));

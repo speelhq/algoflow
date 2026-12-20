@@ -121,6 +121,19 @@ describe("call resolution", () => {
     expect(unparse(parseExpr("random.randint(1, 6)"))).toBe("random.randint(1, 6)");
   });
 
+  it("reads `a.b(...)` that names a registered method as the method of its receiver", () => {
+    expect(parseExpr("nums.insert(0, x)")).toMatchObject({
+      type: "method",
+      obj: { type: "var", name: "nums" },
+      name: "insert",
+      args: [
+        { type: "num", value: 0 },
+        { type: "var", name: "x" },
+      ],
+    });
+    expect(registryKey(parseExpr("rows[0].append(1)"))).toBe("method:append");
+  });
+
   it("an unknown method → E_UNKNOWN_CALL at the method name", () => {
     expect(err("xs.frobnicate(1)")).toEqual({
       code: "E_UNKNOWN_CALL",
@@ -175,6 +188,7 @@ describe("errors carry a position", () => {
 // ---------------------------------------------------------------- property test
 
 const BUILTINS = [...BLOCK_DEFS.values()].filter((def) => def.key.startsWith("call:"));
+const METHODS = [...BLOCK_DEFS.values()].filter((def) => def.key.startsWith("method:"));
 const NAMES = ["a", "b", "c", "n", "total", "xs"];
 const RAWS = ["0", "1", "2", "42", "1.5", "2.0", "1e3", "0.25"];
 const STRINGS = ["", "a", "a b", 'say "hi"', "line\n", "tab\t", "back\\slash", "it's"];
@@ -233,6 +247,16 @@ function generator(seed: number) {
           index: createExpr(depth - 1),
         };
       default: {
+        if (rand() < 0.3) {
+          const def = pick(METHODS);
+          return {
+            id: createId(),
+            type: "method",
+            obj: createExpr(depth - 1),
+            name: def.key.slice("method:".length),
+            args: (def.params ?? []).map(() => createExpr(depth - 1)),
+          };
+        }
         const def = pick(BUILTINS);
         return {
           id: createId(),

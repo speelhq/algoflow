@@ -26,6 +26,7 @@ const {
   list,
   brk,
   cont,
+  exprStmt,
   if_,
   print,
   program,
@@ -175,6 +176,18 @@ describe("Loops (language.md, Semantics)", () => {
       ]),
     ]);
     expect(varData(runAll(made.program, made.inputs), "acc")).toBe(1 + 20 + 3);
+  });
+
+  it("appending in the body adds a pass, because each check reads the list's length", () => {
+    const made = createProgramWithInputs({ nums: [1, 2, 3] }, [
+      each("x", v("nums"), [
+        print(v("x")),
+        if_(bin("==", v("x"), num(1)), [exprStmt(ast.method(v("nums"), "append", num(4)))]),
+      ]),
+    ]);
+    const result = runAll(made.program, made.inputs);
+    expect(result.stdout).toEqual(["1", "2", "3", "4"]);
+    expect(countPasses(result.events)).toBe(4);
   });
 
   it("a text gives its characters in order", () => {
