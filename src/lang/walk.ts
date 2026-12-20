@@ -1,5 +1,11 @@
 // Traversal driven by each block's slots, so no module lists block types.
-import { getBlockDef, registryKey } from "@/blocks/registry";
+import {
+  expectedArgs,
+  getBlockDef,
+  notationTokens,
+  registryKey,
+  type Slot,
+} from "@/blocks/registry";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
 import type { Expr, Block, Name, NodeId, Program, Routine, RoutineDef, Stmt } from "./types";
 
@@ -83,20 +89,115 @@ export function childSlots(block: Block): Array<SlotExpr & { role: ExprRole }> {
   return out;
 }
 
-/**
- * A statement's slot or item that holds a draft (`language.md`, Expressions, Drafts), with the
- * draft's text.
- */
-export type DraftSlot = SlotExpr & { role: ExprRole; text: string };
+/** The expression that `stmt` shows as itself: the one its `wrapped` slot holds (`blocks.md`, Slots). */
+function findWrapped(stmt: Stmt): Expr | undefined {
+  const slot = getBlockDef(registryKey(stmt)).slots.find(
+    (each) => each.role === "expr" && each.wrapped,
+  );
+  const held = slot && (stmt as unknown as Bag)[slot.name];
+  return isExpr(held) ? held : undefined;
+}
 
 /**
- * The drafts of a statement, in slot order: each slot or item that holds one. Only a statement's
- * slot holds a draft.
+ * The block whose lines a statement shows (`blocks.md`, Methods): the expression in its `wrapped`
+ * slot when that expression's block definition declares `lines` and the expression passes a number
+ * of arguments that its parameters take, because each field of a method's line edits the argument
+ * at its parameter's place; else the statement itself.
  */
-export function draftSlots(stmt: Stmt): DraftSlot[] {
-  return childSlots(stmt).flatMap((held) => {
-    const text = draftText(held.expr);
-    return text === undefined ? [] : [{ ...held, text }];
+export function shownBlock(stmt: Stmt): Block {
+  const wrapped = findWrapped(stmt);
+  if (!wrapped) return stmt;
+  const def = getBlockDef(registryKey(wrapped));
+  const callee = def.callee?.(wrapped);
+  const fits = callee !== undefined && expectedArgs(def.params ?? [], callee.argc) === undefined;
+  return def.lines && fits ? wrapped : stmt;
+}
+
+/**
+ * The block whose label and help a statement shows (`blocks.md`, Methods): the call in its
+ * `wrapped` slot, an expression whose block definition declares `callee`; else the statement.
+ */
+export function labeledBlock(stmt: Stmt): Block {
+  const wrapped = findWrapped(stmt);
+  return wrapped && getBlockDef(registryKey(wrapped)).callee ? wrapped : stmt;
+}
+
+/**
+ * A part of a statement that a placeholder of its lines names (`blocks.md`, Editor lines), which a
+ * field edits as one text (`editor.md`, Value line): a slot of the block whose lines the statement
+ * shows, or a parameter of that block, a method, whose argument is the item `index` of its `exprs`
+ * slot. `role` says how a field reads its text: an argument as one value.
+ */
+export type Part = {
+  /** The placeholder: the slot's or the parameter's name. */
+  name: string;
+  /** The block that holds it: the statement, or the method whose lines it shows. */
+  holder: Block;
+  slot: Slot;
+  index?: number;
+  role: ExprRole;
+};
+
+/** The part that placeholder `name` of `holder`'s lines names; none for a slot that holds none. */
+function findPart(holder: Block, name: string): Part | undefined {
+  const def = getBlockDef(registryKey(holder));
+  const slot = def.slots.find((each) => each.name === name);
+  if (slot) {
+    const { role } = slot;
+    return role === "expr" || role === "target" || role === "exprs"
+      ? { name, holder, slot, role }
+      : undefined;
+  }
+  const index = def.params?.findIndex((param) => param.name === name) ?? -1;
+  const args = def.slots.find((each) => each.role === "exprs");
+  if (index < 0 || !args) throw new Error(`${def.key} has no slot or parameter ${name}`);
+  return { name, holder, slot: args, index, role: "expr" };
+}
+
+/**
+ * The parts that the placeholders of a statement's lines name, in their reading order: a draft
+ * stands only in one of them (`language.md`, Expressions, Drafts).
+ */
+export function stmtParts(stmt: Stmt): Part[] {
+  const holder = shownBlock(stmt);
+  const lines = getBlockDef(registryKey(holder)).lines ?? [];
+  return lines.flatMap((line) =>
+    notationTokens(line).flatMap((token) => {
+      const part = "placeholder" in token ? findPart(holder, token.placeholder) : undefined;
+      return part ? [part] : [];
+    }),
+  );
+}
+
+/**
+ * What a part holds: an expression, or the items of an `exprs` slot; undefined while an optional
+ * slot holds no value.
+ */
+export function partValue(part: Part): Expr | Expr[] | undefined {
+  const held = (part.holder as unknown as Bag)[part.slot.name];
+  if (part.index !== undefined) {
+    const arg: unknown = Array.isArray(held) ? held[part.index] : undefined;
+    return isExpr(arg) ? arg : undefined;
+  }
+  if (part.role === "exprs") return Array.isArray(held) ? held.filter(isExpr) : undefined;
+  return isExpr(held) ? held : undefined;
+}
+
+/** A draft of a statement, with the part that holds it and its text. */
+export type PartDraft = { part: Part; expr: Expr; text: string };
+
+/**
+ * The drafts of a statement, in the order of its parts: each part's value, or item of an `exprs`
+ * slot, that is a draft (`language.md`, Expressions, Drafts).
+ */
+export function stmtDrafts(stmt: Stmt): PartDraft[] {
+  return stmtParts(stmt).flatMap((part) => {
+    const value = partValue(part);
+    const held = value === undefined ? [] : Array.isArray(value) ? value : [value];
+    return held.flatMap((expr) => {
+      const text = draftText(expr);
+      return text === undefined ? [] : [{ part, expr, text }];
+    });
   });
 }
 

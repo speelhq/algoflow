@@ -6,6 +6,7 @@ import { defineMethod } from "./method";
 export const append = defineMethod({
   name: "append",
   on: "list",
+  statement: true,
   params: [{ name: "value" }],
   *evaluate(list, [value = { t: "none" }], block, ctx) {
     const entry = getHeapEntry(ctx.heap, list);

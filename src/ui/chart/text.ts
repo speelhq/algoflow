@@ -9,14 +9,21 @@ import {
   conditionOperands,
   conditionMarks,
   findCondition,
-  draftSlots,
+  stmtDrafts,
   draftText,
   isEmptyDraft,
   isExpr,
   paramArg,
   findVariableName,
+  shownBlock,
 } from "@/lang/walk";
-import { getBlockDef, registryKey, findSlot, blockNotation } from "@/blocks/registry";
+import {
+  getBlockDef,
+  registryKey,
+  findSlot,
+  blockNotation,
+  notationTokens,
+} from "@/blocks/registry";
 import type { BlockDef, Side } from "@/blocks/types";
 import { needsParens, PRECEDENCE } from "@/python/precedence";
 import { pyString } from "@/python/strings";
@@ -24,30 +31,12 @@ import { str, writeValueStart } from "@/runtime/values";
 
 type Bag = Record<string, unknown>;
 
-/** A token of a notation or a template: its own text, or a placeholder naming a slot or a param. */
-export type NotationToken = { text: string } | { placeholder: string };
-
-/**
- * A notation or a template as its own text and its placeholders in reading order: the one
- * reading of either.
- */
-export function notationTokens(template: string): NotationToken[] {
-  const tokens: NotationToken[] = [];
-  let at = 0;
-  for (const found of template.matchAll(/\{(\w+)\}/g)) {
-    if (found.index > at) tokens.push({ text: template.slice(at, found.index) });
-    tokens.push({ placeholder: found[1] ?? "" });
-    at = found.index + found[0].length;
-  }
-  if (at < template.length) tokens.push({ text: template.slice(at) });
-  return tokens;
-}
-
 /**
  * A span of a block's text: the template's own words, or what a slot holds (`slot` names the
- * statement's slot it belongs to, which a click on the span opens). `variable` marks a variable's
- * name, and `hint` the hint of an empty slot. A caption takes its chart node's place as a span
- * with text alone (`chart.md`, Shapes).
+ * statement's slot it belongs to, which a click on the span opens: one of the statement's own, or
+ * of the method whose lines it shows, an argument named by its parameter). `variable` marks a
+ * variable's name, and `hint` the hint of an empty slot. A caption takes its chart node's place as
+ * a span with text alone (`chart.md`, Shapes).
  */
 export type NotationSpan = {
   text: string;
@@ -71,12 +60,17 @@ export function joinSpans(spans: readonly NotationSpan[]): string {
 /** The hint of an expression's slot that no call of the program's function names (`blocks.md`, Notation, Drawing). */
 export const VALUE_HINT = "value";
 
-/** The `hint` that slot `slot` of a statement declares; every expression slot of one declares one. */
-export function slotHint(stmt: Block, slot: string): string {
-  const found = findSlot(stmt, slot);
-  const hint = found && "hint" in found ? found.hint : undefined;
-  if (hint === undefined) throw new Error(`slot ${slot} of ${registryKey(stmt)} declares no hint`);
-  return hint;
+/**
+ * The hint of what the placeholder `name` of `block` holds while it is an empty slot (`blocks.md`,
+ * Notation, Drawing): the slot's `hint`, which a statement's slot and the `obj` slot of a method
+ * that declares `statement` declare; a parameter's name for a method that declares `statement`;
+ * else `value`.
+ */
+export function placeholderHint(block: Block, name: string): string {
+  const def = getBlockDef(registryKey(block));
+  const slot = def.slots.find((each) => each.name === name);
+  if (slot) return ("hint" in slot ? slot.hint : undefined) ?? VALUE_HINT;
+  return def.statement ? name : VALUE_HINT;
 }
 
 /**
@@ -267,7 +261,7 @@ function placeholderSpans(
   switch (held?.role) {
     case "expr":
       return held.expr
-        ? operandSpans(held.expr, held, exprHint(expr, undefined, program), program, writing)
+        ? operandSpans(held.expr, held, placeholderHint(expr, name), program, writing)
         : [];
     case "exprs":
       return listSpans(held.items, (item, i) =>
@@ -313,19 +307,28 @@ export function exprText(expr: Expr, program: Program, writing: Writing = {}): s
 }
 
 /**
- * What one slot of a statement holds, as the chart writes it, each span naming the slot. An empty
- * slot is written as the slot's hint.
+ * The block whose text a statement writes: the block whose lines it shows, whose placeholders are
+ * the statement's parts (`blocks.md`, Methods); an expression's own.
+ */
+function shownHolder(block: Block): Block {
+  return getBlockDef(registryKey(block)).shape === "stmt" ? shownBlock(block as Stmt) : block;
+}
+
+/**
+ * What one part of a statement holds, as the chart writes it, each span naming the part, which a
+ * click on it opens: a slot of the statement, or the receiver or an argument of the method whose
+ * lines it shows. An empty slot is written as its hint.
  */
 export function slotSpans(block: Block, name: string, program: Program): NotationSpan[] {
+  const holder = shownHolder(block);
+  const hint = placeholderHint(holder, name);
   const spans = (): NotationSpan[] => {
-    const held = placeholderValue(block, name);
+    const held = placeholderValue(holder, name);
     switch (held?.role) {
       case "expr":
-        return held.expr ? operandSpans(held.expr, held, slotHint(block, name), program, {}) : [];
+        return held.expr ? operandSpans(held.expr, held, hint, program, {}) : [];
       case "exprs":
-        return listSpans(held.items, (item) =>
-          operandSpans(item, ARGUMENT, slotHint(block, name), program, {}),
-        );
+        return listSpans(held.items, (item) => operandSpans(item, ARGUMENT, hint, program, {}));
       case "literal":
       case "operator":
         return [{ text: held.text }];
@@ -336,28 +339,33 @@ export function slotSpans(block: Block, name: string, program: Program): Notatio
   return spans().map((span) => ({ ...span, slot: name }));
 }
 
-/** A statement's notation, or a loop's check or take, as spans, one or more per slot. */
-function stmtSpans(notation: string, block: Block, program: Program): NotationSpan[] {
-  return filledSpans(notation, (name) => slotSpans(block, name, program));
+/**
+ * A statement's notation as spans, one or more per part: the notation of the block whose lines it
+ * shows (`blocks.md`, Methods).
+ */
+function stmtSpans(stmt: Block, program: Program): NotationSpan[] {
+  return filledSpans(blockNotation(shownHolder(stmt)), (name) => slotSpans(stmt, name, program));
 }
 
-/** A block's notation as spans: an expression as the chart writes it, a statement by its slots. */
+/** A block's notation as spans: an expression as the chart writes it, a statement by its parts. */
 export function notationSpans(block: Block, program: Program): NotationSpan[] {
-  const def = getBlockDef(registryKey(block));
-  return def.shape === "expr"
+  return getBlockDef(registryKey(block)).shape === "expr"
     ? exprSpans(block as Expr, program)
-    : stmtSpans(def.notation(block), block, program);
+    : stmtSpans(block, program);
 }
 
 /**
- * A template of a statement's slots, as the block menu writes the block it inserts: each slot that
+ * A template of a statement's parts, as the block menu writes the block it inserts: each part that
  * holds nothing written as its hint, an `exprs` slot with no item and an optional slot with no
  * value included (`editor.md`, Block menu).
  */
 export function templateWithHints(template: string, stmt: Stmt, program: Program): NotationSpan[] {
+  const holder = shownBlock(stmt);
   return filledSpans(template, (name) => {
     const spans = slotSpans(stmt, name, program);
-    return spans.length > 0 ? spans : [{ text: slotHint(stmt, name), hint: true, slot: name }];
+    return spans.length > 0
+      ? spans
+      : [{ text: placeholderHint(holder, name), hint: true, slot: name }];
   });
 }
 
@@ -366,9 +374,9 @@ export function notationText(block: Block, program: Program): string {
   return joinSpans(notationSpans(block, program));
 }
 
-/** Whether a statement holds a draft in one of its slots. */
+/** Whether a statement holds a draft (`editor.md`, Captions). */
 export function holdsDraft(stmt: Stmt): boolean {
-  return draftSlots(stmt).length > 0;
+  return stmtDrafts(stmt).length > 0;
 }
 
 /**

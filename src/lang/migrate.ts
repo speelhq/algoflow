@@ -1,18 +1,18 @@
 // Import validates a program of the current `version`, after it turns a program of `version` 1
 // into one: each `for` becomes an `each` over a `range`. It refuses what no edit could make: a
-// wrong shape, an unknown type, a bad id, a field its block would not write, a class,
-// which no registered block definition constructs. What editing reaches is validate()'s job. A
-// draft whose text is now a value of its slot is read as that value, and a loop's variable that
-// still holds a draft is named (`naming.ts`).
+// wrong shape, an unknown type, a bad id, a field its block would not write, a draft where no
+// field edits one text, a class, which no registered block definition constructs. What editing
+// reaches is validate()'s job. A draft whose text is now a value of its part is read as that
+// value, and a loop's variable that still holds a draft is named (`naming.ts`).
 import { createDraft, getBlockDef, hasBlockDef, registryKey } from "@/blocks/registry";
 import { unparse } from "@/python/emit";
 import { storeCaption } from "./edit";
 import { createNodeId, isNodeId } from "./id";
-import { KINDS, type Expr, type InputDecl, type Program } from "./types";
+import { KINDS, type Block, type Expr, type InputDecl, type Program, type Stmt } from "./types";
 import { nameDraftLoops } from "./naming";
 import { isRecord } from "./record";
 import { parseSlotText } from "./drafts";
-import { draftText, isTarget } from "./walk";
+import { childSlots, draftText, isTarget, partValue, stmtParts, type Part } from "./walk";
 
 export class MigrateError extends Error {
   constructor(
@@ -83,45 +83,70 @@ function rawChildren(
   return out;
 }
 
+/** Puts `value` in place of what a part holds, in the stored block. */
+function setPart(part: Part, value: Expr | Expr[]): void {
+  const holder = part.holder as unknown as Record<string, unknown>;
+  const held = holder[part.slot.name];
+  if (part.index !== undefined && Array.isArray(held)) held[part.index] = value;
+  else holder[part.slot.name] = value;
+}
+
 /**
- * Each draft of a statement whose text is a value of its slot, read as that value, because a later
+ * Each draft of a statement whose text is a value of its part, read as that value, because a later
  * release can register what the text names (`language.md`, Expressions, Drafts): an `expr` slot's
- * text that parses, a `target` slot's that parses as a target, and an `exprs` slot's only item
- * whose text parses as values separated by commas. An `exprs` slot's only item with no text is no
- * item, and an optional slot's draft with no text is no value, as a field with no text holds them.
+ * or an argument's text that parses, a `target` slot's that parses as a target, and an `exprs`
+ * slot's only item whose text parses as values separated by commas. An `exprs` slot's only item
+ * with no text is no item, and an optional slot's draft with no text is no value, as a field with
+ * no text holds them.
  */
-function readDrafts(block: Record<string, unknown>): void {
-  for (const slot of getBlockDef(registryKey(block as unknown as Expr)).slots) {
-    if (slot.role !== "expr" && slot.role !== "target" && slot.role !== "exprs") continue;
-    const held = block[slot.name];
-    // An `exprs` slot holds a draft only as its only item (`checkItemDrafts`).
-    const text = draftText(slot.role === "exprs" && Array.isArray(held) ? held[0] : held);
+function readDrafts(stmt: Stmt): void {
+  for (const part of stmtParts(stmt)) {
+    const held = partValue(part);
+    // An `exprs` slot holds a draft only as its only item (`checkDraftPlaces`).
+    const text = draftText(Array.isArray(held) ? held[0] : held);
     if (text === undefined) continue;
-    if (slot.role === "expr" && slot.optional && text === "") {
-      delete block[slot.name];
+    const { slot } = part;
+    if (part.index === undefined && slot.role === "expr" && slot.optional && text === "") {
+      delete (part.holder as unknown as Record<string, unknown>)[slot.name];
       continue;
     }
-    const read = parseSlotText(slot.role, text);
-    if ("value" in read) block[slot.name] = read.value;
+    const read = parseSlotText(part.role, text);
+    if ("value" in read) setPart(part, read.value);
   }
 }
 
 /**
- * The fault of a draft outside a statement's slot, which no edit makes (`language.md`,
+ * The fault of a draft where no field edits one text, which no edit makes (`language.md`,
  * Expressions, Drafts).
  */
-const DRAFT_ELSEWHERE = "expected a draft only as a statement's slot";
+const DRAFT_ELSEWHERE = "expected a draft only where a field edits one text";
 
-/** Rejects a draft beside other items of a statement's `exprs` slot, which no edit makes. */
-function checkItemDrafts(stmt: Record<string, unknown>, path: string): void {
-  for (const slot of getBlockDef(registryKey(stmt as unknown as Expr)).slots) {
-    const items = stmt[slot.name];
-    if (slot.role !== "exprs" || !Array.isArray(items) || items.length <= 1) continue;
-    items.forEach((item, i) => {
-      if (draftText(item) !== undefined) {
-        throw new MigrateError(`${path}.${slot.name}[${i}]`, DRAFT_ELSEWHERE);
-      }
-    });
+/** Each expression under `block`, with its path, pre-order. */
+function* exprPaths(block: Block, path: string): Generator<{ expr: Expr; path: string }> {
+  for (const { slot, expr, index } of childSlots(block)) {
+    const at = index === undefined ? `${path}.${slot}` : `${path}.${slot}[${index}]`;
+    yield { expr, path: at };
+    yield* exprPaths(expr, at);
+  }
+}
+
+/**
+ * Rejects a draft that stands where no field edits one text, or beside other items of an `exprs`
+ * slot, which no edit makes (`language.md`, Expressions, Drafts): a draft stands only as a part's
+ * value, or as the only item of an `exprs` slot's part.
+ */
+function checkDraftPlaces(stmt: Stmt, path: string): void {
+  const placed = new Set<Expr>();
+  for (const part of stmtParts(stmt)) {
+    const held = partValue(part);
+    const [only] = Array.isArray(held) && held.length === 1 ? held : [];
+    if (only) placed.add(only);
+    else if (held && !Array.isArray(held)) placed.add(held);
+  }
+  for (const { expr, path: at } of exprPaths(stmt, path)) {
+    if (draftText(expr) !== undefined && !placed.has(expr)) {
+      throw new MigrateError(at, DRAFT_ELSEWHERE);
+    }
   }
 }
 
@@ -140,11 +165,7 @@ function checkExpr(value: unknown, path: string): void {
     (slot) => slot.role === "name" && value[slot.name] === "",
   );
   if (nothing) throw new MigrateError(`${path}.${nothing.name}`, "expected the slot filled");
-  for (const child of rawChildren(value, path)) {
-    checkExpr(child.value, child.path);
-    // No expression holds a draft, an empty slot included.
-    if (draftText(child.value) !== undefined) throw new MigrateError(child.path, DRAFT_ELSEWHERE);
-  }
+  for (const child of rawChildren(value, path)) checkExpr(child.value, child.path);
 }
 
 function checkStmts(value: unknown, path: string): void {
@@ -165,8 +186,8 @@ function checkStmts(value: unknown, path: string): void {
     }
     checkFields(stmt, at);
     for (const child of rawChildren(stmt, at)) checkExpr(child.value, child.path);
-    checkItemDrafts(stmt, at);
-    readDrafts(stmt);
+    checkDraftPlaces(stmt as unknown as Stmt, at);
+    readDrafts(stmt as unknown as Stmt);
     // A target slot holds a target, or a draft: no edit makes any other value there.
     for (const slot of getBlockDef(type).slots) {
       const held = stmt[slot.name] as Expr;
@@ -208,8 +229,8 @@ function checkProgram(json: Record<string, unknown>): Program {
 
 /**
  * Each `for` under `value` as an `each` of the same variable whose values are
- * `range(start, stop)`, or a draft of that text when a bound holds a draft, because no expression
- * holds a draft (`language.md`, Storage, Export and import).
+ * `range(start, stop)`, or a draft of that text when a bound holds a draft, because a call inside a
+ * field's value holds no draft (`language.md`, Storage, Export and import).
  */
 function upgradeLoops(value: unknown, path: string): void {
   if (Array.isArray(value)) {

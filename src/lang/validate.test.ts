@@ -342,6 +342,23 @@ describe("validate (language.md, Validation)", () => {
     ]);
   });
 
+  it("reports each draft in the receiver and the arguments of the method whose lines a statement shows", () => {
+    const list = empty();
+    const value = draft("1 +");
+    const stmt = exprStmt(ast.method(list, "append", value));
+    expect(validate(createProgramWithInput([stmt]))).toEqual([
+      { nodeId: list.id, code: "E_EMPTY_SLOT", params: {} },
+      { nodeId: value.id, code: "E_PARSE_SYNTAX", params: { position: 3 } },
+    ]);
+  });
+
+  it("E_ARITY: a method passed another number of arguments than its parameters take", () => {
+    const stmt = exprStmt(ast.method(ast.v("nums"), "insert", num(5)));
+    expect(validate(program([stmt], { inputs: [{ name: "nums", kind: "list" }] }))).toEqual([
+      { nodeId: stmt.id, code: "E_ARITY", params: { name: "insert", expected: 2, got: 1 } },
+    ]);
+  });
+
   it("E_NOT_TARGET: a draft in a target slot whose text parses", () => {
     const sum = draft("a + 1");
     expect(validate(program([ast.assignTo(sum, num(2))]))).toEqual([

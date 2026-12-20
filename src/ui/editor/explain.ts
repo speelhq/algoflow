@@ -9,6 +9,7 @@ import { getRoutineDef, isEmptyDraft } from "@/lang/walk";
 import {
   isParenthesized,
   exprHint,
+  placeholderHint,
   exprText,
   placeholderValue,
   notationText,
@@ -183,9 +184,9 @@ function closestName(
  * (`blocks.md`, Notation, Drawing).
  */
 function operationSpans(operation: Expr, current: Expr, program: Program): NotationSpan[] {
-  const valueSpan = (value: Expr, index: number | undefined): NotationSpan => {
+  const valueSpan = (value: Expr, hint: string): NotationSpan => {
     const empty = isEmptyDraft(value);
-    const text = empty ? exprHint(operation, index, program) : exprText(value, program);
+    const text = empty ? hint : exprText(value, program);
     return {
       text,
       ...(empty ? { hint: true } : {}),
@@ -198,12 +199,13 @@ function operationSpans(operation: Expr, current: Expr, program: Program): Notat
       case "expr":
         if (!held.expr) return [];
         return isParenthesized(held.expr, held)
-          ? [{ text: "(" }, valueSpan(held.expr, undefined), { text: ")" }]
-          : [valueSpan(held.expr, undefined)];
+          ? [{ text: "(" }, valueSpan(held.expr, placeholderHint(operation, name)), { text: ")" }]
+          : [valueSpan(held.expr, placeholderHint(operation, name))];
       case "exprs":
-        return held.items.flatMap((item, i) =>
-          i === 0 ? [valueSpan(item, i)] : [{ text: SEPARATOR }, valueSpan(item, i)],
-        );
+        return held.items.flatMap((item, i) => {
+          const span = valueSpan(item, exprHint(operation, i, program));
+          return i === 0 ? [span] : [{ text: SEPARATOR }, span];
+        });
       case "literal":
       case "operator":
         return [{ text: held.text }];
