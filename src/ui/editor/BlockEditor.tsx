@@ -364,8 +364,9 @@ function Body(props: {
   return (
     <div
       // While a list is shown the editor keeps one height, so neither the list nor the explanation
-      // line moves it; the positioner gives the canvas's height as `--available-height`. In a
-      // canvas lower than its fixed parts and a few rows, the editor scrolls within that height.
+      // line moves it; the positioner gives the height of the canvas's part in sight as
+      // `--available-height`. In a canvas lower than its fixed parts and a few rows, the editor
+      // scrolls within that height.
       className={cn("flex flex-col", list && "overflow-y-auto")}
       style={list ? { height: `min(${EDITOR_HEIGHT}px, var(--available-height))` } : undefined}
       data-testid="block-editor"
@@ -525,20 +526,27 @@ export function BlockEditor({ id }: { id: NodeId }) {
       }}
     >
       <div ref={setAnchor} className="pointer-events-none size-full" aria-hidden />
-      {/* On the chart node's right, where the chart makes room, and inside the chart's area, above
-          the bar below the chart, so the panel's statement stays readable; it moves down or up to
-          fit, and left over the chart node's right part where the canvas is narrower than both. On a
-          canvas narrower than the editor, the positioner gives the canvas's width less its margins
-          as `--available-width`, because the editor shifts along the canvas. */}
+      {/* On the chart node's right, where the chart makes room, and inside the part of the chart's
+          area in sight, below the run bar and above the bar below the chart, so the panel's
+          statement stays readable; it moves down or up to fit, and left over the chart node's right
+          part where the canvas is narrower than both. It stays inside that part while the chart
+          scrolls under it, also once the chart node has left it (`sticky`), so it covers neither
+          the run bar nor the top bar (`editor.md`, Block editor). On a canvas narrower than the
+          editor, the positioner gives the canvas's width less its margins as `--available-width`,
+          because the editor shifts along the canvas. */}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
           anchor={anchor}
           side="right"
           align="start"
           sideOffset={EDITOR_GAP}
-          collisionBoundary={anchor?.closest("[data-chart-area]") ?? "clipping-ancestors"}
+          collisionBoundary={
+            anchor?.closest("[data-chart-area]")?.querySelector("[data-chart-sight]") ??
+            "clipping-ancestors"
+          }
           collisionPadding={EDITOR_GAP}
           collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
+          sticky
           className="isolate z-50"
         >
           <PopoverPrimitive.Popup

@@ -23,6 +23,7 @@ import { ChartDrag, DropZone, useNodeDrag, type DragState, type Moves } from "./
 import {
   ARROW,
   findBlockNode,
+  ROW,
   toJoins,
   toMarkCenter,
   toNodeKey,
@@ -37,7 +38,7 @@ import type { Path } from "./path";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
 import { useHoverMessage, useClickToSelect, type OnSelect } from "./pointer";
-import { useDragToScroll, useEditorRoom, useScrollToCurrent } from "./scroll";
+import { useDragToScroll, useEditorRoom, useScrollIntoSight, type Sight } from "./scroll";
 import { usePinchZoom, useWheelZoom, useZoom, type Zoom } from "./zoom";
 
 /** Margin around the chart, in chart units. */
@@ -47,6 +48,11 @@ type Props = {
   chart: ChartLayout;
   /** The statement outlined as selected, and the owner outlined from a Python line. */
   selectedId?: NodeId | null;
+  /**
+   * The page's count of selections (`useEditor`): at each, the canvas scrolls the selected
+   * block's chart node into sight.
+   */
+  selections: number;
   hoveredId?: NodeId | null;
   onSelect?: OnSelect;
   /** The cases an Input chart node's menu lists, and what choosing one does; absent while read-only. */
@@ -529,6 +535,7 @@ export function Chart(props: Props) {
   const {
     chart,
     selectedId = null,
+    selections,
     hoveredId = null,
     onSelect,
     cases,
@@ -542,7 +549,8 @@ export function Chart(props: Props) {
     overlayRoom,
     bar,
   } = props;
-  const edited = editor && selectedId ? findBlockNode(chart.nodes, selectedId) : undefined;
+  const selected = selectedId ? findBlockNode(chart.nodes, selectedId) : undefined;
+  const edited = editor ? selected : undefined;
   // The editor stands right of the chart node's row, a diamond's condition included.
   const editedBox = edited && toRowBox(edited);
   const area = useRef<HTMLDivElement>(null);
@@ -567,22 +575,42 @@ export function Chart(props: Props) {
   const height = paddedSize.height * scale;
   useWheelZoom(area, scroller, zoom.zoomAbout);
   usePinchZoom(area, scroller, zoom.zoomAbout);
-  // The chart node's left edge and the editor's right edge, each as far from the canvas's edge as
-  // the editor keeps from it.
+  // Where a chart node stands in the content: sideways from its left edge to its right edge, or
+  // to the open editor's, each as far from the canvas's edge as the editor keeps from it.
+  const toSight = (node: PlacedNode, editorOpen: boolean): Sight => {
+    const box = toRowBox(node);
+    const left = offset + (PAD + box.x) * scale;
+    const right = offset + (PAD + box.x + box.w) * scale;
+    const y = top + (PAD + box.y) * scale;
+    return {
+      x: {
+        start: left - EDITOR_GAP,
+        end: (editorOpen ? right + editorWidthPx() + EDITOR_GAP : right) + EDITOR_GAP,
+      },
+      y: { start: y, end: y + box.h * scale },
+    };
+  };
   const editorRoom = useEditorRoom(scroller, {
     canvasWidth,
     contentWidth: offset + width,
-    edited: editedBox
-      ? {
-          left: offset + (PAD + editedBox.x) * scale - EDITOR_GAP,
-          right:
-            offset + (PAD + editedBox.x + editedBox.w) * scale + editorWidthPx() + 2 * EDITOR_GAP,
-        }
-      : null,
+    edited: edited ? toSight(edited, true).x : null,
   });
   useClickToSelect(svg, onSelect);
   const current = path?.current ?? null;
-  useScrollToCurrent(svg, current);
+  const currentNode = chart.nodes.find((node) => node.id === current);
+  // The room above and below a chart node scrolled into sight, at the chart's scale.
+  const sightView = { inset: top, room: ROW * scale };
+  // Until the canvas is measured, the chart's place in it is unknown, so nothing scrolls; a chart
+  // drawn anew, as when build mode follows solution mode, then shows the selection.
+  const measured = canvasWidth > 0;
+  useScrollIntoSight(scroller, measured ? selections : null, {
+    ...sightView,
+    sight: selected ? toSight(selected, edited !== undefined) : null,
+  });
+  useScrollIntoSight(scroller, measured && path ? path.step : null, {
+    ...sightView,
+    sight: currentNode ? toSight(currentNode, false) : null,
+  });
   useDragToScroll(scroller, svg, controls);
   const { messageOwner, hover } = useHoverMessage(svg, flags?.owners);
   const messageNode = messageOwner === null ? undefined : findBlockNode(chart.nodes, messageOwner);
@@ -623,8 +651,9 @@ export function Chart(props: Props) {
           <div
             ref={scroller}
             className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto [scrollbar-gutter:stable]"
-            // A run's current chart node scrolls into view below the margin, clear of the run bar.
-            // A pinch zooms the chart rather than the page (`usePinchZoom()`).
+            // What the browser scrolls into view, such as a focused connector, stops below the
+            // margin, clear of the run bar. A pinch zooms the chart rather than the page
+            // (`usePinchZoom()`).
             style={{ scrollPaddingTop: top }}
             data-testid="chart-scroll"
           >
@@ -703,6 +732,13 @@ export function Chart(props: Props) {
               </div>
             </div>
           </div>
+          {/* The part of the canvas in sight, below the margin kept for the run bar, within which
+              the block editor stays (`editor.md`, Block editor). */}
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0"
+            style={{ top }}
+            data-chart-sight
+          />
         </ChartFrame>
       )}
     </ChartDrag>

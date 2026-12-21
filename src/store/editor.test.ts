@@ -30,6 +30,19 @@ describe("the selection", () => {
     expect(useEditor.getState().selectedId).toBeNull();
   });
 
+  it("counts each selection, of the block already selected too", () => {
+    useProgram.setState({ program: program([shown], { functions: [fn] }) });
+    const { selections } = useEditor.getState();
+    useEditor.getState().select(shown.id);
+    useEditor.getState().select(shown.id, undefined, false);
+    useEditor.getState().lead(shown.id, createDiagnostic(shown.id));
+    useEditor.getState().selectInserted(shown.id, 0);
+    expect(useEditor.getState()).toMatchObject({
+      selectedId: shown.id,
+      selections: selections + 4,
+    });
+  });
+
   it("keeps what Run led to across selections, until Run leads anew or a page opens", () => {
     useProgram.setState({ program: program([shown], { functions: [fn] }) });
     const led = createDiagnostic(value.id);
