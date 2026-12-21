@@ -1,7 +1,7 @@
 // Editing: build FizzBuzz from an empty chart through the + menu and the block editors, by
 // typing and choosing in value lines, and submit it to Accepted.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { chartSettled, expect, test } from "./fixtures";
 import {
   createNum,
   createStoredProgram,
@@ -252,6 +252,48 @@ test("the editor is placed by its chart node without a control on it", async ({ 
       .getByTestId("editor-anchor")
       .locator("[tabindex]:not([data-base-ui-focus-guard]), [aria-haspopup]"),
   ).toHaveCount(0);
+});
+
+test("a drag that scrolls the canvas leaves the editor and the block menu open, and a press that moves less closes them", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  await page.goto("/#/p/fizzbuzz");
+  await chartSettled(page);
+  await page
+    .locator('[data-block="fzb-prfz-001"][data-part="stmt"]')
+    .click({ position: { x: 8, y: 8 } });
+  await expect(editor(page)).toBeVisible();
+  const scroll = page.getByTestId("chart-scroll");
+  const box = await scroll.boundingBox();
+  if (!box) throw new Error("not drawn");
+  const top = () => scroll.evaluate((element) => element.scrollTop);
+  // The chart's left margin, 8 px from the canvas's edge, is outside every chart node.
+  const from = { x: box.x + 8, y: box.y + box.height / 2 };
+  const press = async (dy: number) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  const before = await top();
+  await press(100);
+  expect(await top()).toBe(before + 100);
+  await expect(editor(page)).toBeVisible();
+  // A press that moves no farther than a block's drag needs is a click.
+  await press(5);
+  await expect(editor(page)).toHaveCount(0);
+  expect(await top()).toBe(before + 100);
+
+  await page.locator('[data-testid="connector"][data-place="main/main/0"]').click();
+  await expect(page.getByTestId("block-menu")).toBeVisible();
+  const opened = await top();
+  await press(-100);
+  expect(await top()).toBe(opened - 100);
+  await expect(page.getByTestId("block-menu")).toBeVisible();
+  await page.mouse.click(from.x, from.y);
+  await expect(page.getByTestId("block-menu")).toHaveCount(0);
 });
 
 test("a return's value field stays with or without a value, and no text takes the value out", async ({

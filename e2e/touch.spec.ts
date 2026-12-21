@@ -81,6 +81,40 @@ test("a touch drag on a chart node scrolls the chart, and after a long press mov
   await expect(page.getByTestId("python-line").nth(1)).toHaveText('2print("FizzBuzz")');
 });
 
+test("a touch drag that scrolls the chart leaves the block editor open, and a tap outside closes it", async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page);
+  const scroll = page.getByTestId("chart-scroll");
+  const editor = page.getByTestId("block-editor");
+  await page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]').tap();
+  await expect(editor).toBeVisible();
+  const before = await scroll.evaluate((element) => element.scrollTop);
+  // `print("FizzBuzz")`, beside the editor's left edge, where a finger scrolls the chart.
+  const from = await centerOf(page, page.locator('[data-block="fzb-prfb-001"][data-part="stmt"]'));
+  await touch(cdp, "touchStart", [from]);
+  await moveFinger(cdp, from, { x: from.x, y: from.y - 120 }, 8);
+  await touch(cdp, "touchEnd", []);
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
+  await expect(editor).toBeVisible();
+
+  // A tap while the chart still glides only stops it, so the tap waits for the chart to stand.
+  const settled = () =>
+    scroll.evaluate(
+      (element) =>
+        new Promise<boolean>((resolve) => {
+          const top = element.scrollTop;
+          setTimeout(() => resolve(element.scrollTop === top), 100);
+        }),
+    );
+  await expect.poll(settled).toBe(true);
+  const box = await scroll.boundingBox();
+  if (!box) throw new Error("not drawn");
+  // Clear of the panel's handle, which takes a touch 22 px into the canvas.
+  await page.touchscreen.tap(box.x + 40, box.y + box.height / 2);
+  await expect(editor).toHaveCount(0);
+});
+
 test("a long press on a block menu's entry shows its help and inserts nothing", async ({
   page,
 }) => {

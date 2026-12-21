@@ -1,7 +1,8 @@
 // How the canvas scrolls: it makes room for the editor on the edited chart node's right and
 // shows it, it scrolls the selected block's chart node and a run's current one into sight, and a
-// drag on its empty part scrolls it.
+// drag on its empty part scrolls it. A mouse drag on the canvas and a touch drag close no popup.
 import { useEffect, useEffectEvent, useLayoutEffect, type RefObject } from "react";
+import { DRAG_DISTANCE_PX } from "./drag";
 
 /** A stretch of one axis of the canvas's content, in px. */
 export type Span = { start: number; end: number };
@@ -105,12 +106,36 @@ export function useScrollIntoSight(
 }
 
 /**
+ * Keeps the click that follows the release being handled from every listener of the page, because
+ * a listener on the window's capture runs before all others. The browser fires that click in the
+ * same task as the release, so the listener is gone before any later click.
+ */
+function stopNextClick() {
+  const handleClick = (click: MouseEvent) => click.stopPropagation();
+  window.addEventListener("click", handleClick, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", handleClick, { capture: true }), 0);
+}
+
+/**
+ * Whether a popup closes for a touch drag, which leaves the block editor and the block menu open
+ * (`editor.md`, Block editor; Block menu). Base UI closes a popup on an outside touch that moves
+ * with the touch's own event, and on a tap with the tap's `mousedown`, which the browser also sends
+ * for a touch that moves too little to scroll.
+ */
+export function isTouchDrag(details: { reason: string; event: Event }): boolean {
+  return details.reason === "outside-press" && details.event.type.startsWith("touch");
+}
+
+/**
  * A mouse drag that starts on the empty canvas scrolls it with the pointer (`chart.md`, Zoom and
- * highlight). The empty canvas is every part of the scroller's content outside the chart nodes of
- * `svg` and the `controls` layer of connectors, menus, and messages. A press on a scroll bar
- * targets the scroller itself, so it never starts a drag, whether the scroll bar takes room or
- * overlays the content. A touch or pen drag scrolls the canvas as the browser scrolls any page, so
- * handling it here too would scroll the canvas twice.
+ * highlight), once the pointer has moved as far as it moves to drag a block (`DRAG_DISTANCE_PX`).
+ * The click that the browser fires on the release of a drag reaches no listener, so the drag is no
+ * press outside an open popup, such as the block editor (`editor.md`, Block editor); a press that
+ * moves less stays a click. The empty canvas is every part of the scroller's content outside the
+ * chart nodes of `svg` and the `controls` layer of connectors, menus, and messages. A press on a
+ * scroll bar targets the scroller itself, so it never starts a drag, whether the scroll bar takes
+ * room or overlays the content. A touch or pen drag scrolls the canvas as the browser scrolls any
+ * page, so handling it here too would scroll the canvas twice.
  */
 export function useDragToScroll(
   scroller: RefObject<HTMLDivElement | null>,
@@ -132,21 +157,30 @@ export function useDragToScroll(
       element.setPointerCapture(down.pointerId);
       const start = { x: down.clientX, y: down.clientY };
       const scrolled = { left: element.scrollLeft, top: element.scrollTop };
+      let dragging = false;
       const handlePointerMove = (move: PointerEvent) => {
         if (move.pointerId !== down.pointerId) return;
+        const moved = { x: move.clientX - start.x, y: move.clientY - start.y };
+        dragging ||= Math.hypot(moved.x, moved.y) > DRAG_DISTANCE_PX;
+        if (!dragging) return;
         element.scrollTo({
-          left: scrolled.left - (move.clientX - start.x),
-          top: scrolled.top - (move.clientY - start.y),
+          left: scrolled.left - moved.x,
+          top: scrolled.top - moved.y,
           behavior: "instant",
         });
+      };
+      const handlePointerUp = (up: PointerEvent) => {
+        if (up.pointerId === down.pointerId && dragging) stopNextClick();
       };
       // The capture ends with the release, a cancel, or the scroller leaving the page.
       const handleLostCapture = (lost: PointerEvent) => {
         if (lost.pointerId !== down.pointerId) return;
         element.removeEventListener("pointermove", handlePointerMove);
+        element.removeEventListener("pointerup", handlePointerUp);
         element.removeEventListener("lostpointercapture", handleLostCapture);
       };
       element.addEventListener("pointermove", handlePointerMove);
+      element.addEventListener("pointerup", handlePointerUp);
       element.addEventListener("lostpointercapture", handleLostCapture);
     };
     element.addEventListener("pointerdown", handlePointerDown);
