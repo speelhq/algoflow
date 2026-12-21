@@ -97,7 +97,7 @@ test.describe("header, Help, and routes", () => {
       "Run, Pause, Play, Replay",
     );
     // The editor's keys are in the table too.
-    await expect(help.getByRole("row", { name: /Tab, Shift\+Tab/ })).toContainText("slot");
+    await expect(help.getByRole("row", { name: /Tab, Shift\+Tab/ })).toContainText("field");
     await expect(help.getByRole("row", { name: /↑, ↓/ })).toContainText("highlight");
     await help.getByRole("button", { name: "Close" }).click();
     await expect(help).toHaveCount(0);

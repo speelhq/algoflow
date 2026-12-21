@@ -1,4 +1,5 @@
-// The keyboard table and three lines describing the loop; no external links.
+// The keyboard table, whose rows the page's keys and the block editor's give, and three lines
+// describing the loop; no external links.
 import { t } from "@/i18n/t";
 import { Button } from "@/ui/primitives/button";
 import {
@@ -9,22 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/primitives/dialog";
+import { HELP_ROWS, toKeysText } from "@/ui/problem/keys";
 
 const LOOP = ["build", "run", "submit"] as const;
-// Step over (Shift+→) joins the table with the action itself.
-const KEYS = [
-  "delete",
-  "undo",
-  "duplicate",
-  "run",
-  "step",
-  "skip",
-  "escape",
-  "tab",
-  "highlight",
-  "caret",
-  "enter",
-] as const;
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -49,12 +37,10 @@ export function HelpDialog({ open, onOpenChange }: Props) {
             </tr>
           </thead>
           <tbody>
-            {KEYS.map((key) => (
-              <tr key={key} className="border-t">
-                <td className="py-1 pr-4 text-xs whitespace-nowrap">
-                  {t(`app.help.keys.${key}.keys`)}
-                </td>
-                <td className="py-1">{t(`app.help.keys.${key}.action`)}</td>
+            {HELP_ROWS.map(({ row, combos }) => (
+              <tr key={row} className="border-t">
+                <td className="py-1 pr-4 text-xs whitespace-nowrap">{toKeysText(combos)}</td>
+                <td className="py-1">{t(`app.help.keys.${row}.action`)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,19 +1,27 @@
 // @vitest-environment jsdom
-// What the focused element owns; the keyboard table's Delete and Backspace stay in an open
-// editor; Ctrl/Cmd+Enter and the play button run, pause, play, and replay as one.
+// What the focused element owns; the keyboard table's one list, which the page acts on and Help
+// draws; the table's Delete and Backspace stay in an open editor; Ctrl/Cmd+Enter and the play
+// button run, pause, play, and replay as one.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ast } from "@/blocks/testing";
 import { useProgram } from "@/store/program";
 import { useRun } from "@/store/run";
 import { togglePlay } from "./actions";
-import { handlePageKey, ownsKeys } from "./keys";
+import { HELP_ROWS, PAGE_KEYS, handlePageKey, ownsKeys, toKeysText } from "./keys";
 import { useEditor } from "@/store/editor";
 import { settle } from "@/store/testing";
 
 const { each, range, num, print, v, program } = ast;
 
 function press(target: Element, key: string, mod = false) {
-  return { target, key, ctrlKey: mod, metaKey: false, getModifierState: () => false };
+  return {
+    target,
+    key,
+    ctrlKey: mod,
+    metaKey: false,
+    shiftKey: false,
+    getModifierState: () => false,
+  };
 }
 
 function element(html: string): Element {
@@ -52,6 +60,44 @@ describe("ownsKeys", () => {
     expect(ownsKeys(press(editor, "Backspace"))).toBe(true);
     expect(ownsKeys(press(editor, "z", true))).toBe(false);
     expect(ownsKeys(press(element("<button data-focus></button>"), "Delete"))).toBe(false);
+  });
+});
+
+describe("the keyboard table (pages.md, Keyboard)", () => {
+  it("presses each action by combinations that no other action takes", () => {
+    const texts = PAGE_KEYS.flatMap((pageKey) =>
+      pageKey.combos.map((combo) => toKeysText([combo])),
+    );
+    expect(new Set(texts).size).toBe(texts.length);
+  });
+
+  it("gives Help a row per row of the page's actions, in their order, then the editor's", () => {
+    expect(HELP_ROWS.map(({ row, combos }) => [row, toKeysText(combos)])).toEqual([
+      ["delete", "Delete, Backspace"],
+      ["undo", "Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z"],
+      ["duplicate", "Ctrl/Cmd+D"],
+      ["run", "Ctrl/Cmd+Enter"],
+      ["step", "→, ←"],
+      ["skip", "Ctrl/Cmd+→"],
+      ["escape", "Esc"],
+      ["tab", "Tab, Shift+Tab"],
+      ["highlight", "↑, ↓"],
+      ["caret", "←, →"],
+      ["enter", "Enter"],
+    ]);
+  });
+
+  it("leaves a key alone when the table names it with other modifiers", () => {
+    const block = print(num(1));
+    useProgram.setState({ program: program([block]) });
+    useEditor.getState().select(block.id);
+    useEditor.getState().closeEditor();
+    const keys = [
+      new KeyboardEvent("keydown", { key: "Delete", shiftKey: true }),
+      new KeyboardEvent("keydown", { key: "D", ctrlKey: true, shiftKey: true }),
+    ];
+    for (const event of keys) expect(handlePageKey(event)).toBe(false);
+    expect(useProgram.getState().program.main).toEqual([block]);
   });
 });
 

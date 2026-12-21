@@ -33,6 +33,7 @@ import {
 } from "@/ui/primitives/dropdown-menu";
 import { Slider } from "@/ui/primitives/slider";
 import { togglePlay } from "./actions";
+import { BACK_KEY, SKIP_KEY, STEP_KEY, toKeysText } from "./keys";
 
 /** The run bar's heights in px, which decide the room the chart keeps above it. */
 const RUN_BAR = { padding: 4, row: 36, positionRow: 28, border: 1 } as const;
@@ -116,21 +117,28 @@ function PlayButton() {
   );
 }
 
-/** Back, Step, or Skip: an icon whose tooltip gives its name and key, or why it can't act. */
-function StepControl(props: {
-  name: "back" | "step" | "skip";
-  icon: LucideIcon;
-  why: string | null;
-  onClick: () => void;
-}) {
-  const { name, icon: Icon, why, onClick } = props;
+/** Back, Step, and Skip: each one's icon, and the action of the keyboard table that it presses. */
+const STEP_CONTROLS = {
+  back: { icon: SkipBackIcon, pageKey: BACK_KEY },
+  step: { icon: SkipForwardIcon, pageKey: STEP_KEY },
+  skip: { icon: FastForwardIcon, pageKey: SKIP_KEY },
+} as const;
+
+/**
+ * Back, Step, or Skip: an icon whose tooltip gives its name and the keys that press it
+ * (`pages.md`, Keyboard), or why it can't act. A press acts as its keys do.
+ */
+function StepControl(props: { name: keyof typeof STEP_CONTROLS; why: string | null }) {
+  const { name, why } = props;
+  const { icon: Icon, pageKey } = STEP_CONTROLS[name];
+  const label = t(`run.${name}.label`);
   return (
     <Control
-      tooltip={why ?? t(`run.${name}.help`)}
+      tooltip={why ?? t("run.tip", { name: label, keys: toKeysText(pageKey.combos) })}
       disabled={why !== null}
       size="icon"
-      label={t(`run.${name}.label`)}
-      onClick={onClick}
+      label={label}
+      onClick={() => void pageKey.act()}
     >
       <Icon />
     </Control>
@@ -176,9 +184,6 @@ export function RunBar() {
   const step = useRun((s) => s.step);
   const total = useRun((s) => s.total);
   const outcome = useRun((s) => s.outcome);
-  const back = useRun((s) => s.back);
-  const stepOnce = useRun((s) => s.stepOnce);
-  const skip = useRun((s) => s.skip);
   const seek = useRun((s) => s.seek);
   const stop = useRun((s) => s.stop);
   const mode = useMode();
@@ -198,12 +203,10 @@ export function RunBar() {
         <PlayButton />
         <StepControl
           name="back"
-          icon={SkipBackIcon}
           why={notRunning ?? (step === 0 ? t("run.disabled.firstStep") : null)}
-          onClick={() => void back()}
         />
-        <StepControl name="step" icon={SkipForwardIcon} why={ended} onClick={stepOnce} />
-        <StepControl name="skip" icon={FastForwardIcon} why={ended} onClick={() => void skip()} />
+        <StepControl name="step" why={ended} />
+        <StepControl name="skip" why={ended} />
         <div className="min-w-4 flex-1" />
         <Control
           tooltip={notRunning ?? undefined}
