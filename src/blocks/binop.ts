@@ -10,8 +10,8 @@ import {
   compare,
   getHeapEntry,
   equals,
-  floatFloorDiv,
-  floatMod,
+  floorQuotient,
+  floorRemainder,
   isNumber,
   makeNumber,
   isTruthy,
@@ -42,12 +42,10 @@ function evaluateArithmetic(block: Binop, l: Value, r: Value, ctx: RunContext): 
       return { t: "float", v: a / b };
     case "//":
       if (b === 0) return ctx.fail(block.id, "E_DIV_ZERO");
-      return float ? { t: "float", v: floatFloorDiv(a, b) } : makeNumber(Math.floor(a / b), false);
+      return makeNumber(floorQuotient(a, b), float);
     case "%":
       if (b === 0) return ctx.fail(block.id, "E_DIV_ZERO");
-      return float
-        ? { t: "float", v: floatMod(a, b) }
-        : makeNumber(a - b * Math.floor(a / b), false);
+      return makeNumber(floorRemainder(a, b), float);
     case "**":
       if (a === 0 && b < 0) return ctx.fail(block.id, "E_DIV_ZERO");
       if (float || b < 0) return { t: "float", v: a ** b };

@@ -36,6 +36,19 @@ describe("binop (blocks.md)", () => {
     expect(evalExpr(bin("%", num(7), neg(num(2)))).data).toBe(-1);
   });
 
+  it("int `//` and `%` give CPython's result at the edge of the int range, signs differing", () => {
+    const max = 9007199254740991;
+    expect(evalExpr(bin("%", num(max), neg(num(7)))).value).toEqual({ t: "int", v: -4 });
+    expect(evalExpr(bin("%", neg(num(max)), num(7))).value).toEqual({ t: "int", v: 4 });
+    expect(evalExpr(bin("//", num(max), neg(num(7)))).value).toEqual({
+      t: "int",
+      v: -1286742750677285,
+    });
+    // An int zero has no sign, though `floorRemainder()` gives -0 for a negative divisor.
+    const zero = evalExpr(bin("%", num(6), neg(num(3)))).value;
+    expect(zero.t === "int" && Object.is(zero.v, 0)).toBe(true);
+  });
+
   it("`//` and `%` on floats follow CPython, the sign of zero included", () => {
     expect(evalExpr(bin("%", num(1), float(0.1))).data).toBe(1 % 0.1); // 0.09999999999999995 in both engines
     expect(evalExpr(bin("//", num(1), float(0.1))).data).toEqual({ $float: 9 });

@@ -17,8 +17,12 @@ export function makeNumber(n: number, float: boolean): NumberValue {
 const copySign = (magnitude: number, sign: number) =>
   sign < 0 || Object.is(sign, -0) ? -Math.abs(magnitude) : Math.abs(magnitude);
 
-/** Python `float.__mod__`: the result takes the divisor's sign, including for zero. */
-export function floatMod(a: number, b: number): number {
+/**
+ * Python's `%` on two numbers, the remainder of the floored quotient: it takes the divisor's sign,
+ * a float zero's sign included. JavaScript's `%` is exact, so the result is exact for two ints
+ * within the int range too.
+ */
+export function floorRemainder(a: number, b: number): number {
   let mod = a % b;
   if (mod !== 0) {
     if (b < 0 !== mod < 0) mod += b;
@@ -28,8 +32,11 @@ export function floatMod(a: number, b: number): number {
   return mod;
 }
 
-/** Python `float.__floordiv__`, consistent with `floatMod` (a == b * floordiv + mod). */
-export function floatFloorDiv(a: number, b: number): number {
+/**
+ * Python's `//` on two numbers, the floored quotient, consistent with `floorRemainder`
+ * (a == b * quotient + remainder), and exact for two ints within the int range.
+ */
+export function floorQuotient(a: number, b: number): number {
   const mod = a % b;
   let div = (a - mod) / b;
   if (mod !== 0 && b < 0 !== mod < 0) div -= 1;
