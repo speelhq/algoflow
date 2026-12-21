@@ -37,7 +37,28 @@ args     := (expr ("," expr)*)?
 The parser reads the text of an `exprs` slot as `args`: its values
 separated by commas (`language.md`, Expressions, Drafts).
 
-In a string, the parser decodes `\xNN` escapes.
+In a string, the parser decodes these escapes as CPython does:
+
+- `\\`, `\'`, `\"`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\v`
+- a backslash and one to three octal digits, such as `\101` and `\0`
+- `\x` and two hex digits, `\u` and four, or `\U` and eight, of a code
+  point that is no surrogate, such as `\u00e9`
+
+A string with any other escape that starts with `\x`, `\u`, `\U`, or
+`\N` gives `E_PARSE_SYNTAX` at the string's token:
+
+- one with too few hex digits, such as `\x4`, or one past `\U0010FFFF`.
+  CPython refuses both.
+- `\u` or `\U` of a surrogate, `D800` to `DFFF`. The application reads
+  two surrogates in a row as one character, and CPython reads two.
+- `\N`, such as `\N{BULLET}`. It names a character in CPython, and
+  decoding it would need a table of every Unicode character's name.
+
+A backslash before any other character stays in the string, as in
+CPython. For example: `"\q"` contains a backslash and a `q`.
+
+A text that the parser reads is one line (`editor.md`, Value line), so
+no backslash in it comes before a line break.
 
 A number literal that CPython rejects gives `E_PARSE_SYNTAX`. For
 example: `0777`.
