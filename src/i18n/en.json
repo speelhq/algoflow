@@ -546,15 +546,9 @@
     "pause": "Pause",
     "play": "Play",
     "replay": "Replay",
-    "back": {
-      "label": "Back"
-    },
-    "step": {
-      "label": "Step"
-    },
-    "skip": {
-      "label": "Skip"
-    },
+    "back": "Back",
+    "step": "Step",
+    "skip": "Skip",
     "tip": "{name} ({keys})",
     "stop": "Stop",
     "disabled": {

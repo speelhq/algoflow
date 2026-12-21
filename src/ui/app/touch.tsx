@@ -64,6 +64,12 @@ export function Tip(props: {
         if (!next && press.current) return;
         // The name shows on hover and on a long press, not on keyboard focus (`pages.md`, Touch).
         if (next && details.reason === "trigger-focus") return;
+        // Esc closes the tip and still reaches the page, which acts as the keyboard table states
+        // (`pages.md`, Keyboard), so a tip such as `Stop (Esc)` never takes the key it names.
+        if (details.reason === "escape-key") {
+          details.cancel();
+          details.allowPropagation();
+        }
         setOpen(next);
       }}
     >
