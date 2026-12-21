@@ -206,7 +206,7 @@ An issue quotes only these three things:
 A reader decides or checks from those words, and a heading alone doesn't
 find a part inside a table row.
 
-`pnpm issues [n …]` reads the open issues, or the issues it names, and
+`pnpm citations [n …]` reads the open issues, or the issues it names, and
 fails on an issue that holds one of these:
 
 - a reference, in the first form that `pnpm check` reads (References),
