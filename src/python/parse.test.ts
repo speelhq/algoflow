@@ -71,12 +71,49 @@ describe("parse", () => {
     expect(err("1 + {}")).toEqual({ code: "E_PARSE_SYNTAX", position: 4 });
   });
 
-  it("rejects number text CPython rejects and decodes \\x escapes", () => {
+  it("rejects number text CPython rejects", () => {
     expect(err("0777")).toEqual({ code: "E_PARSE_SYNTAX", position: 0 });
     expect(err("1 + 007")).toEqual({ code: "E_PARSE_SYNTAX", position: 4 });
     expect(parseExpr("00")).toMatchObject({ type: "num", value: 0, raw: "00" });
     expect(parseExpr("0.5")).toMatchObject({ type: "num", value: 0.5 });
-    expect(parseExpr('"a\\x41\\x01"')).toMatchObject({ type: "str", value: "aA" });
+  });
+
+  it("decodes each escape that CPython decodes, and keeps a backslash before any other character", () => {
+    const decoded: Array<[string, string]> = [
+      ['"caf\\u00e9"', "café"],
+      ['"\\U0001F600"', "😀"],
+      ['"a\\tb"', "a\tb"],
+      ['"\\101"', "A"],
+      ['"\\1012"', "A2"],
+      ['"\\0"', "\0"],
+      ['"\\a"', "\x07"],
+      ['"\\b\\f\\n\\r\\v"', "\b\f\n\r\v"],
+      ['"a\\x41\\x01"', "aA\x01"],
+      ["'\\\\\\'\\\"'", "\\'\""],
+      ['"\\q"', "\\q"],
+    ];
+    for (const [text, value] of decoded) {
+      expect(parseExpr(text)).toMatchObject({ type: "str", value });
+    }
+    expect(unparse(parseExpr('"caf\\u00e9"'))).toBe('"café"');
+  });
+
+  it("refuses a string with an escape that CPython refuses, a surrogate, or a name, at the string", () => {
+    const refused = [
+      '"\\x4"',
+      '"\\xg0"',
+      '"\\u00e"',
+      '"\\U0001F60"',
+      '"\\U00110000"',
+      '"\\ud83d\\ude00"',
+      '"\\U0000DFFF"',
+      '"\\N{BULLET}"',
+    ];
+    for (const text of refused) {
+      expect(err(`1 + ${text}`)).toEqual({ code: "E_PARSE_SYNTAX", position: 4 });
+    }
+    // The string ends at its own quote, so the text after it is read as tokens.
+    expect(variableSpans('"\\x4" + n')).toEqual([{ start: 8, end: 9 }]);
   });
 
   it("an int literal outside the int range is a syntax error at its token", () => {
