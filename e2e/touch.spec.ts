@@ -3,6 +3,7 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createDeclareFirstProgram, readSolution, seedProgram, seedProgress } from "./seed";
+import { settledBox } from "./settle";
 
 test.use({ viewport: { width: 1133, height: 650 }, hasTouch: true });
 
@@ -22,9 +23,7 @@ async function touch(
 
 /** A locator's center, once its box has settled after the fonts load. */
 async function centerOf(page: Page, locator: Locator): Promise<Point> {
-  await page.evaluate(() => document.fonts.ready.then(() => true));
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("not drawn");
+  const box = await settledBox(page, locator);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 

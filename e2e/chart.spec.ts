@@ -1,6 +1,7 @@
 // The chart, its Input chart nodes, zoom, path bar, and the solution.
 import { expect, test } from "./fixtures";
 import { seedProgram, seedProgress, readSolution } from "./seed";
+import { settledBox } from "./settle";
 
 test.beforeEach(async ({ page }) => {
   await seedProgress(page, {});
@@ -107,6 +108,7 @@ test("Ctrl with the wheel zooms the chart about the pointer and leaves the page'
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
   const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
+  await settledBox(page, node);
   const before = await center();
   await page.mouse.move(before.x, before.y);
   await page.keyboard.down("Control");
@@ -172,6 +174,7 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
       return { x: box.x + box.width / 2 - view.x, y: box.y + box.height / 2 - view.y };
     };
     // Scroll FizzBuzz along both axes so that `i % 3 == 0` stands at the canvas's center.
+    await settledBox(page, node);
     const start = await fromCenter();
     await scroll.evaluate((element, by) => element.scrollBy({ left: by.x, top: by.y }), start);
     const before = await fromCenter();
