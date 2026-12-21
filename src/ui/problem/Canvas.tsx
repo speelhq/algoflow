@@ -125,7 +125,8 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const selectedId = useEditor((s) => s.selectedId);
   const selections = useEditor((s) => s.selections);
   const editing = useEditor((s) => s.editing);
-  const hoveredId = useEditor((s) => s.hoveredId);
+  const hoveredLine = useEditor((s) => (s.hovered?.on === "line" ? s.hovered.id : null));
+  const setHovered = useEditor((s) => s.setHovered);
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const caseIndex = useRun((s) => s.caseIndex);
   const selectCase = useRun((s) => s.selectCase);
@@ -155,6 +156,10 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   );
   const { path, failed } = useRunPath(chart, mine, mode);
   const empty = mine.main.length === 0;
+  const hoverChartNode = useCallback(
+    (id: NodeId | null) => setHovered(id === null ? null : { id, on: "chartNode" }),
+    [setHovered],
+  );
   const selectChartNode = useCallback(
     (owner: NodeId, node: ChartNodeId, slot?: string) =>
       clickChartNode(owner, { routine: ROUTINE, node }, slot),
@@ -197,7 +202,8 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
           chart={chart}
           selectedId={readOnly ? null : selectedId}
           selections={selections}
-          hoveredId={hoveredId}
+          hoveredId={hoveredLine}
+          onHover={hoverChartNode}
           onSelect={selectChartNode}
           cases={readOnly ? undefined : cases}
           path={path}

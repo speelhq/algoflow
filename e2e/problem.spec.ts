@@ -1,6 +1,6 @@
 // The Problem page, its panel, and the Problem and Python tabs.
 import { expect, test } from "./fixtures";
-import { seedProgram, seedProgress, readSolution } from "./seed";
+import { createNum, createStoredProgram, seedProgram, seedProgress, readSolution } from "./seed";
 
 test.describe("Problem page", () => {
   test.beforeEach(async ({ page }) => {
@@ -147,6 +147,46 @@ test.describe("Python tab", () => {
     // The solution is read-only, so a click selects nothing.
     await fizz.click();
     await expect(page.locator('[data-testid="python-line"][data-selected]')).toHaveCount(0);
+  });
+
+  test("hovering a chart node lights its lines, and the selected and current lines scroll into view", async ({
+    page,
+  }) => {
+    // Sixty prints, `print(1)` to `print(60)`, under the line of the input `name`.
+    const prints = Array.from({ length: 60 }, (_, i) => {
+      const n = String(i + 1).padStart(2, "0");
+      return { id: `lng-pr${n}-001`, type: "print", args: [createNum(`lng-nm${n}-001`, i + 1)] };
+    });
+    await seedProgress(page, {});
+    await seedProgram(page, "hello", createStoredProgram(prints));
+    await page.goto("/#/p/hello");
+    await page.getByTestId("tab-python").click();
+    const lines = page.getByTestId("python-line");
+    const block = (n: string) => page.locator(`[data-block="lng-pr${n}-001"][data-part="stmt"]`);
+
+    await block("03").hover();
+    await expect(page.locator('[data-testid="python-line"][data-lit]')).toHaveText("4print(3)");
+    await page.getByRole("button", { name: "Copy", exact: true }).hover();
+    await expect(page.locator('[data-testid="python-line"][data-lit]')).toHaveCount(0);
+
+    await block("56").click();
+    const selected = page.locator('[data-testid="python-line"][data-selected]');
+    await expect(selected).toHaveText("57print(56)");
+    await expect(selected).toBeInViewport();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByTestId("position")).toBeVisible();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    // A run opens the Result tab.
+    await page.getByTestId("tab-python").click();
+    await lines.first().scrollIntoViewIfNeeded();
+    await expect(lines.nth(58)).not.toBeInViewport();
+    await block("58").click();
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    const current = page.locator('[data-testid="python-line"][data-current]');
+    await expect(current).toHaveText("59print(58)");
+    await expect(current).toBeInViewport();
   });
 
   test("Copy and Download .py give the shown file", async ({ page, context }) => {

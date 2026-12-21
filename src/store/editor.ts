@@ -1,7 +1,8 @@
 // Editor-side UI state of a page: the panel tab, the selected node and how many selections
-// the page has made, whether its editor is open and the slot a click on it chose, the node outlined from a hovered Python line,
-// whether the canvas shows the solution, the diagnostic Run or Submit led to, whether the learner
-// is filling a field, and the lines of `Variables` the learner opened.
+// the page has made, whether its editor is open and the slot a click on it chose, the block
+// hovered as a Python line or a chart node, whether the canvas shows the solution, the diagnostic
+// Run or Submit led to, whether the learner is filling a field, and the lines of `Variables` the
+// learner opened.
 import { create } from "zustand";
 import type { Diagnostic, NodeId } from "@/lang/types";
 import { isStatement } from "@/lang/scope";
@@ -13,6 +14,12 @@ export type PanelTab = "problem" | "result" | "python";
 export function panelTabs(challenge: boolean): readonly [PanelTab, ...PanelTab[]] {
   return challenge ? ["problem", "result", "python"] : ["result", "python"];
 }
+
+/**
+ * The block under a mouse or a pen, and where: its `line` of the Python tab, which the chart
+ * outlines, or its `chartNode`, whose lines the tab lights (`pages.md`, Panel, Python tab).
+ */
+export type Hovered = { id: NodeId; on: "line" | "chartNode" };
 
 export type EditorState = {
   tab: PanelTab;
@@ -35,7 +42,7 @@ export type EditorState = {
   insertedCaret: number | null;
   /** The selected node's editor is open; a press outside it closes it and keeps the selection. */
   editing: boolean;
-  hoveredId: NodeId | null;
+  hovered: Hovered | null;
   solution: boolean;
   /**
    * The diagnostic `Run` or `Submit` last led to (`run.md`, Run bar, Starting a run), shown in its
@@ -61,7 +68,7 @@ export type EditorState = {
   /** Selects the block the block menu has just inserted and opens its editor, its caret at `caret`. */
   selectInserted: (id: NodeId, caret: number) => void;
   setFilling: (filling: boolean) => void;
-  setHovered: (id: NodeId | null) => void;
+  setHovered: (hovered: Hovered | null) => void;
   showSolution: (shown: boolean) => void;
   /**
    * `Run` or `Submit` leads to `diagnostic`: selects `owner`, the statement holding it, and opens
@@ -93,7 +100,7 @@ export const useEditor = create<EditorState>()((set) => ({
   slot: null,
   insertedCaret: null,
   editing: false,
-  hoveredId: null,
+  hovered: null,
   solution: false,
   ledDiagnostic: null,
   filling: false,
@@ -119,7 +126,9 @@ export const useEditor = create<EditorState>()((set) => ({
     })),
   closeEditor: () => set({ editing: false, filling: false }),
   setFilling: (filling) => set({ filling }),
-  setHovered: (id) => set({ hoveredId: id }),
+  // The same block hovered on the same side keeps the state, so its readers don't render again.
+  setHovered: (hovered) =>
+    set((s) => (s.hovered?.id === hovered?.id && s.hovered?.on === hovered?.on ? s : { hovered })),
   showSolution: (shown) => set({ solution: shown }),
   toggleLine: (path) =>
     set(({ openLines }) => {
@@ -147,7 +156,7 @@ export const useEditor = create<EditorState>()((set) => ({
       insertedCaret: null,
       editing: false,
       filling: false,
-      hoveredId: null,
+      hovered: null,
       solution: false,
       ledDiagnostic: null,
     }),
