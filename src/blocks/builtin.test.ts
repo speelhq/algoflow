@@ -61,3 +61,16 @@ describe("builtin argument counts", () => {
     });
   });
 });
+
+describe("a builtin of a module (blocks.md, Notation, Calls and statements)", () => {
+  it("is written with its module, as Python calls it", () => {
+    const drawn = defineBuiltin({
+      name: "probe",
+      module: "random",
+      params: [{ name: "x" }],
+      evaluate: () => one,
+    });
+    expect(drawn.notation(createProbeCall(1))).toBe("random.probe({x})");
+    expect(probe.notation(createProbeCall(1))).toBe("probe({x})");
+  });
+});
