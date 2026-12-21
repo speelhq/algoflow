@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { unparse } from "@/python/emit";
-import { ast, evalExpr } from "./testing";
+import { ast, evalExpr, runAll } from "./testing";
 import { blockNotation } from "./registry";
 
-const { num, float, str, bin, v, neg, bool } = ast;
+const { num, float, str, bin, v, neg, bool, print, program } = ast;
 
 describe("binop (blocks.md)", () => {
   it("infix with parentheses only where precedence requires", () => {
@@ -28,6 +28,33 @@ describe("binop (blocks.md)", () => {
     expect(evalExpr(bin("*", num(3), num(4))).value).toEqual({ t: "int", v: 12 });
     expect(evalExpr(bin("**", num(2), num(10))).value).toEqual({ t: "int", v: 1024 });
     expect(evalExpr(bin("**", num(2), neg(num(1)))).value).toEqual({ t: "float", v: 0.5 });
+  });
+
+  it("a power with a float operand is the float nearest its exact value", () => {
+    // Each line is what CPython 3.13 prints for the same power.
+    const powers = [
+      bin("*", num(1000), bin("**", float(1.05), num(10))),
+      bin("**", float(0.9), num(4)),
+      bin("**", float(1.1), num(4)),
+      bin("**", neg(float(1.76)), num(3)),
+      bin("**", float(46.61), float(1.5)),
+    ];
+    const printed = powers.map((power) => runAll(program([print(power)])).stdout.join(""));
+    expect(printed).toEqual([
+      "1628.894626777442",
+      "0.6561",
+      "1.4641000000000004",
+      "-5.451776",
+      "318.21353959409083",
+    ]);
+  });
+
+  it("a power whose exact value is a tie takes the float with the even last bit", () => {
+    // 3 ** 34 is 16677181699666569, halfway between two floats; CPython on Linux prints the odd one.
+    expect(evalExpr(bin("**", float(3), num(34))).value).toEqual({
+      t: "float",
+      v: 16677181699666568,
+    });
   });
 
   it("`//` floors and `%` takes the divisor's sign", () => {

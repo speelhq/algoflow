@@ -5,6 +5,7 @@ import { createNodeId } from "@/lang/id";
 import { KINDS, type Expr, type Value } from "@/lang/types";
 import { binopPrecedence, isBinOp, isComparison } from "@/python/precedence";
 import { typeError } from "@/runtime/access";
+import { floatPower } from "@/runtime/power";
 import type { Event, Ref } from "@/runtime/types";
 import {
   compare,
@@ -50,7 +51,7 @@ function evaluateArithmetic(block: Binop, l: Value, r: Value, ctx: RunContext): 
         : makeNumber(a - b * Math.floor(a / b), false);
     case "**":
       if (a === 0 && b < 0) return ctx.fail(block.id, "E_DIV_ZERO");
-      if (float || b < 0) return { t: "float", v: a ** b };
+      if (float || b < 0) return { t: "float", v: floatPower(a, b) };
       return makeNumber(a ** b, false);
     default:
       return typeError(block.id, l, r, ctx);
