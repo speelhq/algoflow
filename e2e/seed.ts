@@ -69,7 +69,7 @@ export function createDeclareFirstProgram(): Record<string, unknown> {
 
 /** A stored program for problem id with main as given (opening the problem restores challengeId and inputs). */
 export function createStoredProgram(main: unknown[]): Record<string, unknown> {
-  return { version: 2, title: "", inputs: [], classes: [], functions: [], main };
+  return { version: 1, title: "", inputs: [], classes: [], functions: [], main };
 }
 
 /** An int literal of a stored program. */

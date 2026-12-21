@@ -117,7 +117,7 @@ export const ast = {
     main: Stmt[],
     opts: { inputs?: InputDecl[]; functions?: FunctionDef[]; title?: string } = {},
   ): Program => ({
-    version: 2,
+    version: 1,
     title: opts.title ?? "test",
     inputs: opts.inputs ?? [],
     classes: [],

@@ -3,7 +3,7 @@
 import { DIFFICULTIES, HINTS, TOPICS, type Challenge, type Localized } from "@/challenges/types";
 import { dataError } from "@/lang/data";
 import { dataKind } from "@/lang/kinds";
-import { CURRENT_VERSION, isInputDecl, migrate } from "@/lang/migrate";
+import { isInputDecl, migrate } from "@/lang/migrate";
 import { isRecord } from "@/lang/record";
 import type { Data, Kind } from "@/lang/types";
 import { isValidName, validate } from "@/lang/validate";
@@ -224,8 +224,8 @@ function checkHints(json: Record<string, unknown>, isLocalizedText: TextCheck): 
 }
 
 /**
- * The solution: its version, its inputs, its challenge id, its diagnostics, and a function for
- * each name of `defines`.
+ * The solution: its version, which migrate() reads, its inputs, its challenge id, its diagnostics,
+ * and a function for each name of `defines`.
  */
 function checkSolution(
   json: Record<string, unknown>,
@@ -234,9 +234,6 @@ function checkSolution(
   defines: readonly string[],
 ): string[] {
   const problems: string[] = [];
-  // The app bundles a solution as it is, with no migrate(), so an older version would reach it.
-  if (isRecord(json.solution) && json.solution.version !== CURRENT_VERSION)
-    problems.push(`solution.version must be ${CURRENT_VERSION}`);
   try {
     // A copy, because migrate() reads a draft as the value its text writes, while the build bundles
     // the solution as it is: the tests run the solution as the page gets it.

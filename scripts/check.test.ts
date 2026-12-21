@@ -166,11 +166,11 @@ describe("checkChallengeSchema", () => {
     ]);
   });
 
-  it("requires the solution in the current version, as the app reads it with no migrate()", () => {
+  it("rejects a solution of any version but the current one, as migrate() does", () => {
     const c = createValidChallenge();
-    const old = { ...c.solution, version: 1 };
-    expect(checkChallengeSchema({ ...c, solution: old }, "demo", EN_ONLY).problems).toEqual([
-      "solution.version must be 2",
+    const other = { ...c.solution, version: 2 };
+    expect(checkChallengeSchema({ ...c, solution: other }, "demo", EN_ONLY).problems).toEqual([
+      "solution: version: unsupported version 2",
     ]);
   });
 

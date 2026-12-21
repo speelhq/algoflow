@@ -1,13 +1,11 @@
-// Import validates a program of the current `version`, after it turns a program of `version` 1
-// into one: each `for` becomes an `each` over a `range`. It refuses what no edit could make: a
-// wrong shape, an unknown type, a bad id, a field its block would not write, a draft where no
-// field edits one text, a class, which no registered block definition constructs. What editing
-// reaches is validate()'s job. A draft whose text is now a value of its part is read as that
-// value, and a loop's variable that still holds a draft is named (`naming.ts`).
-import { createDraft, getBlockDef, hasBlockDef, registryKey } from "@/blocks/registry";
-import { unparse } from "@/python/emit";
+// Import validates a program of the current `version` and rejects any other. It refuses what no
+// edit could make: a wrong shape, an unknown type, a bad id, a field its block would not write, a
+// draft where no field edits one text, a class, which no registered block definition constructs.
+// What editing reaches is validate()'s job. A draft whose text is now a value of its part is read
+// as that value, and a loop's variable that still holds a draft is named (`naming.ts`).
+import { getBlockDef, hasBlockDef, registryKey } from "@/blocks/registry";
 import { storeCaption } from "./edit";
-import { createNodeId, isNodeId } from "./id";
+import { isNodeId } from "./id";
 import { KINDS, type Block, type Expr, type InputDecl, type Program, type Stmt } from "./types";
 import { nameDraftLoops } from "./naming";
 import { isRecord } from "./record";
@@ -25,7 +23,7 @@ export class MigrateError extends Error {
 }
 
 /** The version `migrate()` returns, which a program file of this build is written in. */
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 1;
 
 function expectArray(value: unknown, path: string): unknown[] {
   if (!Array.isArray(value)) throw new MigrateError(path, "expected an array");
@@ -227,42 +225,10 @@ function checkProgram(json: Record<string, unknown>): Program {
   return json as unknown as Program;
 }
 
-/**
- * Each `for` under `value` as an `each` of the same variable whose values are
- * `range(start, stop)`, or a draft of that text when a bound holds a draft, because a call inside a
- * field's value holds no draft (`language.md`, Storage, Export and import).
- */
-function upgradeLoops(value: unknown, path: string): void {
-  if (Array.isArray(value)) {
-    value.forEach((item, i) => upgradeLoops(item, `${path}[${i}]`));
-    return;
-  }
-  if (!isRecord(value)) return;
-  for (const [key, child] of Object.entries(value)) upgradeLoops(child, `${path}.${key}`);
-  if (value.type !== "for") return;
-  const { start, stop } = value;
-  checkExpr(start, `${path}.start`);
-  checkExpr(stop, `${path}.stop`);
-  const bounds = [start, stop] as Expr[];
-  const drafted = bounds.some((bound) => draftText(bound) !== undefined);
-  const text = bounds.map((bound) => draftText(bound) ?? unparse(bound)).join(", ");
-  delete value.start;
-  delete value.stop;
-  value.type = "each";
-  value.values = drafted
-    ? createDraft(`range(${text})`)
-    : { id: createNodeId(), type: "call", fn: "range", args: bounds };
-}
-
 export function migrate(json: unknown): Program {
   if (!isRecord(json)) throw new MigrateError("", "expected a program object");
-  const version = json.version;
-  if (version === 1) {
-    upgradeLoops(json.main, "main");
-    upgradeLoops(json.functions, "functions");
-    json.version = CURRENT_VERSION;
-  } else if (version !== CURRENT_VERSION) {
-    throw new MigrateError("version", `unsupported version ${String(version)}`);
+  if (json.version !== CURRENT_VERSION) {
+    throw new MigrateError("version", `unsupported version ${String(json.version)}`);
   }
   return nameDraftLoops(checkProgram(json));
 }
