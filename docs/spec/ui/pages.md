@@ -492,6 +492,10 @@ The tab's lines and the chart nodes are linked:
 
 - Hovering a line outlines its chart node, and hovering a `def` line
   outlines its function's `Start` chart node.
+- Hovering a block's chart node lights its lines, and hovering a
+  function's `Start` chart node lights its `def` line. A link from the
+  lines alone was rejected, because the learner also looks for a block's
+  code from the chart.
 - Selecting a block highlights its lines.
 - Clicking a line selects its statement block and, for a line in a
   function's body, shows that function's chart (`chart.md`, Charts and
@@ -499,6 +503,12 @@ The tab's lines and the chart nodes are linked:
   Editing on the chart, Selection and keys) and shows its function's
   chart.
 - In run mode, the line of the current statement is highlighted.
+
+In run mode, the tab scrolls the current statement's line into view.
+Otherwise it scrolls the selected block's lines into view. It scrolls by
+the least distance, when that statement or the selection changes and
+when the tab opens. Leaving the tab where it is was rejected, because a
+highlighted line out of view tells the learner nothing.
 
 While the solution is shown (Problem tab), the tab shows the solution's
 code, and its lines link to the solution's chart, because the learner
