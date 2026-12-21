@@ -157,13 +157,25 @@ test.describe("running FizzBuzz", () => {
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
   });
 
-  test("Stop stands right after Skip as an icon, and its tip gives its name and key", async ({
+  test("Back, Step, Skip, and Stop stand 32 px square and 12 px apart, Stop's tip its name and key", async ({
     page,
   }) => {
     await runPaused(page);
-    const bar = page.getByTestId("run-bar");
-    const buttons = bar.getByRole("button");
-    await expect(buttons.nth(3)).toHaveAccessibleName("Skip");
+    const buttons = page.getByTestId("run-bar").getByRole("button");
+    const boxes = [];
+    for (const [index, name] of ["Back", "Step", "Skip", "Stop"].entries()) {
+      const button = buttons.nth(index + 1);
+      await expect(button).toHaveAccessibleName(name);
+      const box = await button.boundingBox();
+      if (!box) throw new Error("not drawn");
+      expect([box.width, box.height]).toEqual([32, 32]);
+      boxes.push(box);
+    }
+    for (const [index, box] of boxes.slice(1).entries()) {
+      const before = boxes[index];
+      if (!before) throw new Error("no button before");
+      expect(box.x - (before.x + before.width)).toBe(12);
+    }
     const stop = buttons.nth(4);
     await expect(stop).toHaveAccessibleName("Stop");
     await expect(stop).toHaveText("");

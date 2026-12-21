@@ -1,10 +1,10 @@
 // The run bar over the chart's top right (`run.md`, Run bar). Its first row holds, in both
 // modes, the play button (`Run`, or while running `Pause`, `Play`, or `Replay` at the last step),
-// Back, Step, Skip, and Stop as icons, and the speed's menu; in build mode all but the play button
-// and the speed are disabled, so no button moves when a run starts. While running, a second row
-// holds the position bar `step k of N`, which seeks to any step, and a pre-run that hit the event
-// limit is reported under it, with the error's own hint. In a narrow canvas, the speed shows its
-// icon alone.
+// Back, Step, Skip, and Stop as outlined icons 12 px apart, and the speed's menu; in build mode
+// all but the play button and the speed are disabled, so no button moves when a run starts. While
+// running, a second row holds the position bar `step k of N`, which seeks to any step, and a
+// pre-run that hit the event limit is reported under it, with the error's own hint. In a narrow
+// canvas, the speed shows its icon alone.
 import type { ReactNode } from "react";
 import {
   ChevronDownIcon,
@@ -70,7 +70,7 @@ function Control(props: {
   keys: readonly Combo[];
   /** `default` for a button that shows its name beside its icon, `icon` for its icon alone. */
   size: "default" | "icon";
-  variant: "default" | "ghost";
+  variant: "default" | "outline";
   icon: ReactNode;
   className?: string;
   onClick: () => void;
@@ -138,7 +138,7 @@ function StepControl(props: { name: keyof typeof STEP_CONTROLS; why: string | nu
       why={why}
       keys={pageKey.combos}
       size="icon"
-      variant="ghost"
+      variant="outline"
       icon={<Icon />}
       onClick={() => void pageKey.act()}
     />
@@ -199,7 +199,8 @@ export function RunBar() {
       style={{ padding: RUN_BAR.padding }}
       data-testid="run-bar"
     >
-      <div className="flex items-center gap-0.5" style={{ height: RUN_BAR.row }}>
+      {/* 12 px apart, so two 32 px buttons' press areas don't overlap (`pages.md`, Buttons). */}
+      <div className="flex items-center gap-3" style={{ height: RUN_BAR.row }}>
         <PlayButton />
         <StepControl
           name="back"
@@ -212,11 +213,11 @@ export function RunBar() {
           why={notRunning}
           keys={ESCAPE_KEY.combos}
           size="icon"
-          variant="ghost"
+          variant="outline"
           icon={<SquareIcon />}
           onClick={stop}
         />
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="h-5 w-px bg-border" />
         <Speed />
       </div>
       {runMode && (
