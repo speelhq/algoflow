@@ -8,8 +8,9 @@ line, and the verification.
 
 ## Block menu
 
-The block menu lists the statement block definitions, except those marked
-`hidden`, with a search over each entry's line, `label`, and `help`.
+The block menu lists the block definitions that declare a `category`
+(`blocks.md`, The block definition), with a search over each entry's
+line, `label`, and `help`.
 Restricting the menu per challenge was rejected, because it hides the
 language and adds authoring work.
 
