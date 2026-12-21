@@ -1,13 +1,15 @@
 // The emitted code of the shown program, the solution while it is shown, with line numbers;
 // keywords, strings, numbers, and comments are colored. Hovering a line outlines its owner's chart
-// node, clicking it selects its block, the selected block's lines are highlighted, and while running
-// the current statement's line is too. The read-only solution has no selection.
-import { useEffect, useMemo, useRef } from "react";
+// node, hovering a chart node lights its lines, clicking a line selects its block, the selected
+// block's lines are highlighted, and while running the current statement's line is too; the tab
+// scrolls those lines into view. The read-only solution has no selection.
+import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import type { Challenge } from "@/challenges";
 import { caseInputs } from "@/challenges/cases";
 import { t } from "@/i18n/t";
 import { cn } from "@/lib/utils";
 import { toFlowGraph } from "@/lang/flow";
+import type { NodeId } from "@/lang/types";
 import { isStatement } from "@/lang/scope";
 import { emit } from "@/python/emit";
 import { useEditor } from "@/store/editor";
@@ -49,6 +51,7 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
       : (toFlowGraph(running, routine).nodes[s.activeNode]?.block ?? null);
   });
   const selectedId = useEditor((s) => s.selectedId);
+  const hoveredChartNode = useEditor((s) => (s.hovered?.on === "chartNode" ? s.hovered.id : null));
   const setHovered = useEditor((s) => s.setHovered);
   const select = useEditor((s) => s.select);
 
@@ -63,6 +66,7 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
     [map, isSolution, selectedId],
   );
   const active = useMemo(() => nodeLines(map, runMode ? activeId : null), [map, runMode, activeId]);
+  const lit = useMemo(() => nodeLines(map, hoveredChartNode), [map, hoveredChartNode]);
 
   // One delegated listener pair on the list, so the lines stay plain markup.
   const list = useRef<HTMLOListElement>(null);
@@ -74,7 +78,10 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
       const number = Number(target?.closest<HTMLElement>("[data-line]")?.dataset.line);
       return Number.isFinite(number) ? (owners.get(number) ?? null) : null;
     };
-    const handleMouseOver = (event: MouseEvent) => setHovered(ownerAt(event));
+    const handleMouseOver = (event: MouseEvent) => {
+      const owner = ownerAt(event);
+      setHovered(owner === null ? null : { id: owner, on: "line" });
+    };
     const handleMouseLeave = () => setHovered(null);
     const handleClick = (event: MouseEvent) => {
       const owner = ownerAt(event);
@@ -94,6 +101,21 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
       setHovered(null); // the tab may unmount while a line is hovered
     };
   }, [owners, program, isSolution, setHovered, select]);
+
+  // The current line in run mode, else the selected block's lines, scrolled into view by the least
+  // distance when that statement or the selection changes and when the tab opens, their first line
+  // last so that it shows when they are taller than the tab (`pages.md`, Panel, Python tab).
+  const stepping = runMode && active.size > 0;
+  const shown = stepping ? active : selected;
+  const shownId = stepping ? activeId : selectedId;
+  const scrollToShown = useEffectEvent((id: NodeId | null) => {
+    if (id === null || shown.size === 0) return;
+    for (const number of [Math.max(...shown), Math.min(...shown)]) {
+      const line = list.current?.querySelector(`[data-line="${number}"]`);
+      line?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  });
+  useEffect(() => scrollToShown(shownId), [shownId]);
 
   return (
     <div className="flex flex-col gap-3" data-testid="python-tab">
@@ -119,8 +141,11 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
               data-testid="python-line"
               data-line={line}
               data-selected={selected.has(line) || undefined}
+              data-current={active.has(line) || undefined}
+              data-lit={lit.has(line) || undefined}
               className={cn(
                 "flex cursor-pointer border-l-2 border-transparent hover:bg-muted/60",
+                lit.has(line) && "bg-muted/60",
                 selected.has(line) && "border-selection bg-selection/10",
                 active.has(line) && "border-selection bg-selection/20",
               )}

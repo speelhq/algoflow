@@ -35,7 +35,7 @@ import {
 import type { Path } from "./path";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
-import { useClickToSelect, type OnSelect } from "./pointer";
+import { useHoverBlock, useClickToSelect, type OnSelect } from "./pointer";
 import { useDragToScroll, useEditorRoom, useScrollIntoSight, type Sight } from "./scroll";
 import { usePinchZoom, useWheelZoom, useZoom, type Zoom } from "./zoom";
 
@@ -52,6 +52,8 @@ type Props = {
    */
   selections: number;
   hoveredId?: NodeId | null;
+  /** The block whose chart node a mouse or a pen comes over, or null as it leaves every one. */
+  onHover?: (block: NodeId | null) => void;
   onSelect?: OnSelect;
   /** The cases an Input chart node's menu lists, and what choosing one does; absent while read-only. */
   cases?: {
@@ -522,6 +524,7 @@ export function Chart(props: Props) {
     selectedId = null,
     selections,
     hoveredId = null,
+    onHover,
     onSelect,
     cases,
     path,
@@ -581,6 +584,7 @@ export function Chart(props: Props) {
     edited: edited ? toSight(edited, true).x : null,
   });
   useClickToSelect(svg, onSelect);
+  useHoverBlock(svg, onHover);
   const current = path?.current ?? null;
   const currentNode = chart.nodes.find((node) => node.id === current);
   // The room above and below a chart node scrolled into sight, at the chart's scale.
