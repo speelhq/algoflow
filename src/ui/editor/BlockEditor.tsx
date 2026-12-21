@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { registryKey } from "@/blocks/registry";
 import { useEditor } from "@/store/editor";
 import { useProgram } from "@/store/program";
+import { isTouchDrag } from "@/ui/chart/scroll";
 import { slotSpans } from "@/ui/chart/text";
 import { Tip } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
@@ -520,7 +521,7 @@ export function BlockEditor({ id }: { id: NodeId }) {
     <Popover
       open
       onOpenChange={(open, details) => {
-        if (open) return;
+        if (open || isTouchDrag(details)) return;
         if (details.reason === "escape-key") select(null);
         else closeEditor();
       }}

@@ -1,7 +1,8 @@
 // Dragging a chart node onto a connector: the chart nodes of statements are draggable, the connectors are
 // drop targets, and the page decides whether a drop applies (`onMove` returns the reason a
 // drop is refused). A refused drop shows its reason beside the connector for a moment. A mouse or
-// a pen starts a drag at its first move, and a touch after a long press (`chart.md`, Dragging).
+// a pen starts a drag once it moves more than `DRAG_DISTANCE_PX`, and a touch after a long press
+// (`chart.md`, Dragging).
 import {
   DndContext,
   DragOverlay,
@@ -127,6 +128,13 @@ export const nearestConnector: CollisionDetection = (args) => {
   return best ? [best.collision] : [];
 };
 
+/**
+ * How far in px a press of a mouse or a pen moves before it drags, whether it lifts a chart node's
+ * block or scrolls the empty canvas (`useDragToScroll()`); a press that moves less is a click
+ * (`chart.md`, Editing on the chart, Dragging).
+ */
+export const DRAG_DISTANCE_PX = 6;
+
 /** The pointer sensor for a mouse or a pen; a touch is `TouchSensor`'s, which waits for a long press. */
 class MouseOrPenSensor extends PointerSensor {
   static activators = PointerSensor.activators.map((activator) => ({
@@ -169,7 +177,7 @@ export function ChartDrag(props: {
 }) {
   const { moves, edges, children } = props;
   const sensors = useSensors(
-    useSensor(MouseOrPenSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseOrPenSensor, { activationConstraint: { distance: DRAG_DISTANCE_PX } }),
     useSensor(LongPressSensor, {
       activationConstraint: { delay: LONG_PRESS_MS, tolerance: LONG_PRESS_TOLERANCE_PX },
     }),

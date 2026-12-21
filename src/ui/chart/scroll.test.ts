@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { toEditorScroll, toNearestScroll, toSpanWithRoom } from "./scroll";
+import { isTouchDrag, toEditorScroll, toNearestScroll, toSpanWithRoom } from "./scroll";
+
+describe("isTouchDrag", () => {
+  it("is a press outside reported with a touch's own event, as Base UI reports a touch that moves", () => {
+    expect(isTouchDrag({ reason: "outside-press", event: new Event("touchmove") })).toBe(true);
+    expect(isTouchDrag({ reason: "outside-press", event: new Event("touchend") })).toBe(true);
+  });
+
+  it("is no tap, which Base UI reports with its mousedown, and no other reason", () => {
+    expect(isTouchDrag({ reason: "outside-press", event: new Event("mousedown") })).toBe(false);
+    expect(isTouchDrag({ reason: "outside-press", event: new Event("click") })).toBe(false);
+    expect(isTouchDrag({ reason: "escape-key", event: new Event("touchend") })).toBe(false);
+  });
+});
 
 describe("toEditorScroll", () => {
   it("scrolls by the width that the editor lacks on the chart node's right", () => {

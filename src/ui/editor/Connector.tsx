@@ -7,6 +7,7 @@ import { t } from "@/i18n/t";
 import type { Place } from "@/lang/types";
 import { useProgram } from "@/store/program";
 import { Tip } from "@/ui/app/touch";
+import { isTouchDrag } from "@/ui/chart/scroll";
 import { Input } from "@/ui/primitives/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/primitives/popover";
 import { insertBlock } from "./edits";
@@ -119,7 +120,12 @@ function Entries({ place, done }: { place: Place; done: () => void }) {
 export function Connector({ place, first }: { place: Place; first: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next, details) => {
+        if (!isTouchDrag(details)) setOpen(next);
+      }}
+    >
       {/* The `+` sits on the edge; the first block's label stands beside it, clear of the edge. */}
       <div className="relative flex -translate-x-1/2 -translate-y-1/2 items-center">
         <PopoverTrigger
