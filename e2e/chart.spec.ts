@@ -128,6 +128,44 @@ test("Ctrl with the wheel zooms the chart about the pointer and leaves the page'
   expect(await page.evaluate(() => window.devicePixelRatio)).toBe(pixelRatio);
 });
 
+test("a chart narrower than the canvas stands at its center from the first frame that draws it", async ({
+  page,
+}) => {
+  // How far the chart's center is from the canvas's in the first frame that draws them, read by a
+  // resize observer of the canvas made after the app's own: the browser calls it after the app's,
+  // and before it paints that frame.
+  await page.addInitScript(() => {
+    const gaps: number[] = [];
+    Object.assign(window, { firstFrameGaps: gaps });
+    const mutations = new MutationObserver(() => {
+      const scroll = document.querySelector('[data-testid="chart-scroll"]');
+      if (!scroll) return;
+      mutations.disconnect();
+      const sizes = new ResizeObserver(() => {
+        sizes.disconnect();
+        const chart = document.querySelector('[data-testid="chart"]');
+        if (!chart) return;
+        const box = chart.getBoundingClientRect();
+        const view = scroll.getBoundingClientRect();
+        const center = view.left + scroll.clientLeft + scroll.clientWidth / 2;
+        gaps.push(Math.abs(box.left + box.width / 2 - center));
+      });
+      sizes.observe(scroll);
+    });
+    mutations.observe(document, { childList: true, subtree: true });
+  });
+  await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
+  await page.goto("/#/p/fizzbuzz");
+  const settled = await settledBox(page, page.getByTestId("chart"));
+  const canvasWidth = await page.getByTestId("chart-scroll").evaluate((e) => e.clientWidth);
+  expect(settled.width).toBeLessThan(canvasWidth);
+  const gaps = await page.evaluate(
+    () => (window as unknown as { firstFrameGaps: number[] }).firstFrameGaps,
+  );
+  expect(gaps).toHaveLength(1);
+  expect(gaps[0]).toBeLessThanOrEqual(1);
+});
+
 test.describe("with the panel at half of a window 1280 px wide", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
