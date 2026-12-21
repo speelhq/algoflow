@@ -23,6 +23,7 @@ const findNodeId = (block: NodeId | null, part: ChartNode["part"], drawn = chart
 
 function state(partial: Partial<PathState>): PathState {
   return {
+    step: 0,
     finished: false,
     activeNode: null,
     taken: {},

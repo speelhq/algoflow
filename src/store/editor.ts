@@ -1,5 +1,5 @@
-// Editor-side UI state of a page: the panel tab, the selected node, whether its editor is
-// open and the slot a click on it chose, the node outlined from a hovered Python line,
+// Editor-side UI state of a page: the panel tab, the selected node and how many selections
+// the page has made, whether its editor is open and the slot a click on it chose, the node outlined from a hovered Python line,
 // whether the canvas shows the solution, the diagnostic Run or Submit led to, the statement
 // whose editor has a field with the keyboard, and the lines of `Variables` the learner opened.
 import { create } from "zustand";
@@ -17,6 +17,12 @@ export function panelTabs(challenge: boolean): readonly [PanelTab, ...PanelTab[]
 export type EditorState = {
   tab: PanelTab;
   selectedId: NodeId | null;
+  /**
+   * How many times `select`, `selectInserted`, and `lead` have set the selection, so the canvas
+   * scrolls the selected block's chart node into sight at each selection, a selection of the
+   * block already selected included (`chart.md`, Zoom and highlight).
+   */
+  selections: number;
   /**
    * The slot the editor opens focused on: the one clicked on the chart node, an argument of the
    * method whose lines a statement shows named by its parameter (`NotationSpan`).
@@ -82,6 +88,7 @@ function requireStatement(id: NodeId): NodeId {
 export const useEditor = create<EditorState>()((set) => ({
   tab: "problem",
   selectedId: null,
+  selections: 0,
   slot: null,
   insertedCaret: null,
   editing: false,
@@ -92,19 +99,21 @@ export const useEditor = create<EditorState>()((set) => ({
   openLines: new Set(),
   setTab: (tab) => set({ tab }),
   select: (id, slot, edit = true) =>
-    set({
+    set((s) => ({
       selectedId: id === null ? null : requireStatement(id),
+      selections: s.selections + 1,
       slot: slot ?? null,
       insertedCaret: null,
       editing: id !== null && edit,
-    }),
+    })),
   selectInserted: (id, caret) =>
-    set({
+    set((s) => ({
       selectedId: requireStatement(id),
+      selections: s.selections + 1,
       slot: null,
       insertedCaret: caret,
       editing: true,
-    }),
+    })),
   closeEditor: () => set({ editing: false }),
   setTyping: (id) => set({ typing: id }),
   setHovered: (id) => set({ hoveredId: id }),
@@ -117,14 +126,15 @@ export const useEditor = create<EditorState>()((set) => ({
     }),
   closeLines: () => set({ openLines: new Set() }),
   lead: (owner, diagnostic) =>
-    set({
+    set((s) => ({
       selectedId: owner === null ? null : requireStatement(owner),
+      selections: s.selections + 1,
       slot: null,
       insertedCaret: null,
       editing: owner !== null,
       ledDiagnostic: diagnostic,
       solution: false,
-    }),
+    })),
   open: (tab) =>
     set({
       tab,

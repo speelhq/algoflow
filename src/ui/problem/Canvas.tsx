@@ -108,6 +108,7 @@ function useRunPath(
     if (!chart || !isRunMode(mode)) return { failed: false };
     const shown = (run.state?.frames[run.frame]?.routine ?? "main") === ROUTINE;
     const path = toPath(chart, {
+      step: run.step,
       finished: run.status === "done",
       activeNode: shown ? run.activeNode : null,
       taken: shown ? run.taken : {},
@@ -122,6 +123,7 @@ function useRunPath(
 export function Canvas({ challenge }: { challenge?: Challenge }) {
   const mine = useProgram((s) => s.program);
   const selectedId = useEditor((s) => s.selectedId);
+  const selections = useEditor((s) => s.selections);
   const editing = useEditor((s) => s.editing);
   const hoveredId = useEditor((s) => s.hoveredId);
   const typing = useEditor((s) => s.typing);
@@ -202,6 +204,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
           key={isSolution ? "solution" : "mine"}
           chart={chart}
           selectedId={readOnly ? null : selectedId}
+          selections={selections}
           hoveredId={hoveredId}
           onSelect={selectChartNode}
           cases={readOnly ? undefined : cases}

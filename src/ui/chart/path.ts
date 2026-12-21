@@ -6,6 +6,8 @@ import type { ChartEdge, ChartLayout, PlacedNode } from "./layout";
 
 /** The published state that the path is drawn from, for the routine whose chart is drawn. */
 export type PathState = {
+  /** The run's step. */
+  step: number;
   /** The run finished (`done`): `End` is on the path. */
   finished: boolean;
   activeNode: ChartNodeId | null;
@@ -27,6 +29,11 @@ export type Path = {
   comparisons: Map<ChartNodeId, Record<NodeId, boolean>>;
   /** The chart node the run is at, outlined as running or as where the run failed. */
   current: ChartNodeId | null;
+  /**
+   * The run's step, at each of which the canvas scrolls the current chart node into sight
+   * (`chart.md`, Zoom and highlight).
+   */
+  step: number;
   breakpoint: ChartNodeId | null;
 };
 
@@ -95,6 +102,7 @@ export function toPath(chart: ChartLayout, state: PathState): Path {
     marks,
     comparisons,
     current: state.activeNode,
+    step: state.step,
     breakpoint: state.breakpoint,
   };
 }

@@ -1,8 +1,35 @@
 // How the canvas scrolls: it makes room for the editor on the edited chart node's right and
-// shows it, it keeps the current chart node of a run in view, and a drag on its empty part
-// scrolls it.
-import { useEffect, useLayoutEffect, type RefObject } from "react";
-import type { ChartNodeId } from "@/lang/types";
+// shows it, it scrolls the selected block's chart node and a run's current one into sight, and a
+// drag on its empty part scrolls it.
+import { useEffect, useEffectEvent, useLayoutEffect, type RefObject } from "react";
+
+/** A stretch of one axis of the canvas's content, in px. */
+export type Span = { start: number; end: number };
+
+/**
+ * What the canvas shows of a chart node, in its content: the chart node with the gap the canvas
+ * keeps beside it and the open editor, sideways, and the chart node alone, downward.
+ */
+export type Sight = { x: Span; y: Span };
+
+/**
+ * Where the canvas scrolls along one axis to show `span` in a view `size` px long at `scroll`: by
+ * the least distance where the span fits, and to the span's start where it doesn't. It is the
+ * editor's rule (`toEditorScroll`), which shows the span's end, with a scroll back to the span's
+ * start where the span lies before the view.
+ */
+export function toNearestScroll(scroll: number, size: number, span: Span): number {
+  return Math.min(span.start, toEditorScroll(scroll, size, span));
+}
+
+/**
+ * `span` with `room` on each side, or with as much as a view `size` px long holds, the same on
+ * either side.
+ */
+export function toSpanWithRoom(span: Span, room: number, size: number): Span {
+  const kept = Math.min(room, Math.max(0, (size - (span.end - span.start)) / 2));
+  return { start: span.start - kept, end: span.end + kept };
+}
 
 /** The widths in px that decide the editor's room on the canvas. */
 type Widths = {
@@ -14,10 +41,8 @@ type Widths = {
    * Where the edited chart node's left edge and the open editor's right edge stand in the content,
    * each with the gap the canvas keeps beside it; null while no editor is open.
    */
-  edited: { left: number; right: number } | null;
+  edited: Span | null;
 };
-
-type Edited = NonNullable<Widths["edited"]>;
 
 /**
  * Where the canvas scrolls to show the open editor (`editor.md`, Block editor). Where the chart node
@@ -25,40 +50,58 @@ type Edited = NonNullable<Widths["edited"]>;
  * otherwise it scrolls the chart node's left edge to the gap at the canvas's left edge, and the
  * editor covers the chart node's right part.
  */
-export function toEditorScroll(scrollLeft: number, canvasWidth: number, edited: Edited): number {
-  const { left, right } = edited;
-  return right - left <= canvasWidth ? Math.max(scrollLeft, right - canvasWidth) : left;
+export function toEditorScroll(scrollLeft: number, canvasWidth: number, edited: Span): number {
+  const { start, end } = edited;
+  return end - start <= canvasWidth ? Math.max(scrollLeft, end - canvasWidth) : start;
 }
 
 /**
  * Adds room for the open editor where the content lacks it, and scrolls the canvas to show it
- * (`toEditorScroll`). Returns the width added to the content.
+ * (`toEditorScroll`) whenever the edited chart node or the editor moves. Returns the width added
+ * to the content.
  */
 export function useEditorRoom(scroller: RefObject<HTMLDivElement | null>, widths: Widths): number {
   const { canvasWidth, contentWidth, edited } = widths;
-  const left = edited?.left ?? null;
-  const right = edited?.right ?? null;
+  const start = edited?.start ?? null;
+  const end = edited?.end ?? null;
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (!element || left === null || right === null) return;
-    const target = toEditorScroll(element.scrollLeft, canvasWidth, { left, right });
+    if (!element || start === null || end === null) return;
+    const target = toEditorScroll(element.scrollLeft, canvasWidth, { start, end });
     if (target !== element.scrollLeft) element.scrollTo({ left: target, behavior: "instant" });
-  }, [scroller, left, right, canvasWidth]);
+  }, [scroller, start, end, canvasWidth]);
   // The content's x that the canvas shows at its right edge while the editor is open.
-  const reach = left === null || right === null ? null : Math.min(right, left + canvasWidth);
+  const reach = start === null || end === null ? null : Math.min(end, start + canvasWidth);
   return reach === null ? 0 : Math.max(0, reach - contentWidth);
 }
 
-/** Scrolls the current chart node of a run into view whenever it changes. */
-export function useScrollToCurrent(
-  svg: RefObject<SVGSVGElement | null>,
-  current: ChartNodeId | null,
+/**
+ * Scrolls the canvas to show `sight` at each new `at`, null while there is nothing to show
+ * (`chart.md`, Zoom and highlight): by the least distance, with `room` px above and below the chart
+ * node where the canvas holds it. The `inset` px at the canvas's top, the margin kept for the run
+ * bar, are out of sight. A zoom or an edit that moves the chart node scrolls nothing here, so the
+ * canvas stays where the zoom put it.
+ */
+export function useScrollIntoSight(
+  scroller: RefObject<HTMLDivElement | null>,
+  at: number | null,
+  view: { sight: Sight | null; inset: number; room: number },
 ) {
-  useEffect(() => {
-    if (current === null) return;
-    const node = svg.current?.querySelector(`[data-chart-node="${current}"]`);
-    node?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [svg, current]);
+  const scroll = useEffectEvent(() => {
+    const element = scroller.current;
+    const { sight, inset, room } = view;
+    if (!element || !sight) return;
+    const height = element.clientHeight - inset;
+    const left = toNearestScroll(element.scrollLeft, element.clientWidth, sight.x);
+    const y = toSpanWithRoom(sight.y, room, height);
+    const top = toNearestScroll(element.scrollTop + inset, height, y) - inset;
+    if (left !== element.scrollLeft || top !== element.scrollTop) {
+      element.scrollTo({ left, top, behavior: "instant" });
+    }
+  });
+  useLayoutEffect(() => {
+    if (at !== null) scroll();
+  }, [at]);
 }
 
 /**

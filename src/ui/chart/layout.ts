@@ -144,6 +144,12 @@ const HEIGHT: Record<Shape, number> = {
   diamond: 34,
   junction: 0,
 };
+/**
+ * The room the canvas keeps above and below a chart node that it scrolls into sight, so the edges
+ * that enter and leave it show (`chart.md`, Zoom and highlight): a box and the edge with a
+ * connector before it, which shows the box before or after it in a region of boxes.
+ */
+export const ROW = HEIGHT.box + GAP_Y;
 
 /** A width estimated from the length of the text, where no font can measure it. */
 export const estimatedWidth: Measure = (span) => span.text.length * 7.2;
