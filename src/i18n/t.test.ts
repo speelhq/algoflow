@@ -44,6 +44,20 @@ describe("t", () => {
     expect(parts.map((part) => part.text).join("")).toBe(t("run.narrate.write", params));
   });
 
+  it("cuts a phrase into its words and its code, joining the code that follows code", () => {
+    const params = {
+      what: ["a list", toCodeText("["), toCodeText("1"), toCodeText("]")],
+      value: 5,
+    };
+    expect(tParts("run.narrate.write", params)).toEqual([
+      { text: "a list", code: false },
+      { text: "[1]", code: true },
+      { text: " is now ", code: false },
+      { text: "5", code: false },
+    ]);
+    expect(t("run.narrate.write", params)).toBe("a list[1] is now 5");
+  });
+
   it("does not read placeholders from Object.prototype", () => {
     expect(interpolate("{toString} {constructor}", {})).toBe("{toString} {constructor}");
   });

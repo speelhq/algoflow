@@ -17,7 +17,12 @@ export type Locale = "en" | "ja";
  * Typefaces). The code that makes the value marks it, because only that code knows what it is.
  */
 export type CodeText = { code: string };
-export type Params = Record<string, string | number | CodeText>;
+/**
+ * A parameter's value of words and code in reading order, such as a location whose list no
+ * variable holds: `a list` in words, then `[1]` as code.
+ */
+export type Phrase = ReadonlyArray<string | CodeText>;
+export type Params = Record<string, string | number | CodeText | Phrase>;
 
 export function toCodeText(text: string): CodeText {
   return { code: text };
@@ -41,11 +46,19 @@ export function getLocale(): Locale {
 /** A piece of a catalog text: the text's own words, or a parameter's value, `code` when it is code. */
 export type TextPart = { text: string; code: boolean };
 
-/** A parameter's value as a piece of a sentence. */
-function toValuePart(value: Params[string] | undefined): TextPart {
-  return typeof value === "object"
-    ? { text: value.code, code: true }
-    : { text: String(value), code: false };
+/** A parameter's value as pieces of a sentence, the code of a phrase that follows code joined to it. */
+function toValueParts(value: Params[string] | undefined): TextPart[] {
+  if (typeof value !== "object") return [{ text: String(value), code: false }];
+  if ("code" in value) return [{ text: value.code, code: true }];
+  const parts: TextPart[] = [];
+  for (const piece of value) {
+    const part =
+      typeof piece === "string" ? { text: piece, code: false } : { text: piece.code, code: true };
+    const before = parts.at(-1);
+    if (before?.code && part.code) before.text += part.text;
+    else parts.push(part);
+  }
+  return parts;
 }
 
 /**
@@ -59,7 +72,9 @@ function toTextParts(text: string, params: Params): TextPart[] {
     const [whole, name = ""] = match;
     parts.push({ text: text.slice(at, match.index), code: false });
     parts.push(
-      Object.hasOwn(params, name) ? toValuePart(params[name]) : { text: whole, code: false },
+      ...(Object.hasOwn(params, name)
+        ? toValueParts(params[name])
+        : [{ text: whole, code: false }]),
     );
     at = match.index + whole.length;
   }
