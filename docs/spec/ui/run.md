@@ -377,7 +377,7 @@ frame the event ran in. It writes the location as the chart writes it:
 - a dict's key as `counts["a"]`
 
 A list that no variable of that frame references is `a list`
-(`run.narrate.ref.*`).
+(`run.narrate.ref.*`). Such a dict is `a dict`.
 
 ## Errors
 

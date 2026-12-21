@@ -941,7 +941,9 @@ tab draws a challenge text's `` `code` ``, so code looks the same in
 every sentence of the page. Their code is:
 
 - in the narration (`run.md`, Narration): each part of the sentence that
-  holds a notation, a name, a location, or a value on one line
+  holds a notation, a name, a location, or a value on one line. The
+  words for a list or a dict that no variable references aren't code,
+  such as `a list` before `[1]`.
 - in the explanation line (`editor.md`, Explanation line): a key to type,
   a variable's or a function's name, an operation's notation, the
   statement where a variable first gets a value, a word that matches
