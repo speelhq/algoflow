@@ -167,6 +167,17 @@ describe("narrate", () => {
     expect(narrateNth(member.program, "compare", 1, member.inputs)).toBe("5 in nums ? Yes");
   });
 
+  it("an `in` that compares one item keeps its text, the item first or the only one", () => {
+    const first = createProgramWithInputs({ nums: [3, 1, 2], x: 3 }, [
+      if_(bin("in", v("x"), v("nums")), []),
+    ]);
+    expect(narrateNth(first.program, "compare", 1, first.inputs)).toBe("3 in nums ? Yes");
+    const only = createProgramWithInputs({ nums: [7], x: 5 }, [
+      if_(bin("in", v("x"), v("nums")), []),
+    ]);
+    expect(narrateNth(only.program, "compare", 1, only.inputs)).toBe("5 in nums ? No");
+  });
+
   it("a loop's check is its text with the values as a comparison writes them, and its answer", () => {
     const { program: p, inputs } = createProgramWithInputs({ n: 2 }, [
       each("i", range(num(1), bin("+", v("n"), num(1))), []),

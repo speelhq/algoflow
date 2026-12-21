@@ -8,7 +8,7 @@ import { errorKey, t, toCodeText, type MessageKey, type Params } from "@/i18n/t"
 import { toFlowGraph } from "@/lang/flow";
 import type { ChartNodeId, Data, Expr, Heap, NodeId, Program } from "@/lang/types";
 import { blocksById } from "@/lang/scope";
-import { diamondExprs, isExpr, findVariableName } from "@/lang/walk";
+import { diamondExprs, isExpr, isTarget, findVariableName } from "@/lang/walk";
 import { isParseError, createDataExpr } from "@/python/parse";
 import { isSameRef, valueAt } from "@/runtime/refs";
 import type { Done, Event, Frame, Ref, State } from "@/runtime/types";
@@ -72,8 +72,8 @@ function refText(ref: Ref, frame: Frame | undefined, heap: Heap, program: Progra
 
 /**
  * How a comparison is written (`run.md`, Narration): each variable that holds a number, a text, a
- * boolean, or none as its value in the frame, and each item that the step read as the value read;
- * a list keeps its name.
+ * boolean, or none as its value in the frame, and each target whose place the step read, such as
+ * `nums[0]`, as the value read; a list keeps its name.
  */
 function comparedWriting(
   frame: Frame | undefined,
@@ -124,15 +124,15 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
   const event = told.at(-1);
   const node = toFlowGraph(ctx.program, frame?.routine ?? "main").nodes[ctx.node];
   const block = event ? blocks.get(event.nodeId) : undefined;
-  // Each item that the step read, by the node id of the expression that read it.
+  // The value of each item that the step read, by the target that read it; a `read` of `in`
+  // names no target (`interpreter.md`, Events, `read`).
   const reads = new Map<NodeId, string>();
   for (const each of events) {
-    const [ref] = each.type === "read" ? each.refs : [];
-    const value =
-      ref &&
-      each.type === "read" &&
-      each.refs.length === 1 &&
-      valueAt(ref, frame?.vars ?? new Map(), heap);
+    if (each.type !== "read") continue;
+    const target = blocks.get(each.nodeId);
+    const [ref] = each.refs;
+    if (!ref || !target || !isExpr(target) || !isTarget(target)) continue;
+    const value = valueAt(ref, frame?.vars ?? new Map(), heap);
     if (value) reads.set(each.nodeId, valueText(value, heap));
   }
   const writing = comparedWriting(frame, heap, reads);
