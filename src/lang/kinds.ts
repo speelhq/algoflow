@@ -7,7 +7,6 @@ import { isFloatData } from "./data";
 import {
   declarationsUnder,
   findVariable,
-  findVisibleLoop,
   findVisibleNames,
   getHoldingRoutine,
   targetVariables,
@@ -182,17 +181,18 @@ function variableKinds(program: Program, routine: Routine): ReadonlyMap<Variable
 
 /**
  * The kind of each variable name of statement `id`'s routine that has one, as the slots of the
- * statement read it: a name that a loop around the statement takes names that loop's variable, so
- * inside each loop its variable's kind is that loop's, and any other name its routine's variable.
+ * statement read it: each visible name names the variable that `findVariable()` gives, so inside
+ * a loop its variable's kind is that loop's, or none when that loop's variable has none, and any
+ * other name its routine's variable.
  */
 export function kindsAt(program: Program, id: NodeId): Kinds {
   const kinds = variableKinds(program, getHoldingRoutine(program, id));
   const names = new Map<Name, Kind>();
   for (const [variable, kind] of kinds) if (typeof variable === "string") names.set(variable, kind);
   for (const name of findVisibleNames(program, id) ?? []) {
-    const loop = findVisibleLoop(program, id, name);
-    const kind = loop && kinds.get(loop);
+    const kind = kinds.get(findVariable(program, id, name));
     if (kind) names.set(name, kind);
+    else names.delete(name);
   }
   return names;
 }

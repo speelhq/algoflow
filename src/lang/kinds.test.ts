@@ -154,6 +154,16 @@ describe("kinds", () => {
     expect(Object.fromEntries(kindsAt(p, overText.id))).toEqual({ x: "text", nums: "list" });
   });
 
+  it("gives a loop's variable over a list no kind inside it, though the routine assigns its name a text", () => {
+    const inside = print(v("x"));
+    const p = program([
+      assign("nums", ast.list(num(1), num(2))),
+      each("x", v("nums"), [inside]),
+      assign("x", str("a")),
+    ]);
+    expect(Object.fromEntries(kindsAt(p, inside.id))).toEqual({ nums: "list" });
+  });
+
   it("gives a variable that the routine assigns later its kind, as the name list offers it", () => {
     const first = assign("total", num(0));
     const p = program([first, assign("count", num(5))]);
