@@ -24,11 +24,12 @@ GitHub release.
 Plan and judge only from files you have read yourself (`CLAUDE.md`,
 Judgment).
 
-Ask the developer to approve, as one list, the issues that the plan files
-and the change to the milestone, and, to close a release, the tag and the
-release. Use whichever GitHub tool the session has (`gh` or the GitHub
-tools). If no tool can make a change to a milestone, give the developer
-the text to enter in the GitHub UI.
+Ask the developer to approve one list: the issues that the plan files or
+moves to another milestone, and the change to the milestone. To close a
+release, the list also names the tag and the release. Use whichever
+GitHub tool the session has (`gh` or the GitHub tools). If no tool can
+make a change to a milestone, give the developer the text to enter in
+the GitHub UI.
 
 ## Plan
 
@@ -36,17 +37,21 @@ the text to enter in the GitHub UI.
 2. List the milestone's issues, open and closed, and read every open one.
    Read the descriptions of the later open milestones too: their scope
    isn't due yet.
-3. Read `docs/spec/README.md`, the whole spec file of every statement that
+3. Read the open issues that have no milestone. Test each of them, and
+   each open issue of this milestone, by `github-writing`, Issues. Give
+   it the milestone that the test chooses, or none. A release's need for
+   an issue can change after the issue is filed.
+4. Read `docs/spec/README.md`, the whole spec file of every statement that
    the scope and the open issues cite, and, for a screen,
    `docs/design/README.md` and the screen's design.
-4. Note each screen the release builds, and each state of one (an open
+5. Note each screen the release builds, and each state of one (an open
    menu, a card, a dialog), that no design draws. When the looks around it
    don't settle its own, it goes through Making a design before its issue
    starts. Otherwise its pull request shows its screenshot
    (`docs/design/README.md`). Propose any change to an approach, the spec,
    or a design (`CLAUDE.md`, Judgment) before work starts on an issue that
    depends on it.
-5. While the description has a paragraph that starts with `Scope:`, split
+6. While the description has a paragraph that starts with `Scope:`, split
    it into issues: one for each part a person can see working, each sized
    for one pull request (`CLAUDE.md`, Issues and pull requests). Write each
    through `github-writing`, from `.github/ISSUE_TEMPLATE/task.md` (or
@@ -57,7 +62,7 @@ the text to enter in the GitHub UI.
    this step, with the line `Waits on #n.` (`github-writing`). Check that
    every item of `Scope` is in exactly one issue, then replace the
    paragraph with `Split into the issues of this milestone.`
-6. End with a recap: the issues in the order to work them, the issues
+7. End with a recap: the issues in the order to work them, the issues
    they wait on, and the open proposals.
 
 ## Close

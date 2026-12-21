@@ -16,10 +16,10 @@ next `/issue $ARGUMENTS` can continue from it.
 ## 1. Read
 
 1. Read each issue. If an issue has no milestone, stop: it waits until a
-   release takes it. Read the milestone's description for the release's
-   exit criterion, and the descriptions of the later open milestones.
-   Their scope isn't due yet: don't build it here, but you may shape the
-   design so that it can take that scope.
+   release needs it (`github-writing`, Issues). Read the milestone's
+   description for the release's exit criterion, and the descriptions of
+   the later open milestones. Their scope isn't due yet: don't build it
+   here, but you may shape the design so that it can take that scope.
 2. Read `docs/spec/README.md`, and the whole spec file of every statement
    the issues cite.
 3. For a screen, read `docs/design/README.md` and the screen's design.

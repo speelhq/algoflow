@@ -17,8 +17,17 @@ issue waits. Write every text as `CLAUDE.md`, Writing, says.
   first, and give the body its sections. Its `about` line says when that
   kind applies, and its comments say what each section holds. No tool
   applies the template for you.
-- Give the issue the template's label, and the milestone of the release
-  that takes it, if any.
+- Give the issue the template's label.
+- Give the issue the milestone of the earliest open release that needs
+  it. A release can't close while its milestone has an open issue. A
+  release needs the issue when any of these holds:
+  - the release's exit criterion needs the issue
+  - a learner meets the issue's fault while doing what the release's
+    goal names
+  - an issue of the release waits on the issue
+- Leave the milestone empty when no open release needs the issue.
+  `/issue` doesn't start an issue without a milestone, and `/milestone`,
+  Plan, tests the issue again.
 - Under a section that doesn't apply, write `None` and the reason, because
   a missing section looks forgotten. A section that its template marks as
   optional may be left out when it has nothing to hold.
@@ -32,6 +41,10 @@ issue waits. Write every text as `CLAUDE.md`, Writing, says.
 - When the work waits on open issues or pull requests, write one line,
   such as `Waits on #34 and #47.`, after the Summary's paragraph, and name
   them nowhere else, so a reader sees at once whether the issue can start.
+- When a `Waits on` line names an issue with no milestone or a later
+  one, give the named issue the milestone of the waiting issue. Do the
+  same for the issues that the named issue waits on, because the release
+  now needs them all.
 - When the work is larger than one pull request (`CLAUDE.md`, Issues and
   pull requests), file a parent issue and one sub-issue for each pull
   request, and add each sub-issue to the parent.
@@ -54,8 +67,7 @@ issue waits. Write every text as `CLAUDE.md`, Writing, says.
   comment that names the change, because `Closes` records an issue as
   completed.
 - Record an idea for a learner's problem as an issue labeled `challenge`
-  that names the study plan it joins. It gets no milestone until a release
-  takes it.
+  that names the study plan it joins.
 
 ## Pull requests
 

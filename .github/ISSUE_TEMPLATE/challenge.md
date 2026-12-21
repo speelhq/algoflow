@@ -1,6 +1,6 @@
 ---
 name: Challenge
-about: An idea for new problems, kept until a release takes it
+about: An idea for new problems, kept until a release needs it
 labels: challenge
 ---
 
