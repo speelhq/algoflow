@@ -48,8 +48,15 @@ export type EditorState = {
    */
   openLines: ReadonlySet<string>;
   setTab: (tab: PanelTab) => void;
-  /** Selects a node and opens its editor, on `slot` when clicked; `edit: false` only selects. */
-  select: (id: NodeId | null, slot?: string, edit?: boolean) => void;
+  /** Selects statement `id` and opens its editor, or selects nothing for `null`. */
+  select: (id: NodeId | null) => void;
+  /** Selects statement `id` and opens its editor on `slot`, which a click on its chart node chose. */
+  selectSlot: (id: NodeId, slot: string) => void;
+  /**
+   * Selects statement `id` and leaves its editor closed, as a click on its line of the `Python` tab
+   * does (`pages.md`, Python tab), or selects nothing for `null`.
+   */
+  selectWithoutEditor: (id: NodeId | null) => void;
   closeEditor: () => void;
   /** Selects the block the block menu has just inserted and opens its editor, its caret at `caret`. */
   selectInserted: (id: NodeId, caret: number) => void;
@@ -105,8 +112,9 @@ export const useEditor = create<EditorState>()((set) => ({
   typing: null,
   openLines: new Set(),
   setTab: (tab) => set({ tab }),
-  select: (id, slot, edit = true) =>
-    set(toSelection(id, edit ? { start: slot === undefined ? null : { slot } } : "closed")),
+  select: (id) => set(toSelection(id, { start: null })),
+  selectSlot: (id, slot) => set(toSelection(id, { start: { slot } })),
+  selectWithoutEditor: (id) => set(toSelection(id, "closed")),
   selectInserted: (id, caret) => set(toSelection(id, { start: { insertedCaret: caret } })),
   closeEditor: () => set(({ selectedId }) => toSelection(selectedId, "closed")),
   setTyping: (id) => set({ typing: id }),

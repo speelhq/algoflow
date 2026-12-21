@@ -115,5 +115,7 @@ export function clickChartNode(owner: NodeId, at: Breakpoint, slot?: string): vo
     case "build":
       break;
   }
-  useEditor.getState().select(owner, slot);
+  const editor = useEditor.getState();
+  if (slot === undefined) editor.select(owner);
+  else editor.selectSlot(owner, slot);
 }

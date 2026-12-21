@@ -52,12 +52,14 @@ describe("the selection", () => {
       start: { insertedCaret: 3 },
       editing: true,
     });
+    useEditor.getState().selectSlot(shown.id, "args");
+    expect(useEditor.getState()).toMatchObject({ start: { slot: "args" }, editing: true });
     useEditor.getState().closeEditor();
-    expect(useEditor.getState()).toMatchObject({
-      selectedId: shown.id,
-      start: null,
-      editing: false,
-    });
+    const closed = { selectedId: shown.id, start: null, editing: false };
+    expect(useEditor.getState()).toMatchObject(closed);
+    useEditor.getState().select(shown.id);
+    useEditor.getState().selectWithoutEditor(shown.id);
+    expect(useEditor.getState()).toMatchObject(closed);
   });
 
   it("opens a line of Variables, and closes it on a second toggle or with every line", () => {

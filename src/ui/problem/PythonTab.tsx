@@ -50,7 +50,7 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
   });
   const selectedId = useEditor((s) => s.selectedId);
   const setHovered = useEditor((s) => s.setHovered);
-  const select = useEditor((s) => s.select);
+  const selectWithoutEditor = useEditor((s) => s.selectWithoutEditor);
 
   const { code, map } = useMemo(
     () => emit(program, caseInputs(program, caseIndex)),
@@ -81,7 +81,7 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
       // A line selects its statement, which the chart outlines; the editor opens from the chart.
       // A `def` line's owner is its function, which is never selected. The solution is read-only.
       if (owner !== null && !isSolution) {
-        select(isStatement(program, owner) ? owner : null, undefined, false);
+        selectWithoutEditor(isStatement(program, owner) ? owner : null);
       }
     };
     element.addEventListener("mouseover", handleMouseOver);
@@ -93,7 +93,7 @@ export function PythonTab({ challenge }: { challenge?: Challenge }) {
       element.removeEventListener("click", handleClick);
       setHovered(null); // the tab may unmount while a line is hovered
     };
-  }, [owners, program, isSolution, setHovered, select]);
+  }, [owners, program, isSolution, setHovered, selectWithoutEditor]);
 
   return (
     <div className="flex flex-col gap-3" data-testid="python-tab">
