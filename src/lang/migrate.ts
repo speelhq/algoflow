@@ -1,9 +1,12 @@
 // Import validates a program of the current `version` and rejects any other. It refuses what no
-// edit could make: a wrong shape, an unknown type, a bad id, a field its block would not write, a
-// draft where no field edits one text, a class, which no registered block definition constructs.
-// What editing reaches is validate()'s job. A draft whose text is now a value of its part is read
-// as that value, and a loop's variable that still holds a draft is named (`naming.ts`).
+// edit could make: a value of the wrong JSON type, an unknown type, a statement where an
+// expression belongs or an expression where a statement belongs, a bad id, a field its block
+// would not write, a draft where no field edits one text, a class, which no registered block
+// definition constructs. What editing reaches is validate()'s job. A draft whose text is now a
+// value of its part is read as that value, and a loop's variable that still holds a draft is
+// named (`naming.ts`).
 import { getBlockDef, hasBlockDef, registryKey } from "@/blocks/registry";
+import type { BlockDef } from "@/blocks/types";
 import { storeCaption } from "./edit";
 import { isNodeId } from "./id";
 import { KINDS, type Block, type Expr, type InputDecl, type Program, type Stmt } from "./types";
@@ -148,20 +151,36 @@ function checkDraftPlaces(stmt: Stmt, path: string): void {
   }
 }
 
+/**
+ * The block definition of `block`, whose place accepts blocks of `shape`. A block of an unknown
+ * type, or of the other shape, such as a `break` where a value belongs, is rejected at its type,
+ * because no edit puts one there (`language.md`, Data, Faults that `migrate()` rejects).
+ */
+function expectBlockDef(
+  block: Record<string, unknown>,
+  shape: BlockDef["shape"],
+  path: string,
+): BlockDef {
+  const type = expectString(block.type, `${path}.type`);
+  const key = registryKey(block as unknown as Block);
+  if (!hasBlockDef(key)) throw new MigrateError(`${path}.type`, `unknown type "${type}"`);
+  const def = getBlockDef(key);
+  if (def.shape !== shape) {
+    const expected = shape === "stmt" ? "a statement" : "an expression";
+    throw new MigrateError(`${path}.type`, `expected ${expected}, not "${type}"`);
+  }
+  return def;
+}
+
 function checkExpr(value: unknown, path: string): void {
   if (!isRecord(value)) throw new MigrateError(path, "expected an expression");
   expectNodeId(value.id, `${path}.id`);
-  const type = expectString(value.type, `${path}.type`);
-  if (!hasBlockDef(registryKey(value as unknown as Expr))) {
-    throw new MigrateError(`${path}.type`, `unknown type "${type}"`);
-  }
+  const def = expectBlockDef(value, "expr", path);
   checkFields(value, path);
   // No edit leaves an expression's name holding nothing, and nothing would show the fault, because
   // a field and a chart node write it as no text (`language.md`, Data, Faults that `migrate()`
   // rejects).
-  const nothing = getBlockDef(registryKey(value as unknown as Expr)).slots.find(
-    (slot) => slot.role === "name" && value[slot.name] === "",
-  );
+  const nothing = def.slots.find((slot) => slot.role === "name" && value[slot.name] === "");
   if (nothing) throw new MigrateError(`${path}.${nothing.name}`, "expected the slot filled");
   for (const child of rawChildren(value, path)) checkExpr(child.value, child.path);
 }
@@ -172,29 +191,26 @@ function checkStmts(value: unknown, path: string): void {
     const at = `${path}[${i}]`;
     if (!isRecord(stmt)) throw new MigrateError(at, "expected a statement");
     expectNodeId(stmt.id, `${at}.id`);
-    const type = expectString(stmt.type, `${at}.type`);
     if ("caption" in stmt) {
       if (typeof stmt.caption !== "string" || /[\n\r]/.test(stmt.caption)) {
         throw new MigrateError(`${at}.caption`, "expected one line of text");
       }
       storeCaption(stmt, stmt.caption);
     }
-    if (!hasBlockDef(type) || getBlockDef(type).shape !== "stmt") {
-      throw new MigrateError(`${at}.type`, `unknown type "${type}"`);
-    }
+    const def = expectBlockDef(stmt, "stmt", at);
     checkFields(stmt, at);
     for (const child of rawChildren(stmt, at)) checkExpr(child.value, child.path);
     checkDraftPlaces(stmt as unknown as Stmt, at);
     readDrafts(stmt as unknown as Stmt);
     // A target slot holds a target, or a draft: no edit makes any other value there.
-    for (const slot of getBlockDef(type).slots) {
+    for (const slot of def.slots) {
       const held = stmt[slot.name] as Expr;
       if (slot.role === "target" && draftText(held) === undefined && !isTarget(held)) {
         throw new MigrateError(`${at}.${slot.name}`, "expected a target");
       }
     }
     // Every region by the block's slots: `bodyRegions` passes over one that is no array.
-    for (const slot of getBlockDef(type).slots) {
+    for (const slot of def.slots) {
       if (slot.role === "body") checkStmts(stmt[slot.name], `${at}.${slot.name}`);
     }
   });

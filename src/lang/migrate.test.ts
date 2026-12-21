@@ -221,6 +221,35 @@ describe("migrate", () => {
     expect(migrate(json(bare))).toEqual(bare);
   });
 
+  it("rejects a block of the other shape than its place holds, at its type, before its regions", () => {
+    type Stored = { main: Array<Record<string, unknown>> };
+    const inPrint = json(program([print(num(1))])) as Stored;
+    inPrint.main[0]!.args = [{ id: "b0000000000b", type: "break" }];
+    expect(() => migrate(inPrint)).toThrow(
+      /^main\[0\]\.args\[0\]\.type: expected an expression, not "break"/,
+    );
+    // An `if` where a value belongs is refused before its `then`, which is no list, is read.
+    const inValue = json(program([assign("x", num(1))])) as Stored;
+    inValue.main[0]!.value = {
+      id: "i0000000000i",
+      type: "if",
+      cond: { id: "t0000000000t", type: "bool", value: true },
+      then: "x",
+      else: [],
+    };
+    expect(() => migrate(inValue)).toThrow(
+      /^main\[0\]\.value\.type: expected an expression, not "if"/,
+    );
+    const inTarget = json(program([assign("x", num(1))])) as Stored;
+    inTarget.main[0]!.target = { id: "c0000000000c", type: "continue" };
+    expect(() => migrate(inTarget)).toThrow(
+      /^main\[0\]\.target\.type: expected an expression, not "continue"/,
+    );
+    const asStatement = json(program([])) as Stored;
+    asStatement.main = [num(1)];
+    expect(() => migrate(asStatement)).toThrow(/^main\[0\]\.type: expected a statement, not "num"/);
+  });
+
   it("rejects a statement of a type no block reads, at any depth", () => {
     const p = program([each("i", range(num(3)), [print(v("i"))])]);
     const stored = json(p) as { main: Array<Record<string, unknown>> };
