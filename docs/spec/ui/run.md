@@ -212,7 +212,10 @@ A frame shown by a click on its segment (Call stack) shows its own path
 and marks.
 
 In run mode, the chart outlines the current chart node in the selection
-color and scrolls it into view.
+color.
+
+`chart.md`, Zoom and highlight, states when the canvas scrolls the
+current chart node into sight and the room it keeps around it.
 
 ### What a mark shows
 

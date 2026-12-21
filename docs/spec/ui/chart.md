@@ -535,6 +535,29 @@ The chart highlights the chart node of the current step (`interpreter.md`,
 Steps and batches; `run.md`, Path and marks). On an error, the chart
 highlights the chart node of the failing step (`run.md`, Errors).
 
+The canvas scrolls into sight:
+
+- in build mode (`pages.md`, Modes), the selected block's chart node
+  each time a block is selected, even the block already selected
+- when build mode follows solution mode, the selected block's chart
+  node, because the canvas then draws the learner's chart anew from its
+  top
+- in run mode, the current chart node at every step, even a step that
+  stays on the same chart node
+
+The canvas scrolls up or down by the least distance that shows the chart
+node with room above and below it. Room ends where the chart ends. In a
+canvas too low for that room, the room above equals the room below.
+Scrolling only until the chart node touches the canvas's edge was
+rejected. The edges that enter and leave the chart node would then be
+out of sight. A learner reads from those edges where a run goes next.
+
+Sideways, the canvas scrolls by the least distance that shows the chart
+node, with the open editor on its right (`editor.md`, Block editor).
+
+A chart node is in sight only below the run bar (`run.md`, Run bar),
+because a scroll carries the chart under the run bar.
+
 ## Verification
 
 A test lays out every challenge solution and checks that no two chart

@@ -150,9 +150,19 @@ rejected, because the chart node then no longer shows which block is
 edited.
 
 The editor moves down or up only as far as it must to stay within the
-canvas. Scrolling the chart up to make room below the chart node was rejected,
-because with an editor 480 px high, the canvas would scroll for nearly
-every chart node and hide the statements above the one being built.
+canvas. Scrolling the chart up to make room for the editor below the
+chart node was rejected. The editor can fill most of the canvas's
+height, so the canvas would scroll for nearly every chart node. The
+scroll would hide the statements above the one being built.
+
+The editor stays within the canvas while the chart scrolls under it,
+even after its chart node has left the canvas. Following the chart node
+out of the canvas was rejected, because the editor would then cover the
+top bar.
+
+The editor stays below the run bar (`run.md`, Run bar), and the room for
+its height starts there. Reaching higher was rejected, because the
+editor would then cover the run bar.
 
 The canvas draws the editor at 100 % whatever the chart's zoom.
 
