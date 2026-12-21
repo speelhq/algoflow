@@ -108,7 +108,7 @@ function RunResult({ challenge }: { challenge: Challenge | undefined }) {
     () =>
       resultRows(test?.expect, {
         stdout: building ? [] : stdout,
-        vars: building || !state ? {} : mainVars(state),
+        vars: building || !state ? {} : mainVars(state, Object.keys(test?.expect.variables ?? {})),
       }),
     [test, building, stdout, state],
   );

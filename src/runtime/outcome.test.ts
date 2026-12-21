@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ast } from "@/blocks/testing";
-import { finish, collectOutcome } from "./outcome";
+import { finish, collectOutcome, mainVars } from "./outcome";
 import { run } from "./run";
 
-const { assign, num, print, v, program } = ast;
+const { assign, assignTo, item, list, num, print, v, program } = ast;
 
 describe("finish and collectOutcome", () => {
   it("finish returns the Done of the run", () => {
@@ -33,5 +33,20 @@ describe("finish and collectOutcome", () => {
       vars: { x: 2 },
       draws: [],
     });
+  });
+
+  it("mainVars converts only the variables it names, so a list that holds itself stays unread", () => {
+    const runner = run(
+      program([
+        assign("total", num(3)),
+        assign("xs", list(num(0))),
+        assignTo(item(v("xs"), num(0)), v("xs")),
+      ]),
+      {},
+      1,
+    );
+    finish(runner);
+    expect(mainVars(runner.state(), ["total", "missing"])).toEqual({ total: 3 });
+    expect(mainVars(runner.state(), [])).toEqual({});
   });
 });

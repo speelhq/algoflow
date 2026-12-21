@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  createNum,
   createStoredProgram,
   seedPlayground,
   seedProgram,
@@ -380,6 +381,42 @@ test("before any run, Result shows the case and its Expected, and no Step or Var
   await expect(page.getByTestId("variables")).toHaveCount(0);
 });
 
+test.describe("the variable rows of sum-to-n", () => {
+  test.beforeEach(async ({ page }) => {
+    await seedProgress(page, {});
+  });
+
+  /** Opens sum-to-n with `main` stored, runs it, and goes to its last step. */
+  async function runToEnd(page: Page, main: unknown[]): Promise<void> {
+    await seedProgram(page, "sum-to-n", createStoredProgram(main));
+    await page.goto("/#/p/sum-to-n");
+    await runPaused(page);
+    await page.getByTestId("position").getByRole("slider").focus();
+    await page.keyboard.press("End");
+    await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
+  }
+
+  const solution = readSolution("sum-to-n").main as Array<Record<string, unknown>>;
+  const row = (page: Page) => page.getByTestId("variable-rows").getByTestId("variable-row");
+
+  test("a run that ends right shows the variable's row beside its expected value", async ({
+    page,
+  }) => {
+    await runToEnd(page, solution);
+    await expect(page.getByTestId("case-verdict")).toHaveText("This case passes");
+    await expect(row(page).locator("span")).toHaveText(["total ← 55", "total ← 55"]);
+    await expect(row(page)).not.toHaveAttribute("data-differs");
+  });
+
+  test("a run that ends wrong marks the variable's row", async ({ page }) => {
+    const [init, ...rest] = solution;
+    await runToEnd(page, [{ ...init, value: createNum("sum-one-0001", 1) }, ...rest]);
+    await expect(page.getByTestId("case-verdict")).toHaveText("This case does not pass");
+    await expect(row(page).locator("span")).toHaveText(["total ← 56", "total ← 55"]);
+    await expect(row(page)).toHaveAttribute("data-differs", "true");
+  });
+});
+
 test("Run opens a collapsed panel on Result", async ({ page }) => {
   await seedProgress(page, {});
   await page.goto("/#/p/fizzbuzz");
@@ -463,13 +500,6 @@ test("a runtime error outlines its chart node and says its message, and playback
   page,
 }) => {
   await seedProgress(page, {});
-  const createNum = (id: string, value: number) => ({
-    id,
-    type: "num",
-    value,
-    float: false,
-    raw: `${value}`,
-  });
   const divide = {
     id: "asg-divz-001",
     type: "assign",

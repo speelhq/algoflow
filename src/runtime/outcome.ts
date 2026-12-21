@@ -24,13 +24,22 @@ export function finish(runner: Runner): Done {
   }
 }
 
-/** The main-level variables as Data: what the judge compares and the `Result` rows show. */
-export function mainVars(state: State): Record<Name, Data> {
+/**
+ * The main-level variables among `names` that the run holds, as Data: every one for the judge, and
+ * the expected ones for the `Result` rows, which convert no other value at each step.
+ */
+export function mainVars(state: State, names: Iterable<Name>): Record<Name, Data> {
+  const main = state.frames[0]?.vars;
   const vars: Record<Name, Data> = {};
-  for (const [name, value] of state.frames[0]?.vars ?? []) vars[name] = toData(value, state.heap);
+  for (const name of names) {
+    const value = main?.get(name);
+    if (value !== undefined) vars[name] = toData(value, state.heap);
+  }
   return vars;
 }
 
 export function collectOutcome(runner: Runner, done: Done): Outcome {
-  return { done, stdout: runner.stdout(), vars: mainVars(runner.state()), draws: runner.draws() };
+  const state = runner.state();
+  const names = state.frames[0]?.vars.keys() ?? [];
+  return { done, stdout: runner.stdout(), vars: mainVars(state, names), draws: runner.draws() };
 }
