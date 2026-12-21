@@ -73,7 +73,11 @@ tests.
   `.claude/rules/store.md` names the spec of each store.
   - `program`: the open program, its undo history, and its persistence.
   - `playground`: the index of Playground programs.
-  - `editor`: the hovered and the selected node.
+  - `editor`: the panel's tab; the selected statement, whether its editor
+    is open, and where it opens; the node outlined from a hovered Python
+    line; whether the canvas shows the solution; the diagnostic `Run` or
+    `Submit` led to; the unfinished statement, a field of whose lines has
+    the keyboard; and the lines of `Variables` the learner opened.
   - `run`: the driver, which runs ahead and then plays back on a timer.
   - `submission`: the submission verdicts.
   - `progress`: each problem's status.
