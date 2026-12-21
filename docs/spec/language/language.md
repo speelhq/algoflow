@@ -30,7 +30,7 @@ A program is one `Program` value:
 
 ```ts
 export type Program = {
-  version: 2;
+  version: 1;
   title: string;
   challengeId?: string;
   inputs: InputDecl[]; // empty in Playground (`scope.md`, Curriculum)
@@ -1072,19 +1072,7 @@ When the learner exports a program, the application writes
 (`modules.md`, Operations).
 
 When the learner imports a file, `migrate()` checks it. `migrate()` reads
-a program of `version` 2, and a program of `version` 1 as these rules
-turn it into one of `version` 2:
-
-- a `for` of `var`, `start`, and `stop` becomes an `each` of the same
-  `var` whose `values` are `range(start, stop)`
-- when `start` or `stop` holds a draft, the `values` are a draft whose
-  text is `range(<start>, <stop>)`, each written as its field writes it,
-  because a call inside a field's value holds no draft (Expressions,
-  Drafts)
-
-It rejects any other `version`. It reads `version` 1 so that the programs
-that learners stored or exported before the loop over values keep
-opening, with the same loops and the same results.
+a program of `version` 1. It rejects any other `version`.
 
 ### Playground programs
 
@@ -1172,6 +1160,5 @@ The tests of `src/lang` show three things:
 
 - Every validation code has a failing and a passing case.
 - Every edit keeps node ids unique.
-- `migrate()` accepts a program of `version` 2, turns a program of
-  `version` 1 into one, and rejects a malformed program with the path of
-  the fault.
+- `migrate()` accepts a program of `version` 1, rejects any other
+  `version`, and rejects a malformed program with the path of the fault.
