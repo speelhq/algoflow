@@ -19,7 +19,7 @@ import { blockText, t } from "@/i18n/t";
 import { duplicateStmt, removeStmt } from "@/lang/edit";
 import { kindsAt } from "@/lang/kinds";
 import { blocksById, findVisibleNames, getHoldingRoutine } from "@/lang/scope";
-import type { NodeId, Program, Stmt } from "@/lang/types";
+import type { Diagnostic, NodeId, Program, Stmt } from "@/lang/types";
 import { labeledBlock } from "@/lang/walk";
 import { cn } from "@/lib/utils";
 import { registryKey } from "@/blocks/registry";
@@ -57,8 +57,8 @@ import {
   type Field,
   type FieldValue,
 } from "./fields";
-import { caretMatches, emptyListKey, wordAt } from "./caret";
-import { callableFunctions, type LineContext } from "./choices";
+import { caretMatches, emptyListKey, wordAt, type TextLine } from "./caret";
+import { callableFunctions, type LineContext, type Row } from "./choices";
 import { CaptionField } from "./CaptionField";
 import { isCompositionKey } from "./composition";
 import { tabTarget } from "./focus";
@@ -144,10 +144,8 @@ function Body(props: {
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const typing = useEditor((s) => s.typing);
   const setTyping = useEditor((s) => s.setTyping);
-  const select = useEditor((s) => s.select);
   const closeEditor = useEditor((s) => s.closeEditor);
   const fields = stmtFields(stmt);
-  const captionId = useId();
   const elements = useRef(new Map<string, HTMLElement | null>());
   const [kept, setSession] = useState(() => {
     const inserted = initial.insertedCaret !== null;
@@ -302,36 +300,15 @@ function Body(props: {
     );
   };
 
-  // ------------------------------------------------------------ the lines
-
-  const widget = (name: string): ReactNode => {
+  /** The value line of the field named `name`, which the block's lines draw in its place. */
+  const fieldWidget = (name: string): ReactNode => {
     const field = fields.find((each) => each.name === name);
     return field ? lineWidget(field, findFieldValue(stmt, field) ?? null) : null;
   };
 
-  // Each line is its notation with no label, a slot that is no field drawn as its value
-  // (`blocks.md`, Editor lines).
-  const lines = editedLines(stmt).map(({ tokens }, l) => (
-    // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
-    <div key={l} className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
-      {tokens.map(({ token, drawn }, i) => {
-        if ("text" in token) {
-          const text = token.text.trim();
-          // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
-          return text === "" ? null : <span key={`t${i}`}>{text}</span>;
-        }
-        if (!drawn) return widget(token.placeholder);
-        // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
-        return <Spans key={`v${i}`} spans={slotSpans(stmt, token.placeholder, program)} />;
-      })}
-    </div>
-  ));
-
-  // ------------------------------------------------------------ the list and its explanation
+  // ------------------------------------------------------------ the list
 
   let list: ReactNode = null;
-  // A draft's message comes first, because the learner was sent to the draft to fix it.
-  let explanation: Explanation | undefined = draftError && explainDraft(draftError.diagnostic);
   if (focus && line) {
     const { rows, sections, offersAll } = values;
     const typed = sessionWord(session) !== "";
@@ -353,21 +330,7 @@ function Body(props: {
         {...(offersAll ? { onShowAll: () => setSession((s) => showAll(s)) } : {})}
       />
     );
-    explanation ??= explainLine(
-      line,
-      ctx,
-      highlighted === null ? undefined : rows[highlighted],
-      program,
-      stmt.id,
-    );
   }
-  if (onEditor) explanation ??= explainEditor();
-  // The label and the help that the statement shows (`blocks.md`, Methods).
-  const labeled = registryKey(labeledBlock(stmt));
-  explanation ??= {
-    name: [{ text: blockText(labeled, "label") }],
-    spans: helpSpans(blockText(labeled, "help")),
-  };
 
   return (
     <div
@@ -387,86 +350,177 @@ function Body(props: {
           ))}
         </div>
       )}
-      <div className="flex items-center gap-2 border-b p-2.5">
-        <label htmlFor={captionId} className="w-16 shrink-0 text-xs text-muted-foreground">
-          {t("editor.caption.label")}
-        </label>
-        <CaptionField id={captionId} stmt={stmt} />
-        <Tip
-          content={t("editor.duplicate")}
-          side="bottom"
-          sideOffset={4}
-          longPress
-          trigger={
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("editor.duplicate")}
-              onClick={() => apply((p) => duplicateStmt(p, stmt.id))}
-            />
-          }
-        >
-          <Copy />
-        </Tip>
-        <Tip
-          content={t("editor.delete")}
-          side="bottom"
-          sideOffset={4}
-          longPress
-          trigger={
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("editor.delete")}
-              onClick={() => {
-                if (apply((p) => removeStmt(p, stmt.id))) select(null);
-              }}
-            />
-          }
-        >
-          <Trash2 />
-        </Tip>
-      </div>
-      {lines.length > 0 && (
-        <div
-          className="flex flex-col gap-2 border-b p-2.5"
-          data-testid="editor-lines"
-          // While a field has the keyboard, the learner hasn't finished the block (`chart.md`,
-          // Editing on the chart, Diagnostics).
-          onFocus={() => setTyping(stmt.id)}
-          onBlur={(event) => {
-            // A window left behind keeps its field's keyboard.
-            const leaving =
-              !event.currentTarget.contains(event.relatedTarget) && document.hasFocus();
-            if (leaving) setTyping(null);
-          }}
-        >
-          {lines}
-        </div>
-      )}
+      <CaptionLine stmt={stmt} />
+      <EditorLines stmt={stmt} program={program} fieldWidget={fieldWidget} />
       {list && <div className="flex h-0 min-h-24 flex-1 flex-col border-b">{list}</div>}
-      {/* The popup's description, which a screen reader reads when the editor itself takes the
-          keyboard (`editor.md`, Block editor). */}
-      <PopoverPrimitive.Description
-        render={<div />}
-        className={cn(
-          "flex flex-col gap-0.5 rounded-b-lg bg-muted/40 px-2.5 py-2 text-[0.85rem]",
-          // Four lines, the name's and the longest help's three, with the gap between them, so the
-          // highlight does not change the list's height.
-          list && "min-h-[calc(4lh+1.125rem)]",
-        )}
-        data-testid="explanation"
-      >
-        {explanation.name.length > 0 && (
-          <span className="font-semibold">
-            <ExplanationSpans spans={explanation.name} />
-          </span>
-        )}
-        <span>
-          <ExplanationSpans spans={explanation.spans} />
-        </span>
-      </PopoverPrimitive.Description>
+      <ExplanationLine
+        explanation={chooseExplanation({
+          stmt,
+          program,
+          draft: draftError?.diagnostic,
+          focused:
+            focus && line
+              ? {
+                  line,
+                  ctx,
+                  highlighted: highlighted === null ? undefined : values.rows[highlighted],
+                }
+              : null,
+          onEditor,
+        })}
+        listShown={list !== null}
+      />
     </div>
+  );
+}
+
+/** The caption line: the block's caption, with `Duplicate` and `Delete` (`editor.md`, Block editor). */
+function CaptionLine({ stmt }: { stmt: Stmt }) {
+  const select = useEditor((s) => s.select);
+  const captionId = useId();
+  return (
+    <div className="flex items-center gap-2 border-b p-2.5">
+      <label htmlFor={captionId} className="w-16 shrink-0 text-xs text-muted-foreground">
+        {t("editor.caption.label")}
+      </label>
+      <CaptionField id={captionId} stmt={stmt} />
+      <Tip
+        content={t("editor.duplicate")}
+        side="bottom"
+        sideOffset={4}
+        longPress
+        trigger={
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("editor.duplicate")}
+            onClick={() => apply((p) => duplicateStmt(p, stmt.id))}
+          />
+        }
+      >
+        <Copy />
+      </Tip>
+      <Tip
+        content={t("editor.delete")}
+        side="bottom"
+        sideOffset={4}
+        longPress
+        trigger={
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("editor.delete")}
+            onClick={() => {
+              if (apply((p) => removeStmt(p, stmt.id))) select(null);
+            }}
+          />
+        }
+      >
+        <Trash2 />
+      </Tip>
+    </div>
+  );
+}
+
+/**
+ * The block's lines, each its notation with no label, a field drawn by `fieldWidget`, and a slot
+ * that is no field drawn as its value (`blocks.md`, Editor lines).
+ */
+function EditorLines(props: {
+  stmt: Stmt;
+  program: Program;
+  fieldWidget: (name: string) => ReactNode;
+}) {
+  const { stmt, program, fieldWidget } = props;
+  const setTyping = useEditor((s) => s.setTyping);
+  const lines = editedLines(stmt);
+  if (lines.length === 0) return null;
+  return (
+    <div
+      className="flex flex-col gap-2 border-b p-2.5"
+      data-testid="editor-lines"
+      // While a field has the keyboard, the learner hasn't finished the block (`chart.md`,
+      // Editing on the chart, Diagnostics).
+      onFocus={() => setTyping(stmt.id)}
+      onBlur={(event) => {
+        // A window left behind keeps its field's keyboard.
+        const leaving = !event.currentTarget.contains(event.relatedTarget) && document.hasFocus();
+        if (leaving) setTyping(null);
+      }}
+    >
+      {lines.map(({ tokens }, l) => (
+        // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
+        <div key={l} className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
+          {tokens.map(({ token, drawn }, i) => {
+            if ("text" in token) {
+              const text = token.text.trim();
+              // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
+              return text === "" ? null : <span key={`t${i}`}>{text}</span>;
+            }
+            if (!drawn) return fieldWidget(token.placeholder);
+            // oxlint-disable-next-line react/no-array-index-key -- a notation's tokens keep their order
+            return <Spans key={`v${i}`} spans={slotSpans(stmt, token.placeholder, program)} />;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What the explanation line explains (`editor.md`, Explanation line): the draft that Run or Submit
+ * led to, which comes first because the learner was sent to it to fix it; else the focused line,
+ * with the row highlighted in its list; else, on the editor itself, the ways out; else the label and
+ * the help of the block that the statement shows (`blocks.md`, Methods).
+ */
+function chooseExplanation(at: {
+  stmt: Stmt;
+  program: Program;
+  draft: Diagnostic | undefined;
+  focused: { line: TextLine; ctx: LineContext; highlighted: Row | undefined } | null;
+  onEditor: boolean;
+}): Explanation {
+  const { stmt, program, draft, focused } = at;
+  let explanation: Explanation | undefined = draft && explainDraft(draft);
+  if (focused) {
+    explanation ??= explainLine(focused.line, focused.ctx, focused.highlighted, program, stmt.id);
+  }
+  if (at.onEditor) explanation ??= explainEditor();
+  const labeled = registryKey(labeledBlock(stmt));
+  return (
+    explanation ?? {
+      name: [{ text: blockText(labeled, "label") }],
+      spans: helpSpans(blockText(labeled, "help")),
+    }
+  );
+}
+
+/**
+ * The explanation line: the popup's description, which a screen reader reads when the editor itself
+ * takes the keyboard (`editor.md`, Block editor).
+ */
+function ExplanationLine(props: { explanation: Explanation; listShown: boolean }) {
+  const { explanation, listShown } = props;
+  return (
+    <PopoverPrimitive.Description
+      render={<div />}
+      className={cn(
+        "flex flex-col gap-0.5 rounded-b-lg bg-muted/40 px-2.5 py-2 text-[0.85rem]",
+        // Four lines, the name's and the longest help's three, with the gap between them, so the
+        // highlight does not change the list's height.
+        listShown && "min-h-[calc(4lh+1.125rem)]",
+      )}
+      data-testid="explanation"
+    >
+      {explanation.name.length > 0 && (
+        <span className="font-semibold">
+          <ExplanationSpans spans={explanation.name} />
+        </span>
+      )}
+      <span>
+        <ExplanationSpans spans={explanation.spans} />
+      </span>
+    </PopoverPrimitive.Description>
   );
 }
 
