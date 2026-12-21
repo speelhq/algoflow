@@ -3,6 +3,7 @@
 // Every change is a pure transition from one session to the next, returning the values it
 // writes.
 import type { Stmt } from "@/lang/types";
+import type { EditorStart } from "@/store/editor";
 import { findVariableName } from "@/lang/walk";
 import { choose, wordAt, type TextLine } from "./caret";
 import { stepRow } from "./highlight";
@@ -54,13 +55,13 @@ function isSameValue(a: FieldValue | null, b: FieldValue | null): boolean {
 
 /**
  * How a field opens on `value` (`editor.md`, Value line, Selected text): in a block that the block
- * menu has just inserted, with the caret at `insertedCaret`; a draft with the caret at the end of its
- * text; any other value with its text selected.
+ * menu has just inserted, with the caret where `start` puts it; a draft with the caret at the end of
+ * its text; any other value with its text selected.
  */
-function openedLine(value: FieldValue | null, insertedCaret: number | null): TextLine {
+function openedLine(value: FieldValue | null, start: EditorStart): TextLine {
   const text = fieldText(value);
-  if (insertedCaret !== null) {
-    const at = Math.min(insertedCaret, text.length);
+  if (start !== null && "insertedCaret" in start) {
+    const at = Math.min(start.insertedCaret, text.length);
     return { text, start: at, end: at };
   }
   const draft = fieldDraft(value) !== undefined;
@@ -88,15 +89,11 @@ function sessionOn(
 }
 
 /**
- * The session an editor opens with, on `start`: in a block the block menu has just inserted, with
- * the caret at `insertedCaret`.
+ * The session an editor that opens on `start` begins with, on `field` (`startField()`): in a block
+ * the block menu has just inserted, with the caret where `start` puts it.
  */
-export function openSession(
-  stmt: Stmt,
-  start: Field | null,
-  insertedCaret: number | null,
-): Session {
-  return sessionOn(stmt, start, (value) => openedLine(value, insertedCaret));
+export function openSession(stmt: Stmt, field: Field | null, start: EditorStart): Session {
+  return sessionOn(stmt, field, (value) => openedLine(value, start));
 }
 
 /**

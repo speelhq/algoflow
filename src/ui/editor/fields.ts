@@ -29,6 +29,7 @@ import {
   type Slot,
 } from "@/blocks/registry";
 import { unparse } from "@/python/emit";
+import type { EditorStart } from "@/store/editor";
 import { placeholderHint, SEPARATOR } from "@/ui/chart/text";
 
 /**
@@ -224,21 +225,29 @@ export function writeField(
   );
 }
 
-/**
- * The field that takes the keyboard when the editor opens (`editor.md`, Block editor): the slot
- * clicked on the chart node; else the first field that holds a draft; else, in a block that the
- * block menu has just inserted, its first field; else none.
- */
-export function startField(
-  stmt: Stmt,
-  fields: readonly Field[],
-  clicked: string | null,
-  inserted: boolean,
-): Field | null {
-  if (clicked !== null) return fields.find((field) => field.name === clicked) ?? null;
-  const draft = fields.find((field) => {
+/** The first field of `stmt` that holds a draft. */
+function findDraftField(stmt: Stmt, fields: readonly Field[]): Field | undefined {
+  return fields.find((field) => {
     const value = findFieldValue(stmt, field);
     return value !== undefined && fieldDraft(value) !== undefined;
   });
-  return draft ?? (inserted ? (fields[0] ?? null) : null);
+}
+
+/**
+ * The field that a block the block menu has just inserted opens on (`editor.md`, Block editor):
+ * its first field that holds a draft, else its first field.
+ */
+export function findInsertedField(stmt: Stmt, fields: readonly Field[]): Field | undefined {
+  return findDraftField(stmt, fields) ?? fields[0];
+}
+
+/**
+ * The field that takes the keyboard when the editor opens on `start` (`editor.md`, Block editor):
+ * the slot clicked on the chart node; the field a block the block menu has just inserted opens on;
+ * else the first field that holds a draft; else none.
+ */
+export function startField(stmt: Stmt, fields: readonly Field[], start: EditorStart): Field | null {
+  if (start === null) return findDraftField(stmt, fields) ?? null;
+  if ("slot" in start) return fields.find((field) => field.name === start.slot) ?? null;
+  return findInsertedField(stmt, fields) ?? null;
 }

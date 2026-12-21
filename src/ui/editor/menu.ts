@@ -23,7 +23,7 @@ import { joinSpans, templateWithHints, type NotationSpan } from "@/ui/chart/text
 import { functionLabel } from "./explain";
 import { choiceLine, type TextLine } from "./caret";
 import { callableFunctions, createCall, type LineFunction } from "./choices";
-import { findFieldValue, parseFieldText, startField, stmtFields } from "./fields";
+import { findFieldValue, findInsertedField, parseFieldText, stmtFields } from "./fields";
 import { stepRow } from "./highlight";
 
 export type BlockMenuEntry = {
@@ -140,7 +140,7 @@ function refusedRequires(program: Program, stmt: Stmt, place: Place): BlockDef["
  * field that holds a draft (`editor.md`, Block menu).
  */
 function openingCaret(stmt: Stmt): number {
-  const field = startField(stmt, stmtFields(stmt), null, true);
+  const field = findInsertedField(stmt, stmtFields(stmt));
   const value = field ? findFieldValue(stmt, field) : undefined;
   if (!isExpr(value) || draftText(value) !== undefined) return 0;
   return choiceLine(getBlockDef(registryKey(value)).create() as Expr).start;

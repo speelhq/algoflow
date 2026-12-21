@@ -96,31 +96,34 @@ describe("a target", () => {
     // A new assignment's target is the first empty slot; a click on the target opens it.
     const fields = stmtFields(stmt);
     const fresh = getBlockDef("assign").create() as Stmt;
-    expect(startField(fresh, stmtFields(fresh), null, false)).toEqual(fields[0]);
-    expect(startField(stmt, fields, "target", false)).toEqual(fields[0]);
+    expect(startField(fresh, stmtFields(fresh), null)).toEqual(fields[0]);
+    expect(startField(stmt, fields, { slot: "target" })).toEqual(fields[0]);
   });
 
   it("gives the keyboard to the first field that holds a draft, or to the slot clicked", () => {
     const args = { name: "args", role: "exprs" } as const;
     const unread = print(draft("1, x y"));
-    expect(startField(unread, stmtFields(unread), null, false)).toEqual(args);
+    expect(startField(unread, stmtFields(unread), null)).toEqual(args);
     // A click on a print's values opens its one field.
     const filled = print(num(1), ast.call("abs", v("n")));
-    expect(startField(filled, stmtFields(filled), "args", false)).toEqual(args);
-    expect(startField(filled, stmtFields(filled), null, false)).toBeNull();
-    expect(startField(print(), stmtFields(print()), null, false)).toBeNull();
+    expect(startField(filled, stmtFields(filled), { slot: "args" })).toEqual(args);
+    expect(startField(filled, stmtFields(filled), null)).toBeNull();
+    expect(startField(print(), stmtFields(print()), null)).toBeNull();
   });
 
   it("opens a block the block menu has just inserted on its first draft, else its first field", () => {
     // A new count loop opens on its values, which hold `range()`.
     const fresh = getBlockDef("each").create() as Stmt;
-    expect(startField(fresh, stmtFields(fresh), null, true)).toEqual({
+    expect(startField(fresh, stmtFields(fresh), { insertedCaret: 0 })).toEqual({
       name: "values",
       role: "expr",
     });
     const call = exprStmt(ast.call("abs", v("n")));
-    expect(startField(call, stmtFields(call), null, true)).toEqual({ name: "expr", role: "expr" });
-    expect(startField(print(), stmtFields(print()), null, true)).toEqual({
+    expect(startField(call, stmtFields(call), { insertedCaret: 0 })).toEqual({
+      name: "expr",
+      role: "expr",
+    });
+    expect(startField(print(), stmtFields(print()), { insertedCaret: 0 })).toEqual({
       name: "args",
       role: "exprs",
     });
@@ -198,7 +201,7 @@ describe("a statement that holds a method (blocks.md, Methods)", () => {
 
   it("opens on the part clicked on the chart node", () => {
     const stmt = insert();
-    expect(startField(stmt, stmtFields(stmt), "value", false)).toEqual({
+    expect(startField(stmt, stmtFields(stmt), { slot: "value" })).toEqual({
       name: "value",
       role: "expr",
     });

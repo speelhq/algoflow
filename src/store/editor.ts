@@ -1,5 +1,5 @@
 // Editor-side UI state of a page: the panel tab, the selected node, whether its editor is
-// open and the slot a click on it chose, the node outlined from a hovered Python line,
+// open and where it opens, the node outlined from a hovered Python line,
 // whether the canvas shows the solution, the diagnostic Run or Submit led to, the statement
 // whose editor has a field with the keyboard, and the lines of `Variables` the learner opened.
 import { create } from "zustand";
@@ -14,19 +14,18 @@ export function panelTabs(challenge: boolean): readonly [PanelTab, ...PanelTab[]
   return challenge ? ["problem", "result", "python"] : ["result", "python"];
 }
 
+/**
+ * Where the selected statement's editor opens (`editor.md`, Block editor): on the slot clicked on
+ * its chart node, an argument of the method whose lines a statement shows named by its parameter
+ * (`NotationSpan`); in a block that the block menu has just inserted, with the caret where a choice
+ * of the operation its field holds puts it; or neither.
+ */
+export type EditorStart = { slot: string } | { insertedCaret: number } | null;
+
 export type EditorState = {
   tab: PanelTab;
   selectedId: NodeId | null;
-  /**
-   * The slot the editor opens focused on: the one clicked on the chart node, an argument of the
-   * method whose lines a statement shows named by its parameter (`NotationSpan`).
-   */
-  slot: string | null;
-  /**
-   * In a block that the block menu has just inserted, where the caret goes in the field it opens
-   * on: where a choice of the operation it holds puts it (`editor.md`, Block editor).
-   */
-  insertedCaret: number | null;
+  start: EditorStart;
   /** The selected node's editor is open; a press outside it closes it and keeps the selection. */
   editing: boolean;
   hoveredId: NodeId | null;
@@ -79,11 +78,26 @@ function requireStatement(id: NodeId): NodeId {
   return id;
 }
 
+/**
+ * The fields of a selection: statement `id`, or nothing, with its editor open on `start` or closed.
+ * Every action that selects builds them here, so they always agree.
+ */
+function toSelection(
+  id: NodeId | null,
+  editor: { start: EditorStart } | "closed",
+): Pick<EditorState, "selectedId" | "start" | "editing"> {
+  const open = id !== null && editor !== "closed";
+  return {
+    selectedId: id === null ? null : requireStatement(id),
+    start: open ? editor.start : null,
+    editing: open,
+  };
+}
+
 export const useEditor = create<EditorState>()((set) => ({
   tab: "problem",
   selectedId: null,
-  slot: null,
-  insertedCaret: null,
+  start: null,
   editing: false,
   hoveredId: null,
   solution: false,
@@ -92,20 +106,9 @@ export const useEditor = create<EditorState>()((set) => ({
   openLines: new Set(),
   setTab: (tab) => set({ tab }),
   select: (id, slot, edit = true) =>
-    set({
-      selectedId: id === null ? null : requireStatement(id),
-      slot: slot ?? null,
-      insertedCaret: null,
-      editing: id !== null && edit,
-    }),
-  selectInserted: (id, caret) =>
-    set({
-      selectedId: requireStatement(id),
-      slot: null,
-      insertedCaret: caret,
-      editing: true,
-    }),
-  closeEditor: () => set({ editing: false }),
+    set(toSelection(id, edit ? { start: slot === undefined ? null : { slot } } : "closed")),
+  selectInserted: (id, caret) => set(toSelection(id, { start: { insertedCaret: caret } })),
+  closeEditor: () => set(({ selectedId }) => toSelection(selectedId, "closed")),
   setTyping: (id) => set({ typing: id }),
   setHovered: (id) => set({ hoveredId: id }),
   showSolution: (shown) => set({ solution: shown }),
@@ -117,21 +120,11 @@ export const useEditor = create<EditorState>()((set) => ({
     }),
   closeLines: () => set({ openLines: new Set() }),
   lead: (owner, diagnostic) =>
-    set({
-      selectedId: owner === null ? null : requireStatement(owner),
-      slot: null,
-      insertedCaret: null,
-      editing: owner !== null,
-      ledDiagnostic: diagnostic,
-      solution: false,
-    }),
+    set({ ...toSelection(owner, { start: null }), ledDiagnostic: diagnostic, solution: false }),
   open: (tab) =>
     set({
+      ...toSelection(null, "closed"),
       tab,
-      selectedId: null,
-      slot: null,
-      insertedCaret: null,
-      editing: false,
       hoveredId: null,
       solution: false,
       ledDiagnostic: null,

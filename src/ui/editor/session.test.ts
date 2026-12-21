@@ -67,10 +67,10 @@ describe("opening a field (editor.md, Block editor; Value line, Selected text)",
     const stmt = assign("total", draft("x +"));
     const fields = stmtFields(stmt);
     expect(fields).toEqual([target, value]);
-    expect(startField(stmt, fields, null, false)).toEqual(fields[1]);
-    expect(startField(stmt, fields, "target", false)).toEqual(fields[0]);
+    expect(startField(stmt, fields, null)).toEqual(fields[1]);
+    expect(startField(stmt, fields, { slot: "target" })).toEqual(fields[0]);
     const settled = assign("total", num(1));
-    expect(startField(settled, stmtFields(settled), null, false)).toBeNull();
+    expect(startField(settled, stmtFields(settled), null)).toBeNull();
   });
 
   it("a value opens selected, a draft with the caret at its end, and an inserted block at the caret given", () => {
@@ -84,7 +84,7 @@ describe("opening a field (editor.md, Block editor; Value line, Selected text)",
       start: 3,
       end: 3,
     });
-    expect(openSession(assign("x", empty()), value, 0).line).toEqual({
+    expect(openSession(assign("x", empty()), value, { insertedCaret: 0 }).line).toEqual({
       text: "",
       start: 0,
       end: 0,
@@ -104,7 +104,7 @@ describe("opening a field (editor.md, Block editor; Value line, Selected text)",
 });
 
 describe("changing the text (editor.md, Value line)", () => {
-  const openEmptyField = () => openSession(assign("total", empty()), value, 0);
+  const openEmptyField = () => openSession(assign("total", empty()), value, { insertedCaret: 0 });
 
   it("writes the value the text parses as, and keeps the text as typed", () => {
     const changed = typeText(openEmptyField(), "x+1");
@@ -242,9 +242,14 @@ describe("the keys a value line acts on (editor.md, Value list; Block editor)", 
   });
 
   it("the first match of a word is highlighted, and ↓ and ↑ wrap round the list", () => {
-    const word = typeText(openSession(assign("total", empty()), value, 0), "to").session;
+    const word = typeText(
+      openSession(assign("total", empty()), value, { insertedCaret: 0 }),
+      "to",
+    ).session;
     expect(shownHighlight(word, 3)).toBe(0);
-    expect(shownHighlight(openSession(assign("total", empty()), value, 0), 3)).toBeNull();
+    expect(
+      shownHighlight(openSession(assign("total", empty()), value, { insertedCaret: 0 }), 3),
+    ).toBeNull();
     const down = stepHighlight(word, 3, 2, 1);
     expect(down.highlight).toBe(0);
     expect(stepHighlight(word, 3, 0, -1).highlight).toBe(2);
@@ -252,7 +257,7 @@ describe("the keys a value line acts on (editor.md, Value list; Block editor)", 
   });
 
   it("`Show all` is the last row: ↓ and ↑ reach it, and Enter chooses it", () => {
-    const open = openSession(assign("total", empty()), value, 0);
+    const open = openSession(assign("total", empty()), value, { insertedCaret: 0 });
     const list = { rows: [entry("Add"), entry("Not")], offersAll: true };
     const down = (session: Session) =>
       valueKey(session, key("ArrowDown"), list, ctx, movesEitherWay);
@@ -265,7 +270,10 @@ describe("the keys a value line acts on (editor.md, Value list; Block editor)", 
   });
 
   it("a row chosen writes its text at the caret", () => {
-    const open = typeText(openSession(assign("total", empty()), value, 0), "x ").session;
+    const open = typeText(
+      openSession(assign("total", empty()), value, { insertedCaret: 0 }),
+      "x ",
+    ).session;
     const picked = pickRow(open, entry("Add"), ctx);
     expect(picked.session.line).toEqual({ text: "x + ", start: 4, end: 4 });
     expect(picked.edits[0]?.value).toMatchObject({ type: "draft", text: "x + " });
@@ -308,7 +316,11 @@ describe("a list of values (editor.md, Block editor; language.md, Expressions, D
   it("is one field whose text holds the values separated by commas", () => {
     const open = openSession(print(num(1), str("a")), args, null);
     expect(open.line).toEqual({ text: '1, "a"', start: 0, end: 6 });
-    expect(openSession(print(), args, 0).line).toEqual({ text: "", start: 0, end: 0 });
+    expect(openSession(print(), args, { insertedCaret: 0 }).line).toEqual({
+      text: "",
+      start: 0,
+      end: 0,
+    });
     // A draft, the list's only item, opens with the caret at the end of its text.
     expect(openSession(print(draft("1, x y")), args, null).line).toEqual({
       text: "1, x y",
@@ -318,7 +330,7 @@ describe("a list of values (editor.md, Block editor; language.md, Expressions, D
   });
 
   it("writes the values the text parses as, no item for no text, and one draft otherwise", () => {
-    const open = openSession(print(), args, 0);
+    const open = openSession(print(), args, { insertedCaret: 0 });
     expect(typeText(open, "x, 1+2").edits[0]).toMatchObject({
       field: args,
       value: [

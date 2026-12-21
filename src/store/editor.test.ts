@@ -44,6 +44,22 @@ describe("the selection", () => {
     expect(useEditor.getState().ledDiagnostic).toBeNull();
   });
 
+  it("says where the editor opens while it is open, and keeps the selection once it closes", () => {
+    useProgram.setState({ program: program([shown], { functions: [fn] }) });
+    useEditor.getState().selectInserted(shown.id, 3);
+    expect(useEditor.getState()).toMatchObject({
+      selectedId: shown.id,
+      start: { insertedCaret: 3 },
+      editing: true,
+    });
+    useEditor.getState().closeEditor();
+    expect(useEditor.getState()).toMatchObject({
+      selectedId: shown.id,
+      start: null,
+      editing: false,
+    });
+  });
+
   it("opens a line of Variables, and closes it on a second toggle or with every line", () => {
     useEditor.getState().toggleLine("nums");
     useEditor.getState().toggleLine("grid");

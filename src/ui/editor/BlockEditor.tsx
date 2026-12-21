@@ -23,7 +23,7 @@ import type { Diagnostic, NodeId, Program, Stmt } from "@/lang/types";
 import { labeledBlock } from "@/lang/walk";
 import { cn } from "@/lib/utils";
 import { registryKey } from "@/blocks/registry";
-import { useEditor } from "@/store/editor";
+import { useEditor, type EditorStart } from "@/store/editor";
 import { useProgram } from "@/store/program";
 import { slotSpans } from "@/ui/chart/text";
 import { Tip } from "@/ui/app/touch";
@@ -88,8 +88,6 @@ import { Code } from "@/ui/text/Code";
 import { ValueLine } from "./ValueLine";
 import { EDITOR_GAP, EDITOR_HEIGHT, EDITOR_WIDTH_REM } from "./size";
 
-type Initial = { slot: string | null; insertedCaret: number | null };
-
 /** Whether a key is pressed with Ctrl, Cmd, Alt, or Shift. */
 const hasModifier = (event: KeyboardEvent) =>
   event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
@@ -136,22 +134,21 @@ function useLineContext(program: Program, stmt: Stmt, focus: Field | null): Line
 function Body(props: {
   stmt: Stmt;
   program: Program;
-  initial: Initial;
+  /** Where the editor opens. */
+  start: EditorStart;
   /** The editor itself: the popup, outside every field and control (`editor.md`, Block editor). */
   editor: HTMLElement | null;
 }) {
-  const { stmt, program, initial, editor } = props;
+  const { stmt, program, editor } = props;
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const typing = useEditor((s) => s.typing);
   const setTyping = useEditor((s) => s.setTyping);
   const closeEditor = useEditor((s) => s.closeEditor);
   const fields = stmtFields(stmt);
   const elements = useRef(new Map<string, HTMLElement | null>());
-  const [kept, setSession] = useState(() => {
-    const inserted = initial.insertedCaret !== null;
-    const start = startField(stmt, fields, initial.slot, inserted);
-    return openSession(stmt, start, initial.insertedCaret);
-  });
+  const [kept, setSession] = useState(() =>
+    openSession(stmt, startField(stmt, fields, props.start), props.start),
+  );
   // A value changed elsewhere (an undo) reopens the line on it.
   const session = followStatement(kept, stmt);
   if (session !== kept) setSession(session);
@@ -552,8 +549,7 @@ function ExplanationSpans({ spans }: { spans: readonly ExplanationSpan[] }) {
 /** The editor of statement `id`, anchored to the element it is rendered in. */
 export function BlockEditor({ id }: { id: NodeId }) {
   const program = useProgram((s) => s.program);
-  const slot = useEditor((s) => s.slot);
-  const insertedCaret = useEditor((s) => s.insertedCaret);
+  const start = useEditor((s) => s.start);
   const select = useEditor((s) => s.select);
   const closeEditor = useEditor((s) => s.closeEditor);
   const [popup, setPopup] = useState<HTMLDivElement | null>(null);
@@ -614,10 +610,10 @@ export function BlockEditor({ id }: { id: NodeId }) {
             onKeyDown={editorKey}
           >
             <Body
-              key={`${id}:${slot ?? ""}:${insertedCaret ?? ""}`}
+              key={`${id}:${JSON.stringify(start)}`}
               stmt={stmt}
               program={program}
-              initial={{ slot, insertedCaret }}
+              start={start}
               editor={popup}
             />
           </PopoverPrimitive.Popup>
