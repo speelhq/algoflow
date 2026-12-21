@@ -446,13 +446,19 @@ wrong.
 The learner may drag a block onto a `+` connector, within or across
 regions, as one edit. A touch drag on a chart node starts after a long
 press (`pages.md`, Touch), and any other touch drag on the canvas
-scrolls it. Starting a touch drag at the first move, as a mouse drag
-starts, was rejected, because a chart full of chart nodes would then
-leave a finger little room to scroll. The chart refuses a drop that
-produces `E_BREAK_OUTSIDE` or `E_RETURN_OUTSIDE`, with a tooltip that
-holds that message (`pages.md`, Messages). The connectors inside the
-dragged block accept no drop and show no message, because nothing a
-learner could change makes that drop valid.
+scrolls it. Starting a touch drag without a long press, as a mouse drag
+starts, was rejected. A chart full of chart nodes would then leave a
+finger little room to scroll. The chart refuses a drop that produces
+`E_BREAK_OUTSIDE` or `E_RETURN_OUTSIDE`, with a tooltip that holds that
+message (`pages.md`, Messages). The connectors inside the dragged block
+accept no drop and show no message, because nothing a learner could
+change makes that drop valid.
+
+A mouse drag, of a block or of the canvas (Zoom and highlight), starts
+once the pointer moves more than 6 px. A press that moves less is a
+click. Starting at the first pixel was rejected. A click by an unsteady
+hand would then lift a block or scroll the canvas, instead of selecting
+a block or closing the editor (`editor.md`, Block editor).
 
 The nearest connector within 28 px of the pointer that accepts the drop
 takes it and shows a ring, because a learner aims near a connector
