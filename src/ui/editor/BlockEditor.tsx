@@ -153,38 +153,33 @@ function Body(props: {
   const session = followStatement(kept, stmt);
   if (session !== kept) setSession(session);
   const { focus, line } = session;
-  const [focused, setFocused] = useState<Field | null>(null);
 
-  // The focused field takes the keyboard once it is drawn.
-  useEffect(() => {
-    if (focus && !isSameField(focus, focused)) elements.current.get(focus.name)?.focus();
-  }, [focus, focused]);
-
-  // Where the keyboard goes in the editor. Anywhere but a field, no field has it, so the value list
-  // closes, and Tab back into a field opens it as Tab does (`editor.md`, Value line, Selected
-  // text). On the editor itself, the explanation line names the ways out. The listener comes before
-  // the effect below, which can give the editor itself the keyboard as the editor opens; a body
-  // drawn again while the editor itself has it starts there.
-  const [onEditor, setOnEditor] = useState(
-    () => editor !== null && document.activeElement === editor,
+  // Where the keyboard is in the editor: a field, a control, or the editor itself. Anywhere but a
+  // field, no field has it, so the value list closes, and Tab back into a field opens it as Tab
+  // does (`editor.md`, Value line, Selected text). On the editor itself, the explanation line names
+  // the ways out. The listener comes before the effect below that can give the editor itself the
+  // keyboard as the editor opens; a body drawn again while the editor has the keyboard starts
+  // where it is.
+  const [keyboard, setKeyboard] = useState<Element | null>(() =>
+    editor?.contains(document.activeElement) ? document.activeElement : null,
   );
   useEffect(() => {
     if (!editor) return;
     const handleFocusIn = (event: FocusEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      setOnEditor(target === editor);
+      setKeyboard(target);
       if (!target?.closest("[data-value-line]")) setSession(NO_FIELD);
     };
-    const handleFocusOut = (event: FocusEvent) => {
-      if (event.target === editor) setOnEditor(false);
-    };
     editor.addEventListener("focusin", handleFocusIn);
-    editor.addEventListener("focusout", handleFocusOut);
-    return () => {
-      editor.removeEventListener("focusin", handleFocusIn);
-      editor.removeEventListener("focusout", handleFocusOut);
-    };
+    return () => editor.removeEventListener("focusin", handleFocusIn);
   }, [editor]);
+  const onEditor = editor !== null && keyboard === editor;
+
+  // The focused field takes the keyboard once it is drawn.
+  useEffect(() => {
+    const element = focus && elements.current.get(focus.name);
+    if (element && element !== document.activeElement) element.focus();
+  }, [focus]);
 
   // While no field has it, the keyboard stays in the editor: the editor itself takes it when the
   // editor opens on no field, and when an edit, an undo, or a redo takes the field that had it away
@@ -290,7 +285,6 @@ function Body(props: {
         onChange={(typed, composing) => applyTransition(changeText(session, typed, composing))}
         onSelect={(start, end) => setSession((s) => selectText(s, start, end))}
         onFocus={(clicked) => {
-          setFocused(field);
           if (!isSameField(focus, field)) enter(field, clicked ?? "tab");
         }}
       />
