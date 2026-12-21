@@ -338,13 +338,14 @@ The builtins, each an expression:
 | `min`, `max`                 | a, b | `min({a}, {b})` / `max({a}, {b})`                  | `min(<a>, <b>)` / `max(<a>, <b>)`      |
 | `sum`                        | a    | `sum({a})`                                         | `sum(<a>)`                             |
 | `str`, `int`, `float`        | x    | `str({x})` / `int({x})` / `float({x})`             | `str(<x>)` / `int(<x>)` / `float(<x>)` |
-| `randint`                    | a, b | `randint({a}, {b})`                                | `random.randint(<a>, <b>)`             |
+| `randint`                    | a, b | `random.randint({a}, {b})`                         | `random.randint(<a>, <b>)`             |
 | `range`                      | a, b?, c? | `range({a})` / `range({a}, {b})` / `range({a}, {b}, {c})` | `range(<args>)` in an `iterated` slot, else `list(range(<args>))` |
 
 A builtin is named as Python names it. A name of its own, such as
-`random_int`, was rejected because the chart writes the Python name: a
-function could take that name and be drawn as the builtin, and the name
-the function couldn't take would be one the learner never reads.
+`absolute` for `abs`, was rejected, because the chart writes the Python
+name. A function could then take the Python name and be drawn as the
+builtin. The name that the function couldn't take would be one the
+learner never reads.
 
 `range` takes its arguments as Python's `range` does: `range(stop)`,
 `range(start, stop)`, and `range(start, stop, step)` (`language.md`,
@@ -558,7 +559,11 @@ For example: `nums[j] ↔ nums[j + 1]`.
 ### Calls and statements
 
 A builtin and a method are written as calls, named as Python names them.
-A builtin is written without its module. For example: `randint`.
+
+A builtin of a module is written with its module, as Python calls it.
+Writing it without its module, as `randint`, was rejected, because a
+value line and the `Python` tab write the module. The learner would then
+read one call in two forms. For example: `random.randint`.
 
 `print`, `return`, `break`, and `continue` are written as Python writes
 them.
