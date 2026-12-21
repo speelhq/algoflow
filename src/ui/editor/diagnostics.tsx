@@ -15,15 +15,18 @@ function isOnDraft(program: Program, d: Diagnostic): boolean {
 
 /**
  * The diagnostics chart nodes show, by owner, a statement or a function (`chart.md`, Shapes): none
- * of what the learner hasn't finished, a draft or the statement `typing` whose editor has a field
- * with the keyboard, which only Run or Submit reports (`chart.md`, Editing on the chart,
+ * of what the learner hasn't finished, a draft or the statement `unfinished`, a field of whose
+ * lines has the keyboard, which only Run or Submit reports (`chart.md`, Editing on the chart,
  * Diagnostics).
  */
-export function flaggedOwners(program: Program, typing: NodeId | null): Map<NodeId, Diagnostic[]> {
+export function flaggedOwners(
+  program: Program,
+  unfinished: NodeId | null,
+): Map<NodeId, Diagnostic[]> {
   const flagged = new Map<NodeId, Diagnostic[]>();
   for (const d of validate(program)) {
     const owner = getOwner(program, d.nodeId);
-    if (owner === typing || isOnDraft(program, d)) continue;
+    if (owner === unfinished || isOnDraft(program, d)) continue;
     flagged.set(owner, [...(flagged.get(owner) ?? []), d]);
   }
   return flagged;
@@ -48,9 +51,9 @@ export function editorDiagnostics(
   program: Program,
   id: NodeId,
   led: Diagnostic | null,
-  typing: NodeId | null,
+  unfinished: NodeId | null,
 ): Diagnostic[] {
-  const shown = flaggedOwners(program, typing).get(id) ?? [];
+  const shown = flaggedOwners(program, unfinished).get(id) ?? [];
   const still = findLedDiagnostic(program, led);
   const first = still && !isOnDraft(program, still) && getOwner(program, still.nodeId) === id;
   return first ? [still, ...shown.filter((d) => d !== still)] : shown;

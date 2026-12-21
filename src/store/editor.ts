@@ -1,7 +1,7 @@
-// Editor-side UI state of a page: the panel tab, the selected node, whether its editor is
-// open and where it opens, the node outlined from a hovered Python line,
-// whether the canvas shows the solution, the diagnostic Run or Submit led to, the statement
-// whose editor has a field with the keyboard, and the lines of `Variables` the learner opened.
+// Editor-side UI state of a page: the panel tab, the selected node, whether its editor is open
+// and where it opens, the node outlined from a hovered Python line, whether the canvas shows the
+// solution, the diagnostic Run or Submit led to, the unfinished statement, a field of whose lines
+// has the keyboard, and the lines of `Variables` the learner opened.
 import { create } from "zustand";
 import type { Diagnostic, NodeId } from "@/lang/types";
 import { isStatement } from "@/lang/scope";
@@ -37,10 +37,10 @@ export type EditorState = {
    */
   ledDiagnostic: Diagnostic | null;
   /**
-   * The statement a field of whose lines has the keyboard, which the learner hasn't finished
-   * (`chart.md`, Editing on the chart, Diagnostics).
+   * The statement a field of whose lines has the keyboard, which the learner hasn't finished, so
+   * only Run or Submit reports its diagnostics (`chart.md`, Editing on the chart, Diagnostics).
    */
-  typing: NodeId | null;
+  unfinishedId: NodeId | null;
   /**
    * The paths of the lines of `Variables` the learner opened (`variableLines()`), kept across
    * steps, frames, and runs until the learner closes them or another program opens (`pages.md`,
@@ -60,14 +60,15 @@ export type EditorState = {
   closeEditor: () => void;
   /** Selects the block the block menu has just inserted and opens its editor, its caret at `caret`. */
   selectInserted: (id: NodeId, caret: number) => void;
-  setTyping: (id: NodeId | null) => void;
+  setUnfinished: (id: NodeId | null) => void;
   setHovered: (id: NodeId | null) => void;
   showSolution: (shown: boolean) => void;
   /**
-   * `Run` or `Submit` leads to `diagnostic`: selects `owner`, the statement holding it, and opens
-   * its editor, or selects nothing for a function's, whose editor isn't built.
+   * Shows `diagnostic`, which `Run` or `Submit` leads to (`run.md`, Run bar, Starting a run): the
+   * learner's program in place of the solution, and `owner`, the statement holding it, selected with
+   * its editor open, or nothing selected for a function's, whose editor isn't built.
    */
-  lead: (owner: NodeId | null, diagnostic: Diagnostic) => void;
+  showDiagnostic: (owner: NodeId | null, diagnostic: Diagnostic) => void;
   /** Opens the line of `Variables` at `path`, or closes it when it is open. */
   toggleLine: (path: string) => void;
   /** Closes every line of `Variables`, because another program opens. */
@@ -109,7 +110,7 @@ export const useEditor = create<EditorState>()((set) => ({
   hoveredId: null,
   solution: false,
   ledDiagnostic: null,
-  typing: null,
+  unfinishedId: null,
   openLines: new Set(),
   setTab: (tab) => set({ tab }),
   select: (id) => set(toSelection(id, { start: null })),
@@ -117,7 +118,7 @@ export const useEditor = create<EditorState>()((set) => ({
   selectWithoutEditor: (id) => set(toSelection(id, "closed")),
   selectInserted: (id, caret) => set(toSelection(id, { start: { insertedCaret: caret } })),
   closeEditor: () => set(({ selectedId }) => toSelection(selectedId, "closed")),
-  setTyping: (id) => set({ typing: id }),
+  setUnfinished: (id) => set({ unfinishedId: id }),
   setHovered: (id) => set({ hoveredId: id }),
   showSolution: (shown) => set({ solution: shown }),
   toggleLine: (path) =>
@@ -127,7 +128,7 @@ export const useEditor = create<EditorState>()((set) => ({
       return { openLines: rows };
     }),
   closeLines: () => set({ openLines: new Set() }),
-  lead: (owner, diagnostic) =>
+  showDiagnostic: (owner, diagnostic) =>
     set({ ...toSelection(owner, { start: null }), ledDiagnostic: diagnostic, solution: false }),
   open: (tab) =>
     set({

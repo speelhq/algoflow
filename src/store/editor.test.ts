@@ -24,7 +24,7 @@ describe("the selection", () => {
     useProgram.setState({ program: program([shown], { functions: [fn] }) });
     useEditor.getState().select(shown.id);
     expect(useEditor.getState().selectedId).toBe(shown.id);
-    useEditor.getState().lead(body.id, createDiagnostic(value.id));
+    useEditor.getState().showDiagnostic(body.id, createDiagnostic(value.id));
     expect(useEditor.getState()).toMatchObject({ selectedId: body.id, editing: true });
     useEditor.getState().select(null);
     expect(useEditor.getState().selectedId).toBeNull();
@@ -33,12 +33,12 @@ describe("the selection", () => {
   it("keeps what Run led to across selections, until Run leads anew or a page opens", () => {
     useProgram.setState({ program: program([shown], { functions: [fn] }) });
     const led = createDiagnostic(value.id);
-    useEditor.getState().lead(body.id, led);
+    useEditor.getState().showDiagnostic(body.id, led);
     useEditor.getState().select(null);
     useEditor.getState().select(shown.id);
     expect(useEditor.getState().ledDiagnostic).toBe(led);
     const next = createDiagnostic(fn.id);
-    useEditor.getState().lead(null, next);
+    useEditor.getState().showDiagnostic(null, next);
     expect(useEditor.getState()).toMatchObject({ selectedId: null, ledDiagnostic: next });
     useEditor.getState().open("problem");
     expect(useEditor.getState().ledDiagnostic).toBeNull();
@@ -82,7 +82,7 @@ describe("the selection", () => {
     useProgram.setState({ program: program([shown], { functions: [fn] }) });
     for (const id of [fn.id, value.id, createTestId()]) {
       expect(() => useEditor.getState().select(id)).toThrow();
-      expect(() => useEditor.getState().lead(id, createDiagnostic(id))).toThrow();
+      expect(() => useEditor.getState().showDiagnostic(id, createDiagnostic(id))).toThrow();
     }
     expect(useEditor.getState().selectedId).toBeNull();
   });

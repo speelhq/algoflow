@@ -141,8 +141,8 @@ function Body(props: {
 }) {
   const { stmt, program, editor } = props;
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
-  const typing = useEditor((s) => s.typing);
-  const setTyping = useEditor((s) => s.setTyping);
+  const unfinishedId = useEditor((s) => s.unfinishedId);
+  const setUnfinished = useEditor((s) => s.setUnfinished);
   const closeEditor = useEditor((s) => s.closeEditor);
   const fields = stmtFields(stmt);
   const elements = useRef(new Map<string, HTMLElement | null>());
@@ -192,15 +192,15 @@ function Body(props: {
   // report as it leaves.
   useEffect(() => {
     if (!editor || focus !== null || editor.contains(document.activeElement)) return;
-    setTyping(null);
+    setUnfinished(null);
     editor.focus();
-  }, [editor, focus, setTyping]);
+  }, [editor, focus, setUnfinished]);
 
   const ctx = useLineContext(program, stmt, focus);
-  const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, typing);
+  const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, unfinishedId);
   const draftError = ledDraft(program, stmt, ledDiagnostic);
   // A field of this editor no longer has the keyboard once the editor closes.
-  useEffect(() => () => setTyping(null), [setTyping]);
+  useEffect(() => () => setUnfinished(null), [setUnfinished]);
 
   // ------------------------------------------------------------ transitions
 
@@ -429,7 +429,7 @@ function EditorLines(props: {
   fieldWidget: (name: string) => ReactNode;
 }) {
   const { stmt, program, fieldWidget } = props;
-  const setTyping = useEditor((s) => s.setTyping);
+  const setUnfinished = useEditor((s) => s.setUnfinished);
   const lines = editedLines(stmt);
   if (lines.length === 0) return null;
   return (
@@ -438,11 +438,11 @@ function EditorLines(props: {
       data-testid="editor-lines"
       // While a field has the keyboard, the learner hasn't finished the block (`chart.md`,
       // Editing on the chart, Diagnostics).
-      onFocus={() => setTyping(stmt.id)}
+      onFocus={() => setUnfinished(stmt.id)}
       onBlur={(event) => {
         // A window left behind keeps its field's keyboard.
         const leaving = !event.currentTarget.contains(event.relatedTarget) && document.hasFocus();
-        if (leaving) setTyping(null);
+        if (leaving) setUnfinished(null);
       }}
     >
       {lines.map(({ tokens }, l) => (

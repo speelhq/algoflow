@@ -33,7 +33,7 @@ function prepareRun(): boolean {
   if (!first) return true;
   const owner = getOwner(program, first.nodeId);
   // A function's diagnostic belongs to the function's editor, which is not built yet.
-  editor.lead(isStatement(program, owner) ? owner : null, first);
+  editor.showDiagnostic(isStatement(program, owner) ? owner : null, first);
   return false;
 }
 

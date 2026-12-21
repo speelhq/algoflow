@@ -124,7 +124,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const selectedId = useEditor((s) => s.selectedId);
   const editing = useEditor((s) => s.editing);
   const hoveredId = useEditor((s) => s.hoveredId);
-  const typing = useEditor((s) => s.typing);
+  const unfinishedId = useEditor((s) => s.unfinishedId);
   const caseIndex = useRun((s) => s.caseIndex);
   const selectCase = useRun((s) => s.selectCase);
   const mode = useMode();
@@ -159,7 +159,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
     [],
   );
   const flags = useMemo(() => {
-    const flagged = flaggedOwners(mine, typing);
+    const flagged = flaggedOwners(mine, unfinishedId);
     return {
       owners: new Set(flagged.keys()),
       // oxlint-disable-next-line react/no-unstable-nested-components -- a render function, not a component
@@ -172,7 +172,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
         </div>
       ),
     };
-  }, [mine, typing]);
+  }, [mine, unfinishedId]);
   const moves: Moves = useMemo(
     () => ({
       accepts: (owner, place) => accepts(useProgram.getState().program, owner, place),
