@@ -34,6 +34,9 @@ because it makes the menu about twice as long.
 
 A search that finds no entry reads `menu.empty`.
 
+A click or a tap outside the block menu closes the menu. A drag outside
+the menu leaves it open, as for the block editor (Block editor).
+
 A statement block definition has `shape: "stmt"` or declares
 `statement` (`blocks.md`, Methods).
 
@@ -339,10 +342,16 @@ or the editor has the keyboard.
 
 An edit applies at once.
 
-Esc or a press outside the editor closes it. Esc closes it from anywhere
-in it, as it closes any dialog, and the editor itself names Enter and Esc
-on its explanation line (Explanation line), so a learner who works by the
-keyboard alone finds the way out.
+A click or a tap outside the editor closes the editor. A drag outside
+the editor, by a mouse or by a finger, leaves it open (`chart.md`,
+Editing on the chart, Dragging). Closing the editor on a drag was
+rejected. A drag scrolls the canvas as a wheel does, and a wheel leaves
+the editor open. The editor would then stay or close by how the learner
+scrolls.
+
+Esc closes it from anywhere in it, as it closes any dialog, and the
+editor itself names Enter and Esc on its explanation line (Explanation
+line), so a learner who works by the keyboard alone finds the way out.
 
 The chart node holds no control for the editor: nothing there takes the
 keyboard or announces a popup.
