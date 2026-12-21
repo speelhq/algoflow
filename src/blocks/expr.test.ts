@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { emit } from "@/python/emit";
-import { getBlockDef, blockNotation } from "./registry";
+import { blockNotation, menuBlockDefs } from "./registry";
+import { CATEGORIES } from "./categories";
 import { ast, eventTypes, runAll, hints } from "./testing";
 
 const { exprStmt, call, num, bin, program } = ast;
 
 describe("expr (blocks.md)", () => {
-  it("is hidden from the block menu", () => {
-    expect(getBlockDef("expr").hidden).toBe(true);
+  it("is not in the block menu", () => {
+    const listed = CATEGORIES.flatMap((category) => menuBlockDefs(category));
+    expect(listed.some((def) => def.key === "expr")).toBe(false);
   });
 
   it("emits the expression alone", () => {

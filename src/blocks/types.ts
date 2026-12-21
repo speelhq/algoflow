@@ -246,8 +246,6 @@ export type BlockDef = {
   imports?: "random";
   /** Precedence of this expression; undefined = atom. */
   precedence?: (block: Expr) => number;
-  /** Not in the block menu (`draft`, `expr`). */
-  hidden?: boolean;
   /** An expression that the block menu also lists as a statement (`blocks.md`, Methods). */
   statement?: true;
   /** For literal blocks: the zero-like literal of the same type. */

@@ -6,8 +6,7 @@ import { createEmptyDraft } from "./draft";
 
 export const exprStmt = defineStmt<"expr">({
   key: "expr",
-  // The menu offers it only as method statements and calls.
-  hidden: true,
+  // No category, so the menu offers it only as method statements and calls.
   slots: [{ name: "expr", role: "expr", hint: "call", wrapped: true }],
   create: () => ({ id: createNodeId(), type: "expr", expr: createEmptyDraft() }),
   *run(block, ctx) {

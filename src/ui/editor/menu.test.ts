@@ -30,7 +30,7 @@ describe("block menu", () => {
     ]);
   });
 
-  it("only statement blocks that are not hidden are listed", () => {
+  it("lists only the block definitions that declare a category", () => {
     const ids = menuGroups(program([]), MAIN).flatMap((group) => group.entries.map((e) => e.id));
     expect(ids).not.toContain("expr");
     expect(ids).not.toContain("num");

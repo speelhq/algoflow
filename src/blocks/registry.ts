@@ -119,7 +119,7 @@ export function getEditorLines(block: Block): readonly string[] {
 
 /** Block menu entries of one category, in registration order. */
 export function menuBlockDefs(category: Category): BlockDef[] {
-  return ALL.filter((def) => def.category === category && !def.hidden);
+  return ALL.filter((def) => def.category === category);
 }
 
 export { createAssignment } from "./assign";
