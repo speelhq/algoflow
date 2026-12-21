@@ -101,10 +101,6 @@
     "back": "← Problems",
     "more": "More",
     "openInPlayground": "Open in Playground",
-    "export": "Export",
-    "import": "Import…",
-    "importFailed": "This file is not an AlgoFlow program, so your program was not changed.",
-    "ok": "OK",
     "undo": "Undo",
     "redo": "Redo",
     "caseSeparator": " · ",
@@ -184,6 +180,7 @@
     "cancel": "Cancel",
     "back": "← Playground",
     "programTitle": "Program title",
+    "export": "Export",
     "rows": "Playground programs"
   },
   "block": {

@@ -1,6 +1,7 @@
-// What `⋯`, the Accepted view, the solution band, and the top bar do to a whole program: `Open
-// in Playground` (each input becoming an assignment of the chosen case's value at the top of
-// `main`), Export, Import, and replacing a problem's program.
+// What `⋯`, the Accepted view, the solution band, a Playground program's top bar, and the
+// Playground page do to a whole program: `Open in Playground` (each input becoming an assignment
+// of the chosen case's value at the top of `main`), Export, Import, and replacing a problem's
+// program.
 import { caseInputs } from "@/challenges/cases";
 import { inputValue } from "@/lang/data";
 import { migrate } from "@/lang/migrate";
@@ -67,7 +68,7 @@ export function exportProgram(program: Program): void {
 
 /**
  * Replaces the open problem's program with `next` as one undoable edit, with the problem's
- * `challengeId` and inputs (`Load into my program`, and `Import…` on the Problem page).
+ * `challengeId` and inputs (`Load into my program`).
  */
 export function replaceProgram(next: Program): void {
   apply((program) => ({

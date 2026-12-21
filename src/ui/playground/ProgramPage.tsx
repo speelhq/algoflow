@@ -46,7 +46,7 @@ export function ProgramPage() {
         title={<TitleField />}
         actions={
           <Button variant="outline" onClick={() => exportProgram(useProgram.getState().program)}>
-            {t("problem.export")}
+            {t("playground.export")}
           </Button>
         }
       />
