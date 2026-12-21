@@ -321,12 +321,16 @@ Highlight). A sentence for each event of the step was rejected, because
 the reads would then outnumber the sentence that says what the chart
 node did.
 
-A comparison writes an item that its step read as the value read, as it
-writes a variable, so a comparison of a sort reads `3 > 1`, not
-`nums[0] > nums[0 + 1]`. The narration takes these reads from the whole visit of the chart
-node, the steps before a call that splits it included (`interpreter.md`,
-Steps and batches), so `nums[0] > f(1)` reads `3 > 4` and the narration
-names the two values at the moment the program decides.
+A comparison writes each target that a `read` of its step names
+(`interpreter.md`, Events, `read`) as its value, as it writes a
+variable. For example: a comparison of a sort reads `3 > 1`, not
+`nums[0] > nums[0 + 1]`. `x in nums` keeps `nums`, because the `read` of
+an `in` names the `in` itself.
+
+The narration takes these reads from the whole visit of the chart node,
+the steps before a call that splits it included (`interpreter.md`, Steps
+and batches), so `nums[0] > f(1)` reads `3 > 4` and the narration names
+the two values at the moment the program decides.
 
 The narration stands in the `Result` tab, above `Variables`
 (`pages.md`, Panel, Result tab), because it names the values that

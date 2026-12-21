@@ -176,9 +176,12 @@ The runner emits a `read` in two cases:
 
 - The context's `read` (Block definitions) emits one when it reads an
   item, a key, or an attribute, whether the runner evaluates an
-  expression or a `swap` reads its places.
+  expression or a `swap` reads its places. The `nodeId` of that `read`
+  names the target, such as `nums[0]`.
 - `in` on a list emits one, with one ref for each item the `in`
-  compares.
+  compares. The `nodeId` of that `read` names the `in` expression, not a
+  target. On an empty list, `in` emits no `read`, because it compares no
+  item.
 
 Reading a variable emits no event.
 
@@ -365,7 +368,7 @@ The context finds a target's place with `locate` and uses that place in
   has `at` as its `nodeId`.
 - `read` locates the target and reads the value at that place. For a
   variable never assigned, it raises `E_UNDEFINED`. For a place that
-  isn't a variable, it emits a `read` with the target's node id (Events).
+  isn't a variable, it emits a `read` (Events, `read`).
 - `store` locates the target after the block has evaluated the value,
   saves the value, and emits its `write`. The `write` carries `at`, the
   statement that makes the write (Events).
