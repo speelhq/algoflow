@@ -4,7 +4,9 @@
 // them, a comparison with the values of the shown frame and of the items the step read.
 import type { WatchStep } from "@/challenges/rows";
 import { keyValue, toData } from "@/lang/data";
-import { errorKey, t, toCodeText, type MessageKey, type Params } from "@/i18n/t";
+import { getBlockDef } from "@/blocks/registry";
+import { notationTokens } from "@/blocks/types";
+import { errorKey, t, toCodeText, type MessageKey, type Params, type Phrase } from "@/i18n/t";
 import { toFlowGraph } from "@/lang/flow";
 import type { ChartNodeId, Data, Expr, Heap, NodeId, Program } from "@/lang/types";
 import { blocksById } from "@/lang/scope";
@@ -55,19 +57,24 @@ function createLiteral(data: Data): Expr {
   return expr;
 }
 
+/** The notation of the block definition that writes a list's item at a position: `{list}[{index}]`. */
+const ITEM = getBlockDef("index");
+const ITEM_NOTATION = ITEM.notation(ITEM.create());
+
 /**
- * A location as the blocks write it (`nums[2]`, `counts["a"]`), its list or dict named by the
- * variable of the frame that holds it.
+ * A location as the blocks write it (`nums[2]`): a variable as code, or the `index` block
+ * definition's notation as code, with its list named by the variable of the frame that holds it,
+ * else `a list` or `a dict` in words, and its position or key as the block of its value writes it.
  */
-function refText(ref: Ref, frame: Frame | undefined, heap: Heap, program: Program): string {
-  if ("var" in ref) return ref.var;
-  const name = findHolder(ref.heap, frame) ?? heapKindText(ref.heap, heap);
-  const holder: Expr = { id: "", type: "var", name };
-  const target: Expr =
-    "index" in ref
-      ? { id: "", type: "index", list: holder, index: createLiteral(ref.index) }
-      : { id: "", type: "key", dict: holder, key: createLiteral(toData(keyValue(ref.key), heap)) };
-  return exprText(target, program);
+function refPhrase(ref: Ref, frame: Frame | undefined, heap: Heap, program: Program): Phrase {
+  if ("var" in ref) return [toCodeText(ref.var)];
+  const holder = findHolder(ref.heap, frame);
+  const position = "index" in ref ? ref.index : toData(keyValue(ref.key), heap);
+  return notationTokens(ITEM_NOTATION).map((token) => {
+    if ("text" in token) return toCodeText(token.text);
+    if (token.placeholder !== "list") return toCodeText(exprText(createLiteral(position), program));
+    return holder === undefined ? heapKindText(ref.heap, heap) : toCodeText(holder);
+  });
 }
 
 /**
@@ -141,8 +148,8 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
     return {
       key: "run.narrate.swap",
       params: {
-        a: toCodeText(refText(before.ref, frame, heap, ctx.program)),
-        b: toCodeText(refText(event.ref, frame, heap, ctx.program)),
+        a: refPhrase(before.ref, frame, heap, ctx.program),
+        b: refPhrase(event.ref, frame, heap, ctx.program),
       },
     };
   }
@@ -177,14 +184,14 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
       };
     }
     case "write": {
-      const what = toCodeText(refText(event.ref, frame, heap, ctx.program));
+      const what = refPhrase(event.ref, frame, heap, ctx.program);
       const value = toCodeText(valueText(event.value, heap));
       return node?.part === "take"
         ? { key: "run.narrate.loop", params: { pass: ctx.pass ?? 1, what, value } }
         : { key: "run.narrate.write", params: { what, value } };
     }
     case "insert": {
-      const what = toCodeText(refText(event.ref, frame, heap, ctx.program));
+      const what = refPhrase(event.ref, frame, heap, ctx.program);
       const value = toCodeText(valueText(event.value, heap));
       return { key: "run.narrate.insert", params: { value, what } };
     }

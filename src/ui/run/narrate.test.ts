@@ -345,7 +345,7 @@ describe("the narration's words and code (pages.md, Typefaces)", () => {
     expect(codeTexts(getNthNarration(p, "return", 1))).toEqual(["f", "4"]);
   });
 
-  it("draws the items of a list by its variable's name as code, and of `a list` as words", () => {
+  it("draws a location by its variable's name as code, and `a list` in words before its position", () => {
     const exchange = createProgramWithInputs({ nums: [4, 9, 5] }, [
       swap(item(v("nums"), num(1)), item(v("nums"), num(2))),
     ]);
@@ -356,10 +356,15 @@ describe("the narration's words and code (pages.md, Typefaces)", () => {
     const nested = createProgramWithInputs({ grid: [[0, 7]] }, [
       ast.assignTo(item(item(v("grid"), num(0)), num(1)), num(5)),
     ]);
-    expect(codeTexts(getNthNarration(nested.program, "write", 1, nested.inputs))).toEqual([
-      "a list[1]",
-      "5",
+    const write = getNthNarration(nested.program, "write", 1, nested.inputs);
+    expect(say(write)).toBe("a list[1] is now 5");
+    expect(codeTexts(write)).toEqual(["[1]", "5"]);
+    const swapped = createProgramWithInputs({ grid: [[0, 7]] }, [
+      swap(item(item(v("grid"), num(0)), num(0)), item(item(v("grid"), num(0)), num(1))),
     ]);
+    const exchanged = getNthNarration(swapped.program, "write", 2, swapped.inputs);
+    expect(say(exchanged)).toBe("Swapped a list[0] and a list[1]");
+    expect(codeTexts(exchanged)).toEqual(["[0]", "[1]"]);
   });
 
   it("draws the end, a difference, and an error's message as words throughout", () => {
