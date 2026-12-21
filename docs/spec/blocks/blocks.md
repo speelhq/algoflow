@@ -24,7 +24,6 @@ export type BlockDef = {
   imports?: "random"; // a builtin's module (Builtin calls)
   precedence?(block: Expr): number; // `emitter.md`; undefined = atom
   requires?: "loop" | "function"; // where the statement may appear (E_BREAK_OUTSIDE, E_RETURN_OUTSIDE)
-  hidden?: boolean; // not in the block menu (`draft`, `expr`)
   statement?: true; // an expression that the block menu also lists as a statement (Methods)
   createZero?(block: Expr): Expr; // a literal block's zero of the same type (`hoistAssign`)
   callee?(block: Expr): Callee; // a call-like block's callee and argument count
@@ -197,7 +196,8 @@ provides the same keys:
   the help of a value list entry with a `name`, or of an entry of the
   block definition's `menu`
 
-The hidden `draft` block definition has its label and help.
+The `draft` block definition has its label and help, although neither
+the block menu nor the value list offers it.
 
 The explanation line writes an entry's keys from `typed` (`editor.md`,
 Explanation line). No help names its entry's keys, because a help that
@@ -406,9 +406,7 @@ its entry `take` (Value list entries), because taking out an item to use
 it gives a value. One block definition serves both, because they are
 one method of Python.
 
-The `expr` block definition itself is `hidden`, so the block menu offers
-it only as those method statements and as calls. Its `expr` slot
-declares `wrapped` (Slots).
+The `expr` block definition's `expr` slot declares `wrapped` (Slots).
 
 A statement shows the lines of the block definition of the expression in
 its `wrapped` slot when that block definition declares `lines` (Editor
@@ -421,15 +419,15 @@ example: a call of a function reads `greet(name)`, an `insert` reads
 `list.insert(position, value)`, and `nums.insert(5)` typed into a call's
 line keeps that line.
 
-While a `wrapped` slot holds a call, an expression whose block
-definition declares `callee`, the statement shows the label and the help
-of that block definition, in the block editor and in the names of its
-fields (`editor.md`, Block editor), because the label of the hidden
-`expr` block definition names no block that a learner chose. While the
-slot holds anything else, such as a draft, the statement shows its own
-label and help. For example: an `append` is named
-`Add an item at the end`, and an `expr` statement whose call was
-cleared is named `Call`.
+A call is an expression whose block definition declares `callee`. While
+a `wrapped` slot holds a call, the statement shows the label and the
+help of the call's block definition. It shows them in the block editor
+and in the names of its fields (`editor.md`, Block editor). The label of
+the `expr` block definition names no block that a learner chose, because
+the block menu doesn't list it. While the slot holds anything else, such
+as a draft, the statement shows its own label and help. For example: an
+`append` is named `Add an item at the end`, and an `expr` statement
+whose call was cleared is named `Call`.
 
 ## Classes
 
@@ -480,7 +478,7 @@ defaults to the slot's string value.
 
 `binop`'s `op` writes each operator as Python writes it (Symbols).
 
-The notation of the hidden `draft` block is its text (`language.md`,
+The notation of the `draft` block is its text (`language.md`,
 Expressions, Drafts).
 
 ### The form of an expression
