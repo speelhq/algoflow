@@ -57,7 +57,7 @@ export function PlaygroundPage() {
             <h1 className="font-semibold">{t("playground.title")}</h1>
             <p className="text-sm text-muted-foreground">{t("playground.description")}</p>
           </div>
-          <ImportButton label={t("playground.import")} disabled={false} onImport={addImported} />
+          <ImportButton label={t("playground.import")} onImport={addImported} />
           <Button onClick={openNewProgram}>{t("playground.new")}</Button>
         </div>
         {failed && (

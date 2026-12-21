@@ -7,18 +7,17 @@ import { Button } from "@/ui/primitives/button";
 
 type Props = {
   label: string;
-  disabled: boolean;
   onImport: (program: Program | undefined) => void;
 };
 
-export function ImportButton({ label, disabled, onImport }: Props) {
+export function ImportButton({ label, onImport }: Props) {
   const file = useRef<HTMLInputElement>(null);
   const load = async (picked: File | undefined) => {
     if (picked) onImport(parseProgramFile(await picked.text()));
   };
   return (
     <>
-      <Button variant="outline" disabled={disabled} onClick={() => file.current?.click()}>
+      <Button variant="outline" onClick={() => file.current?.click()}>
         {label}
       </Button>
       <input
