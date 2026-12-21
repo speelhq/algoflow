@@ -94,6 +94,45 @@ type Initial = { slot: string | null; insertedCaret: number | null };
 const hasModifier = (event: KeyboardEvent) =>
   event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
 
+/**
+ * What the value line of `focus` reads, at `stmt` of `program`: the variables visible there and
+ * their kinds, the program's functions, and, for a target slot or a receiver, what its line offers.
+ */
+function useLineContext(program: Program, stmt: Stmt, focus: Field | null): LineContext {
+  const routine = getHoldingRoutine(program, stmt.id);
+  const kinds = useMemo(() => kindsAt(program, stmt.id), [program, stmt.id]);
+  // The names the problem expects, which a binding target's list offers first (`editor.md`, Name
+  // list).
+  const asked = useMemo(
+    () => Object.keys(findChallenge(program.challengeId)?.tests[0]?.expect.variables ?? {}),
+    [program.challengeId],
+  );
+  const named = useMemo(
+    () => routineNames(program, routine, asked, stmt.id),
+    [program, routine, asked, stmt.id],
+  );
+  // The focused target slot's line keeps a target and offers names (`editor.md`, Targets), and a
+  // receiver's offers the variables of its kind (`editor.md`, Receivers).
+  const target = focus ? targetSlot(stmt, focus) : undefined;
+  const binds = target ? target.binds === true : undefined;
+  const receiver = (focus && receiverKind(stmt, focus)) ?? null;
+  return useMemo(() => {
+    const variables = findVisibleNames(program, stmt.id) ?? [];
+    return {
+      variables,
+      kinds,
+      functions: callableFunctions(program),
+      target:
+        binds === undefined
+          ? null
+          : binds
+            ? { ...named, binds }
+            : { asked: [], names: variables, binds },
+      receiver,
+    };
+  }, [program, stmt.id, kinds, binds, named, receiver]);
+}
+
 function Body(props: {
   stmt: Stmt;
   program: Program;
@@ -162,38 +201,7 @@ function Body(props: {
     editor.focus();
   }, [editor, focus, setTyping]);
 
-  const routine = getHoldingRoutine(program, stmt.id);
-  const kinds = useMemo(() => kindsAt(program, stmt.id), [program, stmt.id]);
-  // The names the problem expects, which a binding target's list offers first (`editor.md`, Name
-  // list).
-  const asked = useMemo(
-    () => Object.keys(findChallenge(program.challengeId)?.tests[0]?.expect.variables ?? {}),
-    [program.challengeId],
-  );
-  const named = useMemo(
-    () => routineNames(program, routine, asked, stmt.id),
-    [program, routine, asked, stmt.id],
-  );
-  // The focused target slot's line keeps a target and offers names (`editor.md`, Targets), and a
-  // receiver's offers the variables of its kind (`editor.md`, Receivers).
-  const target = focus ? targetSlot(stmt, focus) : undefined;
-  const binds = target ? target.binds === true : undefined;
-  const receiver = (focus && receiverKind(stmt, focus)) ?? null;
-  const ctx: LineContext = useMemo(() => {
-    const variables = findVisibleNames(program, stmt.id) ?? [];
-    return {
-      variables,
-      kinds,
-      functions: callableFunctions(program),
-      target:
-        binds === undefined
-          ? null
-          : binds
-            ? { ...named, binds }
-            : { asked: [], names: variables, binds },
-      receiver,
-    };
-  }, [program, stmt.id, kinds, binds, named, receiver]);
+  const ctx = useLineContext(program, stmt, focus);
   const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, typing);
   const draftError = ledDraft(program, stmt, ledDiagnostic);
   // A field of this editor no longer has the keyboard once the editor closes.
