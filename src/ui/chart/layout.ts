@@ -205,10 +205,6 @@ type Stub = {
   place: Place | null;
   /** For a flow leaving its region, where it goes. */
   to?: Leave;
-  /** Where its connector sits, when its route sets it rather than its segments. */
-  anchor?: Point;
-  /** Where its label stands, when its route sets it rather than its connector. */
-  labelAt?: LabelAt;
 };
 type Frag = {
   left: number;
@@ -271,17 +267,52 @@ function shift(frag: Frag, dx: number, dy: number): Frag {
     shiftPoints([line.anchor, ...(line.labelAt ? [line.labelAt] : [])], dx, dy);
   }
   for (const stub of [...(frag.out ? [frag.out] : []), ...frag.escapes]) {
-    shiftPoints([...stub.points, ...(stub.labelAt ? [stub.labelAt] : [])], dx, dy);
-    if (stub.anchor) shiftPoints([stub.anchor], dx, dy);
+    shiftPoints(stub.points, dx, dy);
   }
   return frag;
 }
 
 /**
- * The segment of an edge that carries its connector: its last vertical segment, or, for a back
- * edge, the segment that reaches its turn, the first point the back edge adds.
+ * Where the `+` connector of an edge sits (`chart.md`, Editing on the chart, Connectors), on the
+ * straight part of one segment, the arrowhead left out:
+ * - `last`: its last vertical segment
+ * - `turn`: for a back edge, the segment that reaches its turn, the first point the back edge adds
+ * - `through`: for an edge into a loop's top from above, its last segment as if it went on through
+ *   the top into the diamond with an arrowhead, because the line goes on there
+ * - a point that the route sets, such as a branch's connectors on one row
  */
-type AnchorAt = "last" | "turn";
+type ConnectorAt = "last" | "turn" | "through" | Point;
+
+/**
+ * How an edge ends and where its marks stand, which every drawing of an edge states: its connector,
+ * its `Yes` or `No` beside the connector or at a point that the route sets, and whether it ends in
+ * an arrowhead (`chart.md`, Shapes, Edges).
+ */
+type EdgeEnds = { connector: ConnectorAt; label: "connector" | LabelAt; arrow: boolean };
+
+/** The ends of an edge into a chart node: its connector on its last vertical segment. */
+const INTO_CHART_NODE: EdgeEnds = { connector: "last", label: "connector", arrow: true };
+
+/** The ends of an edge into a junction that it goes on through, such as a merge or a loop's exit. */
+const INTO_JUNCTION: EdgeEnds = { connector: "last", label: "connector", arrow: false };
+
+/**
+ * Whether an edge from above into `entry`, the first chart node of a fragment, ends in an
+ * arrowhead: into a chart node it does, and into a loop's top it doesn't, because it goes on
+ * through the top.
+ */
+const endsInArrowhead = (entry: PlacedNode): boolean => entry.part !== "top";
+
+/**
+ * The ends of an edge from above into `entry`, the first chart node of a fragment, with the
+ * connector on its last segment, or into a loop's top where an edge on to the diamond would
+ * carry it.
+ */
+function intoEntry(entry: PlacedNode): EdgeEnds {
+  return endsInArrowhead(entry)
+    ? INTO_CHART_NODE
+    : { connector: "through", label: "connector", arrow: false };
+}
 
 /**
  * Where the connector of an edge sits, on the segment that ends at point `end`: centered on the
@@ -323,18 +354,14 @@ export function toNodeKey(node: ChartNode): string {
 /** Where an edge into `node` from above ends: the middle of its top, or the junction itself. */
 const entryPoint = (node: PlacedNode): Point => ({ x: node.x + node.w / 2, y: node.y });
 
-/**
- * The drawing of the graph's edge `flow` from `stub` along `rest` to `to`. An edge into a loop's
- * top from above carries its connector where an edge on to the diamond would, because the line
- * goes on through the top into the diamond.
- */
+/** The drawing of the graph's edge `flow` from `stub` along `rest` to `to`, with its `ends`. */
 function drawEdge(
   flow: FlowEdge,
   from: ChartNode,
   stub: Stub,
   to: PlacedNode,
   rest: Point[],
-  opts: { anchor?: AnchorAt } = {},
+  ends: EdgeEnds,
 ): ChartEdge {
   const points: Point[] = [];
   let turn = 1;
@@ -347,16 +374,18 @@ function drawEdge(
   for (let i = 1; i < points.length; i += 1) {
     if (points[i - 1]?.x === points[i]?.x) lastVertical = i;
   }
-  const at = opts.anchor ?? "last";
-  const end = at === "turn" ? turn : lastVertical;
-  // The flow goes on through a junction; `backEdge()` alone ends in one with an arrowhead.
-  const arrow = to.shape !== "junction";
+  const { connector, label, arrow } = ends;
   const last = lastPoint(points);
-  const anchor = stub.anchor
-    ? { ...stub.anchor }
-    : to.part === "top" && !flow.back
-      ? anchorPoint([...points.slice(0, -1), { x: last.x, y: last.y + TOP_RISE }], end, true)
-      : anchorPoint(points, end, arrow);
+  const anchor =
+    typeof connector === "object"
+      ? { ...connector }
+      : connector === "through"
+        ? anchorPoint(
+            [...points.slice(0, -1), { x: last.x, y: last.y + TOP_RISE }],
+            lastVertical,
+            true,
+          )
+        : anchorPoint(points, connector === "turn" ? turn : lastVertical, arrow);
   const made: ChartEdge = {
     ...flow,
     id: `${toNodeKey(from)}>${toNodeKey(to)}${flow.label ? `:${flow.label}` : ""}`,
@@ -366,9 +395,10 @@ function drawEdge(
     arrow,
   };
   if (stub.label) {
-    made.labelAt = stub.labelAt
-      ? { ...stub.labelAt }
-      : { x: anchor.x + LABEL_OFFSET, y: anchor.y, align: "start" };
+    made.labelAt =
+      label === "connector"
+        ? { x: anchor.x + LABEL_OFFSET, y: anchor.y, align: "start" }
+        : { ...label };
   }
   return made;
 }
@@ -475,18 +505,21 @@ class Builder {
    * The graph's edge from `stub` to `to`, drawn from the stub along `rest`; throws when the graph
    * has no such edge, so the chart draws only the edges that the flow takes.
    */
-  edge(stub: Stub, to: PlacedNode, rest: Point[], opts: { anchor?: AnchorAt } = {}): ChartEdge {
+  edge(stub: Stub, to: PlacedNode, rest: Point[], ends: EdgeEnds): ChartEdge {
     const flow = this.out
       .get(stub.from)
       ?.find((edge) => edge.to === to.id && edge.label === stub.label);
     if (!flow) throw new Error(`the flow graph has no edge ${stub.from} > ${to.id}`);
-    return drawEdge(flow, this.chartNode(stub.from), stub, to, rest, opts);
+    return drawEdge(flow, this.chartNode(stub.from), stub, to, rest, ends);
   }
 
-  /** A back edge from below the body up the left lane to the loop's top, `rest` before the lane. */
-  private backEdge(from: Stub, top: PlacedNode, rest: Point[], anchor: AnchorAt): ChartEdge {
-    // It ends in an arrowhead at the loop's top, the one junction an edge reaches with one.
-    return { ...this.edge(from, top, rest, { anchor }), arrow: true };
+  /**
+   * A back edge from below the body up the left lane to the loop's top, `rest` before the lane,
+   * with its connector on `connector`. It ends in an arrowhead at the loop's top, the one junction
+   * an edge reaches with one.
+   */
+  private backEdge(from: Stub, top: PlacedNode, rest: Point[], connector: "last" | "turn") {
+    return this.edge(from, top, rest, { connector, label: "connector", arrow: true });
   }
 
   /**
@@ -544,15 +577,24 @@ class Builder {
     return { ...placed, title: joinSpans(lines.flat()) };
   }
 
-  /** Places `region` with its entry at `at` and joins `stub` to it; returns what flows out. */
-  private enter(stub: Stub, region: Frag, at: Point, into: Frag, parent: NodeId, slot: RegionSlot) {
-    const first: Place = { parent, slot, index: 0 };
+  /**
+   * Places `region` with its entry at `at` and joins `stub` to it, by an edge whose ends `ends`
+   * gives for the entry; returns what flows out.
+   */
+  private enter(
+    stub: Stub,
+    region: Frag,
+    at: Point,
+    into: Frag,
+    to: { parent: NodeId; slot: RegionSlot; ends: (entry: PlacedNode) => EdgeEnds },
+  ) {
+    const first: Place = { parent: to.parent, slot: to.slot, index: 0 };
     if (region.entry === null) return { ...stub, place: first };
     shift(region, at.x, at.y);
     const entry = getEntryNode(region);
     into.nodes.push(...region.nodes);
     into.edges.push(
-      this.edge({ ...stub, place: first }, entry, [entryPoint(entry)]),
+      this.edge({ ...stub, place: first }, entry, [entryPoint(entry)], to.ends(entry)),
       ...region.edges,
     );
     return region.out;
@@ -571,7 +613,7 @@ class Builder {
       if (out && child.entry !== null) {
         const entry = getEntryNode(child);
         const place = { parent, slot, index };
-        frag.edges.push(this.edge({ ...out, place }, entry, [entryPoint(entry)]));
+        frag.edges.push(this.edge({ ...out, place }, entry, [entryPoint(entry)], intoEntry(entry)));
       }
       frag.entry ??= child.entry;
       frag.nodes.push(...child.nodes);
@@ -672,16 +714,12 @@ class Builder {
       out: null,
       escapes: [],
     };
-    // The No connector stands on the row of the Yes connector, on the part of its edge that runs
-    // down.
+    // Both connectors stand on one row, where a 48 px edge into a chart node has it: the No
+    // connector on the part of its edge that runs down, into a region or on to the merge.
     const row = d.h + (GAP_Y - ARROW) / 2;
-    const yesStub: Stub = {
-      from: d.id,
-      label: "yes",
-      points: [{ x: 0, y: d.h }],
-      place: null,
-      anchor: { x: 0, y: row },
-    };
+    const yesConnector = { x: 0, y: row };
+    const noConnector = { x: xNo, y: row };
+    const yesStub: Stub = { from: d.id, label: "yes", points: [{ x: 0, y: d.h }], place: null };
     const noStub: Stub = {
       from: d.id,
       label: "no",
@@ -690,20 +728,42 @@ class Builder {
         { x: xNo, y: d.h / 2 },
       ],
       place: null,
-      anchor: { x: xNo, y: row },
     };
-    const yesOut = this.enter(yesStub, yes, { x: 0, y: top }, frag, stmt.id, yesSlot);
-    const noOut = this.enter(noStub, no, { x: xNo, y: top }, frag, stmt.id, noSlot);
+    /** The ends of a branch's edge into its region, its connector at `connector`. */
+    const intoRegion =
+      (connector: Point) =>
+      (entry: PlacedNode): EdgeEnds => ({
+        connector,
+        label: "connector",
+        arrow: endsInArrowhead(entry),
+      });
+    const yesOut = this.enter(yesStub, yes, { x: 0, y: top }, frag, {
+      parent: stmt.id,
+      slot: yesSlot,
+      ends: intoRegion(yesConnector),
+    });
+    const noOut = this.enter(noStub, no, { x: xNo, y: top }, frag, {
+      parent: stmt.id,
+      slot: noSlot,
+      ends: intoRegion(noConnector),
+    });
 
     if (part.merge !== undefined) {
       const merge = this.junction(part.merge, yMerge);
       frag.nodes.push(merge);
-      if (yesOut) frag.edges.push(this.edge(yesOut, merge, [{ x: 0, y: yMerge }]));
+      /** The ends of the edge on to the merge: a branch's own edge, when its region is empty. */
+      const intoMerge = (region: Frag, connector: Point): EdgeEnds =>
+        region.entry === null ? { ...INTO_JUNCTION, connector } : INTO_JUNCTION;
+      if (yesOut) {
+        frag.edges.push(
+          this.edge(yesOut, merge, [{ x: 0, y: yMerge }], intoMerge(yes, yesConnector)),
+        );
+      }
       const across = [
         { x: xNo, y: yMerge },
         { x: 0, y: yMerge },
       ];
-      if (noOut) frag.edges.push(this.edge(noOut, merge, across));
+      if (noOut) frag.edges.push(this.edge(noOut, merge, across, intoMerge(no, noConnector)));
       frag.out = { from: merge.id, points: [{ x: 0, y: yMerge }], place: null };
     }
     const xLane = yes.right + LANE / 2;
@@ -736,9 +796,12 @@ class Builder {
     frag.nodes.push(top);
     frag.entry = top.id;
     frag.edges.push(
-      this.edge({ from: top.id, points: [entryPoint(top)], place: null }, check, [
-        entryPoint(check),
-      ]),
+      this.edge(
+        { from: top.id, points: [entryPoint(top)], place: null },
+        check,
+        [entryPoint(check)],
+        INTO_CHART_NODE,
+      ),
     );
     const take = part.take === undefined ? null : this.placeLoopTake(part.take, frag, check);
     const body = this.placeLoopBody(part.body, stmt.id, this.bodySlot(stmt), frag, check, take);
@@ -781,14 +844,9 @@ class Builder {
     const spans = loopPartSpans(drawn.stmt, "take", this.program);
     const take = this.node(drawn.node, [spans], below + EDGE);
     frag.nodes.push(take);
-    const yes: Stub = {
-      from: check.id,
-      label: "yes",
-      points: [{ x: 0, y: below }],
-      place: null,
-      labelAt: { x: LABEL_OFFSET, y: below + EDGE / 2, align: "start" },
-    };
-    frag.edges.push(this.edge(yes, take, [{ x: 0, y: take.y }]));
+    const yes: Stub = { from: check.id, label: "yes", points: [{ x: 0, y: below }], place: null };
+    const label: LabelAt = { x: LABEL_OFFSET, y: below + EDGE / 2, align: "start" };
+    frag.edges.push(this.edge(yes, take, [{ x: 0, y: take.y }], { ...INTO_CHART_NODE, label }));
     return take;
   }
 
@@ -809,7 +867,7 @@ class Builder {
     const into: Stub = take
       ? { from: take.id, points: [{ x: 0, y: take.y + take.h }], place: null }
       : { from: check.id, label: "yes", points: [{ x: 0, y: check.y + check.h }], place: null };
-    const out = this.enter(into, region, { x: 0, y }, frag, parent, slot);
+    const out = this.enter(into, region, { x: 0, y }, frag, { parent, slot, ends: intoEntry });
     return { region, out, y };
   }
 
@@ -858,20 +916,24 @@ class Builder {
         { x: xNo, y: yBelow },
       ],
       place: null,
-      // Its edge has no connector inside the loop, so `No` stands on the condition's last line,
-      // in the middle of the edge's part past the marks' column.
-      labelAt: { x: (rightOfAxis(check) + xNo) / 2, y: y - CONDITION_RISE, align: "middle" },
+    };
+    // Its edge has no connector inside the loop, so `No` stands on the condition's last line, in
+    // the middle of the edge's part past the marks' column.
+    const label: LabelAt = {
+      x: (rightOfAxis(check) + xNo) / 2,
+      y: y - CONDITION_RISE,
+      align: "middle",
     };
     const exit = this.junction(id, yBelow);
     frag.nodes.push(exit);
-    frag.edges.push(this.edge(no, exit, [{ x: 0, y: yBelow }]));
+    frag.edges.push(this.edge(no, exit, [{ x: 0, y: yBelow }], { ...INTO_JUNCTION, label }));
     for (const escape of bodyEscapes.exitJumps) {
       extendTo(escape, xNo);
       const down = [
         { x: xNo, y: yBelow },
         { x: 0, y: yBelow },
       ];
-      frag.edges.push(this.edge(escape, exit, down));
+      frag.edges.push(this.edge(escape, exit, down, INTO_JUNCTION));
     }
     return { from: exit.id, points: [{ x: 0, y: yBelow }], place: null };
   }
@@ -911,7 +973,7 @@ export function layout(program: Program, graph: FlowGraph, opts: LayoutOptions):
     const spans = inputSpans(input.name, inputValue(opts.inputs, input.name));
     const node = builder.node(chartNode, [spans], y);
     frag.nodes.push(node);
-    frag.edges.push(builder.edge(out, node, [{ x: 0, y }]));
+    frag.edges.push(builder.edge(out, node, [{ x: 0, y }], INTO_CHART_NODE));
     out = { from: node.id, points: [{ x: 0, y: y + node.h }], place: null };
     y += node.h;
     half = Math.max(half, node.w / 2);
@@ -926,7 +988,7 @@ export function layout(program: Program, graph: FlowGraph, opts: LayoutOptions):
     const entry = getEntryNode(body);
     frag.nodes.push(...body.nodes);
     frag.edges.push(
-      builder.edge({ ...out, place: first }, entry, [entryPoint(entry)]),
+      builder.edge({ ...out, place: first }, entry, [entryPoint(entry)], intoEntry(entry)),
       ...body.edges,
     );
     out = body.out;
@@ -935,7 +997,7 @@ export function layout(program: Program, graph: FlowGraph, opts: LayoutOptions):
 
   const end = builder.node(endNode, [[{ text: CHART_TEXT.end }]], y);
   frag.nodes.push(end);
-  if (out) frag.edges.push(builder.edge(out, end, [{ x: 0, y }]));
+  if (out) frag.edges.push(builder.edge(out, end, [{ x: 0, y }], INTO_CHART_NODE));
   half = Math.max(half, end.w / 2);
 
   // Every Return leads to End, down one trunk to the right of the whole chart.
@@ -950,7 +1012,7 @@ export function layout(program: Program, graph: FlowGraph, opts: LayoutOptions):
         { x: trunk, y: yEnd },
         { x: end.w / 2, y: yEnd },
       ];
-      frag.edges.push(builder.edge(escape, end, into));
+      frag.edges.push(builder.edge(escape, end, into, INTO_CHART_NODE));
     }
     right = trunk + 4;
   }
