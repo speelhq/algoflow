@@ -481,6 +481,7 @@ and the run.
 | --- | --- |
 | `int ∘ int` is `int` for `+ - * // % **` (non-negative exponent); `/` is `float` | `7 // 2 → 3`, `4 / 2 → 2.0` |
 | any `float` operand → `float` | `1 + 2.0 → 3.0` |
+| a power with a `float` operand or a negative exponent is the `float` nearest its exact value, and of two equally near, the one whose last bit is even | `1000 * 1.05 ** 10 → 1628.894626777442` |
 | `//` floors; `%` takes the divisor's sign | `-7 // 2 → -4`, `-7 % 2 → 1` |
 | division or modulo by zero → `E_DIV_ZERO` | `1 / 0` |
 | `0` or `0.0` to a negative power → `E_DIV_ZERO` | `0 ** -1` |
@@ -489,6 +490,21 @@ and the run.
 | `==`: numbers by value (`1 == 1.0`), a `bool` and a number as `0` or `1` and the number, strings by value, lists and dicts structurally, objects by identity | `True == 1 → True` |
 | `and` / `or` short-circuit and return the deciding operand | `0 or 5 → 5` |
 | `in`: list membership by `==`; dict key membership; `str` substring | `"bc" in "abcd" → True` |
+
+A power with a `float` operand or a negative exponent is the `float`
+nearest its exact value, because CPython leaves a power's last digit to
+the C library's `pow()`, and the nearest value is the one that a
+correctly rounded `pow()` gives on every platform. JavaScript's `**` was
+rejected, because it misses the nearest value far more often than
+CPython's `pow()` on Linux does. For example: `0.9 ** 4` is `0.6561` in
+CPython, and `0.6561000000000001` with `**`.
+
+The last digit of a power differs from CPython on Linux where its
+`pow()` misses the nearest value, which happens only where the exact
+power lies at or very near a midpoint between two floats. For example:
+CPython on Linux prints `3.0 ** 34` as `1.667718169966657e+16`, and the
+interpreter prints `1.6677181699666568e+16`, the neighbor with the even
+last bit of the exact `16677181699666569`.
 
 `==` accepts a `bool`, as Python does, although arithmetic and ordering
 refuse one (`interpreter.md`, Errors). It accepts one because `==` and
@@ -516,7 +532,8 @@ pass, was rejected, because a body that changes the target's position
 would then store into a place that the emitted Python no longer writes.
 
 Every other difference from Python, except the int range (Run-time
-values, Int range), is stricter and ends in an error:
+values, Int range) and the last digit of a power (Operators), is
+stricter and ends in an error:
 
 - A `bool` isn't a number.
 - Recursion stops at 200.
