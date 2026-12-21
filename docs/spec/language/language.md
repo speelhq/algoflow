@@ -1000,8 +1000,8 @@ key. Two alternatives were rejected:
 
 ## Storage
 
-A program persists in the browser, and the learner can export it as a
-file and import it again.
+A program persists in the browser, and the learner can export a
+Playground program as a file and import it again.
 
 ### Where a program is stored
 
@@ -1053,6 +1053,18 @@ challenge. A Playground program has neither.
 
 ### Export and import
 
+Only a Playground program is exported and imported. Two alternatives were
+rejected:
+
+- `Export` on the Problem page would write a program that reads the
+  problem's inputs, which a Playground program doesn't have, so the file
+  would import as a program that doesn't run.
+- `Import…` on the Problem page would replace the problem's program with
+  any program file, even one of another problem. It would serve only a
+  learner who carries an answer to another computer, who submits there
+  again anyway, because progress stays in the browser that recorded it
+  (`challenges.md`, Progress).
+
 When the learner exports a program, the application writes
 `<title>.algoflow.json` and embeds the modules the program uses
 (`modules.md`, Operations).
@@ -1071,18 +1083,6 @@ turn it into one of `version` 2:
 It rejects any other `version`. It reads `version` 1 so that the programs
 that learners stored or exported before the loop over values keep
 opening, with the same loops and the same results.
-
-On the Problem page, `Export` writes the problem's program as a
-Playground program's `Export` does, with the problem's title as the
-program's title, so the file imported on the Playground page makes a
-program of that title.
-
-The file holds no progress (`challenges.md`, Progress), because a learner
-whose progress is lost submits again to get it back.
-
-On the Problem page, `Import…` replaces the problem's program with the
-file's as one undoable edit (Edits), with the challenge's `challengeId`
-and `inputs`, so a learner can carry their answer to another computer.
 
 ### Playground programs
 
