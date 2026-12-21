@@ -27,10 +27,9 @@ describe("draft (language.md, Expressions, Drafts)", () => {
     expect(getBlockDef("draft").create()).toMatchObject({ type: "draft", text: "" });
   });
 
-  it("is hidden from the block menu", () => {
+  it("is not in the block menu", () => {
     const listed = CATEGORIES.flatMap((category) => menuBlockDefs(category));
     expect(listed.some((def) => def.key === "draft")).toBe(false);
-    expect(getBlockDef("draft").hidden).toBe(true);
   });
 
   it("holds one line of text, as a field does", () => {

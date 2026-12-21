@@ -1,6 +1,6 @@
-// The hidden `draft` block definition: the text typed into a slot that is no value of the slot
-// yet, and with no text an empty slot (`language.md`, Expressions, Drafts). Never in the block
-// menu; validate reports every draft before anything runs.
+// The `draft` block definition: the text typed into a slot that is no value of the slot yet, and
+// with no text an empty slot (`language.md`, Expressions, Drafts). It declares no category, so it
+// is never in the block menu; validate reports every draft before anything runs.
 import { createNodeId } from "@/lang/id";
 import type { Expr, Value } from "@/lang/types";
 import type { Event } from "@/runtime/types";
@@ -18,7 +18,6 @@ export function createEmptyDraft(): Extract<Expr, { type: "draft" }> {
 
 export const draft = defineExpr<"draft">({
   key: "draft",
-  hidden: true,
   slots: [],
   // A draft is text a field holds, one line (`editor.md`, Value line).
   fieldsError: (fields) =>
