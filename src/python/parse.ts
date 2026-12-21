@@ -29,9 +29,10 @@ export function isParseError(result: Expr | Expr[] | ParseError): result is Pars
 // ---------------------------------------------------------------- tokens
 
 /**
- * A token of the text. `other` is a character no token starts with, which `parse` rejects and the
- * reading before a caret keeps, so it reads the text after it; `hole` is the empty slot that the
- * reading puts at the caret.
+ * A token of the text. `other` is text that reads as no token: a character no token starts with,
+ * or a string with an escape that Python refuses. `parse` rejects it, and the reading before a
+ * caret keeps it, so it reads the text after it. `hole` is the empty slot that the reading puts at
+ * the caret.
  */
 type Token = {
   type: "num" | "str" | "name" | "op" | "other" | "hole" | "end";
@@ -46,14 +47,23 @@ const OPS2 = SYMBOL_OPS.filter((op) => op.length === 2);
 const OPS1 = `${SYMBOL_OPS.filter((op) => op.length === 1).join("")}()[]{},:.`;
 const WORD_OPS = new Set(BINOPS.filter((op) => /^[a-z]/.test(op)));
 const KEYWORDS = new Set([...WORD_OPS, "not", "True", "False", "None"]);
+/** The escapes of a backslash and one character, and the text each writes (`parser.md`, Grammar). */
 const ESCAPES: Record<string, string> = {
-  n: "\n",
-  t: "\t",
-  r: "\r",
   "\\": "\\",
-  '"': '"',
   "'": "'",
+  '"': '"',
+  a: "\x07",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
 };
+/** The number of hex digits that each escape of a code point in hex takes. */
+const HEX_DIGITS: Record<string, number> = { x: 2, u: 4, U: 8 };
+const HEX = /^[0-9a-fA-F]*/;
+const OCTAL = /^[0-7]{1,3}/;
 
 class Fail {
   constructor(readonly error: ParseError) {}
@@ -63,38 +73,62 @@ function fail(code: ParseError["code"], position: number, params?: Record<string
   throw new Fail(params ? { code, position, params } : { code, position });
 }
 
-/** Scans the escape that starts at `i`, a backslash: the text it writes, and its length. */
-function scanEscape(text: string, i: number): { value: string; length: number } {
+/**
+ * Whether the parser decodes an escape of the code point: one that Python has, and no surrogate,
+ * because a text in the app reads two surrogates in a row as one character (`parser.md`, Grammar).
+ */
+function isDecoded(code: number): boolean {
+  return code <= 0x10_ff_ff && (code < 0xd8_00 || code > 0xdf_ff);
+}
+
+/**
+ * Scans the escape that starts at `i`, a backslash: the text it writes, and its length; undefined
+ * when the parser refuses it (`parser.md`, Grammar).
+ */
+function scanEscape(text: string, i: number): { value: string; length: number } | undefined {
   const next = text[i + 1] ?? "";
-  if (next === "x") {
-    const hex = text.slice(i + 2, i + 4);
-    if (/^[0-9a-fA-F]{2}$/.test(hex)) {
-      return { value: String.fromCharCode(Number.parseInt(hex, 16)), length: 4 };
-    }
+  const digits = HEX_DIGITS[next];
+  if (digits !== undefined) {
+    const hex = HEX.exec(text.slice(i + 2, i + 2 + digits))?.[0] ?? "";
+    const code = Number.parseInt(hex, 16);
+    if (hex.length < digits || !isDecoded(code)) return undefined;
+    return { value: String.fromCodePoint(code), length: 2 + digits };
   }
+  const octal = OCTAL.exec(text.slice(i + 1))?.[0];
+  if (octal !== undefined) {
+    return { value: String.fromCodePoint(Number.parseInt(octal, 8)), length: 1 + octal.length };
+  }
+  if (next === "N") return undefined;
   return { value: ESCAPES[next] ?? `\\${next}`, length: 2 };
 }
 
 /**
- * Scans the string literal whose opening quote is at `pos`, its escapes decoded; undefined when
- * no matching quote closes it.
+ * Scans the string literal whose opening quote is at `pos`: a `str` token, its escapes decoded,
+ * or an `other` token when the parser refuses one of them. Undefined when no matching quote
+ * closes it.
  */
 function scanString(text: string, pos: number): Token | undefined {
   const quote = text[pos];
   let value = "";
+  let refused = false;
   let i = pos + 1;
   while (i < text.length && text[i] !== quote) {
     if (text[i] === "\\") {
       const escape = scanEscape(text, i);
-      value += escape.value;
-      i += escape.length;
+      // A refused escape still keeps the character after its backslash from closing the string,
+      // because Python finds where a string ends before it reads the string's escapes.
+      if (escape === undefined) refused = true;
+      else value += escape.value;
+      i += escape?.length ?? 2;
     } else {
       value += text[i];
       i += 1;
     }
   }
   if (i >= text.length) return undefined;
-  return { type: "str", text: text.slice(pos, i + 1), value, pos };
+  const literal = text.slice(pos, i + 1);
+  if (refused) return { type: "other", text: literal, value: literal, pos };
+  return { type: "str", text: literal, value, pos };
 }
 
 /** The text's tokens, and where a `"` or `'` that no matching quote closes opens, if one does. */
@@ -147,7 +181,7 @@ function scan(text: string): { tokens: Token[]; unclosed?: number } {
 
 function tokenize(text: string): Token[] {
   const { tokens, unclosed } = scan(text);
-  // The scan stops at an unclosed quote, so a character no token starts with comes before it.
+  // The scan stops at an unclosed quote, so text that reads as no token comes before it.
   const other = tokens.find((token) => token.type === "other");
   if (other) fail("E_PARSE_SYNTAX", other.pos);
   if (unclosed !== undefined) fail("E_PARSE_SYNTAX", unclosed);
