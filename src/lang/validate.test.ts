@@ -114,6 +114,20 @@ describe("validate (language.md, Validation)", () => {
     expect(codes(createProgramWithInput([nested]))).toEqual(["E_DECLARE_FIRST"]);
   });
 
+  it("E_UNDEFINED: the else region reads a name that only the then region assigns", () => {
+    const read = v("x");
+    const branch = if_(v("c"), [assign("x", num(1))], [print(read)]);
+    expect(validate(createProgramWithInput([branch]))).toEqual([
+      { nodeId: read.id, code: "E_UNDEFINED", params: { name: "x" } },
+    ]);
+    const inLoop = v("last");
+    const even = bin("==", bin("%", v("i"), num(2)), num(0));
+    const loop = each("i", range(num(5)), [if_(even, [assign("last", v("i"))], [print(inLoop)])]);
+    expect(validate(program([loop]))).toEqual([
+      { nodeId: inLoop.id, code: "E_UNDEFINED", params: { name: "last" } },
+    ]);
+  });
+
   it("E_DUPLICATE_NAME: a variable may not shadow a function or a builtin; params are unique", () => {
     const fn = { id: "f0000000000f", name: "count", params: ["a", "a"], body: [] };
     const count = v("count");

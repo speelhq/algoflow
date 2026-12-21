@@ -191,6 +191,9 @@ function walkScopes(
     const loops = loopsInside(stmt, around.loops);
     const paths: Path[] = [];
     const inside = new Set<Name>();
+    // Each region starts from what held when the statement was reached, because a read in one
+    // region of a name that another region declares isn't after the statement.
+    let afterStmt = declaredInside;
     for (const region of bodyRegions(stmt)) {
       const entry = { ...around, loops, visible: inBody, declaredInside };
       const declares = walkScopes(region.stmts, entry, out);
@@ -202,9 +205,10 @@ function walkScopes(
         if (isVisible(visible, name)) continue;
         declared.add(name);
         inside.add(name);
-        if (!declaredInside.has(name)) declaredInside = new Set(declaredInside).add(name);
+        if (!afterStmt.has(name)) afterStmt = new Set(afterStmt).add(name);
       }
     }
+    declaredInside = afterStmt;
     for (const name of assignedOnEveryPath(stmt, inside, paths)) {
       assigned.add(name);
       visible = { first: { name, declarer: stmt.id }, rest: visible };
