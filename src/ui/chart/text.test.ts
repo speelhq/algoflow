@@ -131,11 +131,11 @@ describe("notation", () => {
     expect(exprText(parseExpr("x in nums"), P)).toBe("x in nums");
   });
 
-  it("writes a builtin as a call named as Python names it, without its module", () => {
+  it("writes a builtin as a call named as Python names it, with its module", () => {
     expect(exprText(parseExpr("abs(x)"), P)).toBe("abs(x)");
     expect(exprText(parseExpr("min(a, b)"), P)).toBe("min(a, b)");
     expect(exprText(parseExpr("str(n)"), P)).toBe("str(n)");
-    expect(exprText(parseExpr("random.randint(1, 6)"), P)).toBe("randint(1, 6)");
+    expect(exprText(parseExpr("random.randint(1, 6)"), P)).toBe("random.randint(1, 6)");
   });
 
   it("parenthesizes operators among themselves exactly where the emitter would", () => {

@@ -1,9 +1,10 @@
 // Shared shape of the builtin call blocks (blocks.md "Builtin calls"): key `call:<name>`,
 // one `args` slot, positional parameters, the argument counts of `expectedArgs`, and the
-// name Python gives it, which the notation writes and a value line takes as its keys; one of
-// a module is called through the module in Python (`random.randint`) and imports it. One that a
-// loop takes one value at a time (`range`) is a list anywhere else, as the run holds it, so the
-// emitter writes it in `list()` outside an `iterated` slot (`emitter.md`, Block definitions).
+// name Python gives it, which a value line takes as its keys. One of a module is written through
+// the module (`random.randint`) by both its notation and the emitter, and the emitted file
+// imports it (blocks.md, Notation, Calls and statements). One that a loop takes one value at a
+// time (`range`) is a list anywhere else, as the run holds it, so the emitter writes it in
+// `list()` outside an `iterated` slot (`emitter.md`, Block definitions).
 import { createNodeId } from "@/lang/id";
 import type { Expr, Kind, Value } from "@/lang/types";
 import type { Event } from "@/runtime/types";
@@ -91,7 +92,7 @@ export function defineBuiltin(def: BuiltinDef): BlockDef {
     notation: (block) => {
       // An optional parameter is written only when its argument is given.
       const given = def.params.filter((param, i) => !param.optional || i < block.args.length);
-      return `${def.name}(${given.map((param) => `{${param.name}}`).join(", ")})`;
+      return `${callee}(${given.map((param) => `{${param.name}}`).join(", ")})`;
     },
   });
 }

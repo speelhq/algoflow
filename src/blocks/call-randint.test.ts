@@ -48,6 +48,6 @@ describe("builtin randint (blocks.md)", () => {
 
 describe("notation (blocks.md, Notation)", () => {
   it("writes the notation of its table", () => {
-    expect(blockNotation(call("randint", num(1), num(6)))).toBe("randint({a}, {b})");
+    expect(blockNotation(call("randint", num(1), num(6)))).toBe("random.randint({a}, {b})");
   });
 });
