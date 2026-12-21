@@ -12,8 +12,8 @@
     "lint": "oxlint --type-aware --type-check --deny-warnings",
     "format": "oxfmt",
     "check": "tsx scripts/check.ts",
+    "citations": "tsx scripts/citations.ts",
     "commits": "tsx scripts/commits.ts",
-    "issues": "tsx scripts/issues.ts",
     "size": "tsx scripts/size.ts"
   },
   "dependencies": {

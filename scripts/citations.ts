@@ -1,4 +1,4 @@
-// `pnpm issues [n …]` checks the citations of the open issues, or of the issues it names
+// `pnpm citations [n …]` checks the citations of the open issues, or of the issues it names
 // (`docs/spec/README.md`, Citations from outside the spec), through `gh api`.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,7 @@ type Issue = { number: number; title: string; body: string | null; pull_request?
 const root = fileURLToPath(new URL("..", import.meta.url));
 const numbers = process.argv.slice(2);
 if (numbers.some((n) => !/^\d+$/.test(n))) {
-  console.error("usage: pnpm issues [n …]");
+  console.error("usage: pnpm citations [n …]");
   process.exit(2);
 }
 
@@ -22,7 +22,7 @@ function gh(path: string): unknown {
     );
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr?.trim() ?? "";
-    console.error(`issues: gh api ${path} failed: ${stderr}`);
+    console.error(`citations: gh api ${path} failed: ${stderr}`);
     process.exit(2);
   }
 }
@@ -32,7 +32,7 @@ const remote = execFileSync("git", ["remote", "get-url", "origin"], {
 });
 const repository = /github\.com[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\s*$/.exec(remote)?.[1];
 if (repository === undefined) {
-  console.error(`issues: origin is not a GitHub repository: ${remote.trim()}`);
+  console.error(`citations: origin is not a GitHub repository: ${remote.trim()}`);
   process.exit(2);
 }
 
@@ -59,5 +59,5 @@ for (const issue of issues) {
   console.log(`FAIL #${issue.number} ${issue.title}`);
   for (const problem of problems) console.log(`     ${problem}`);
 }
-console.log(`issues: ${issues.length - failed}/${issues.length} ok`);
+console.log(`citations: ${issues.length - failed}/${issues.length} issues ok`);
 process.exit(failed > 0 ? 1 : 0);

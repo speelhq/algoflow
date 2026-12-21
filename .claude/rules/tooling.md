@@ -23,7 +23,7 @@ spec. Read them before you change it:
 - the reference check in `docs/spec/README.md`, References
 - the prose check in `docs/spec/README.md`, Checked wording
 
-`scripts/issues.ts` implements the check of the issues' citations in
+`scripts/citations.ts` implements the check of the issues' citations in
 `docs/spec/README.md`, Citations from outside the spec, and shares the
 reading of references with `scripts/check.ts`.
 
@@ -37,3 +37,7 @@ When you change the tooling:
 - Keep `pnpm check` a single script that runs the i18n check itself,
   because pnpm appends command-line arguments to the end of a script, so a
   second, chained script would receive `challenges/x.json`.
+- Name no script after a command of npm that pnpm passes on, such as
+  `issues`. `pnpm <name>` then runs npm's command instead of the script.
+  For example: `pnpm issues` opened npm's bug page and checked no
+  citation.
