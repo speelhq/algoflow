@@ -26,7 +26,7 @@ import { registryKey } from "@/blocks/registry";
 import { useEditor } from "@/store/editor";
 import { useProgram } from "@/store/program";
 import { slotSpans } from "@/ui/chart/text";
-import { Tip } from "@/ui/app/touch";
+import { BUTTON_TIP_OFFSET, Tip } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
 import { Popover } from "@/ui/primitives/popover";
 import { DiagnosticMessage, editorDiagnostics, ledDraft } from "./diagnostics";
@@ -384,40 +384,43 @@ function Body(props: {
           {t("editor.caption.label")}
         </label>
         <CaptionField id={captionId} stmt={stmt} />
-        <Tip
-          content={t("editor.duplicate")}
-          side="bottom"
-          sideOffset={4}
-          longPress
-          trigger={
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("editor.duplicate")}
-              onClick={() => apply((p) => duplicateStmt(p, stmt.id))}
-            />
-          }
-        >
-          <Copy />
-        </Tip>
-        <Tip
-          content={t("editor.delete")}
-          side="bottom"
-          sideOffset={4}
-          longPress
-          trigger={
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("editor.delete")}
-              onClick={() => {
-                if (apply((p) => removeStmt(p, stmt.id))) select(null);
-              }}
-            />
-          }
-        >
-          <Trash2 />
-        </Tip>
+        {/* 12 px apart, so two 32 px buttons' press areas don't overlap (`pages.md`, Buttons). */}
+        <div className="flex items-center gap-3">
+          <Tip
+            content={t("editor.duplicate")}
+            side="bottom"
+            sideOffset={BUTTON_TIP_OFFSET}
+            longPress
+            trigger={
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("editor.duplicate")}
+                onClick={() => apply((p) => duplicateStmt(p, stmt.id))}
+              />
+            }
+          >
+            <Copy />
+          </Tip>
+          <Tip
+            content={t("editor.delete")}
+            side="bottom"
+            sideOffset={BUTTON_TIP_OFFSET}
+            longPress
+            trigger={
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("editor.delete")}
+                onClick={() => {
+                  if (apply((p) => removeStmt(p, stmt.id))) select(null);
+                }}
+              />
+            }
+          >
+            <Trash2 />
+          </Tip>
+        </div>
       </div>
       {lines.length > 0 && (
         <div

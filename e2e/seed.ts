@@ -67,6 +67,15 @@ export function createDeclareFirstProgram(): Record<string, unknown> {
   return createStoredProgram([loop, out]);
 }
 
+/**
+ * Max of three with `largest ← a` alone: Wrong Answer, right only in the cases where `a` is the
+ * largest, its four cases one to a line in the default panel.
+ */
+export function createFirstIsLargestProgram(): Record<string, unknown> {
+  const solution = readSolution("max-of-three");
+  return { ...solution, main: (solution.main as unknown[]).slice(0, 1) };
+}
+
 /** A stored program for problem id with main as given (opening the problem restores challengeId and inputs). */
 export function createStoredProgram(main: unknown[]): Record<string, unknown> {
   return { version: 2, title: "", inputs: [], classes: [], functions: [], main };

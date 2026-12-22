@@ -30,7 +30,13 @@ function Chips({ challenge }: { challenge: Challenge }) {
   const selectTest = useSubmission((s) => s.selectTest);
   const accepted = useSubmission((s) => s.accepted);
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" data-testid="case-chips">
+    <div
+      // A line of cases stands 16 px below the one above, so the 28 px buttons' press areas don't
+      // overlap (`pages.md`, Buttons).
+      className="flex flex-wrap gap-x-1.5 gap-y-4"
+      role="group"
+      data-testid="case-chips"
+    >
       {challenge.tests.map((test, index) => {
         const pass = results[index]?.status === "pass";
         const label = (
@@ -139,7 +145,8 @@ function AcceptedSubmission({ challenge }: { challenge: Challenge }) {
           <Markdown text={localize(challenge.takeaway)} />
         </section>
       )}
-      <div className="flex flex-col items-start gap-2">
+      {/* 12 px apart, so two 32 px buttons' press areas don't overlap (`pages.md`, Buttons). */}
+      <div className="flex flex-col items-start gap-3">
         <Button variant="outline" onClick={() => setTab("python")}>
           {t("result.seePython")}
         </Button>

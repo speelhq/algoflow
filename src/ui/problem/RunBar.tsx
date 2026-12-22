@@ -21,7 +21,7 @@ import {
 import { errorText, t, type MessageKey } from "@/i18n/t";
 import { SPEED_NAMES, SPEEDS, useLayout, type SpeedName } from "@/store/layout";
 import { isRunMode, useMode } from "@/store/mode";
-import { Tip } from "@/ui/app/touch";
+import { BUTTON_TIP_OFFSET, Tip } from "@/ui/app/touch";
 import { useRun, type RunState } from "@/store/run";
 import { Button } from "@/ui/primitives/button";
 import {
@@ -35,15 +35,19 @@ import { Slider } from "@/ui/primitives/slider";
 import { togglePlay } from "./actions";
 import { BACK_KEY, ESCAPE_KEY, PLAY_KEY, SKIP_KEY, STEP_KEY, toKeysText, type Combo } from "./keys";
 
-/** The run bar's heights in px, which decide the room the chart keeps above it. */
-const RUN_BAR = { padding: 4, row: 36, positionRow: 28, border: 1 } as const;
+/**
+ * The run bar's heights in px, which decide the room the chart keeps above it. A 32 px button's
+ * press area reaches 4 px below its row of 36 px (`pages.md`, Buttons), so the rows stand 4 px
+ * apart, and the position bar's thumb, which takes presses across its whole row, covers none of it.
+ */
+const RUN_BAR = { padding: 4, row: 36, gap: 4, positionRow: 28, border: 1 } as const;
 
 /**
  * The run bar's height in run mode, which the chart keeps free above it, so on open the run bar
  * covers no part of the chart and the chart stays in place when a run starts (`run.md`, Run bar).
  */
 export const RUN_BAR_ROOM =
-  2 * (RUN_BAR.border + RUN_BAR.padding) + RUN_BAR.row + RUN_BAR.positionRow;
+  2 * (RUN_BAR.border + RUN_BAR.padding) + RUN_BAR.row + RUN_BAR.gap + RUN_BAR.positionRow;
 
 function firstValue(value: number | readonly number[]): number {
   return typeof value === "number" ? value : (value[0] ?? 0);
@@ -81,7 +85,7 @@ function Control(props: {
     <Tip
       content={tip}
       side="bottom"
-      sideOffset={4}
+      sideOffset={BUTTON_TIP_OFFSET}
       longPress={why === null}
       trigger={<span className="inline-flex" />}
     >
@@ -155,7 +159,7 @@ function Speed() {
       <Tip
         content={t("run.speed")}
         side="bottom"
-        sideOffset={4}
+        sideOffset={BUTTON_TIP_OFFSET}
         longPress
         trigger={<DropdownMenuTrigger render={<Button variant="ghost" data-testid="speed" />} />}
       >
@@ -196,7 +200,7 @@ export function RunBar() {
   return (
     <div
       className="flex flex-col rounded-lg border bg-background shadow-sm"
-      style={{ padding: RUN_BAR.padding }}
+      style={{ padding: RUN_BAR.padding, gap: RUN_BAR.gap }}
       data-testid="run-bar"
     >
       {/* 12 px apart, so two 32 px buttons' press areas don't overlap (`pages.md`, Buttons). */}
@@ -246,7 +250,7 @@ export function RunBar() {
       {runMode && limitError && (
         <p
           role="alert"
-          className="mt-1 w-0 min-w-full rounded-md bg-destructive/10 px-2 py-1.5 text-sm text-destructive"
+          className="w-0 min-w-full rounded-md bg-destructive/10 px-2 py-1.5 text-sm text-destructive"
           data-testid="endless"
         >
           {errorText(limitError)}

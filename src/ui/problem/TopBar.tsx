@@ -71,7 +71,8 @@ export function TopBar({ back, title, actions, menu }: Props) {
         </a>
         {title}
       </div>
-      <div className="flex items-center justify-end gap-2">
+      {/* 12 px apart, so two 32 px buttons' press areas don't overlap (`pages.md`, Buttons). */}
+      <div className="flex items-center justify-end gap-3">
         {actions}
         <UndoRedo />
         <DropdownMenu>

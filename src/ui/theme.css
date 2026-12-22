@@ -148,6 +148,27 @@
   }
 }
 
+/* Every button that `Button` or `buttonVariants` draws takes presses across at least 44 by 44 px
+   centered on it, and keeps its drawn size (`pages.md`, Buttons; the design page `Button spacing`),
+   because Apple's Human Interface Guidelines ask for touch targets of 44 pt. A pseudo-element that
+   draws nothing takes the presses beyond the button's edges, and the button takes those on itself.
+   The rule selects `group/button`, which `buttonVariants` gives every button, because a Base UI
+   trigger, such as the `⋯` menu's, replaces the `data-slot` that `Button` sets, and it lives here
+   because `src/ui/primitives` is generated. It sits in the components layer, so a button's own
+   `absolute` still places it. */
+@layer components {
+  .group\/button {
+    position: relative;
+  }
+  .group\/button::after {
+    content: "";
+    position: absolute;
+    /* Percentages of the padding box, so the area reaches 44 px across where the button is
+       smaller, and stays inside the button where it is larger. */
+    inset: min(0px, (100% - 44px) / 2);
+  }
+}
+
 /* The highlight of `Variables` (`views.md`, Highlight): the list animates it once for each step
    (`Variables.tsx`), and each lit line reads it as its opacity, so a line that the learner opens
    during the step shows what is left of the step's highlight rather than starting its own.

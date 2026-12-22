@@ -506,7 +506,8 @@ function InputMenus(props: { nodes: readonly PlacedNode[]; cases: NonNullable<Pr
 /** `−`, the current scale, and `+`, at the right of the bar below the chart. */
 function ZoomControls({ zoom }: { zoom: Zoom }) {
   return (
-    <div className="ml-auto flex gap-1" data-testid="zoom">
+    // 8 px apart, so a 28 px button's press area meets the scale's (`pages.md`, Buttons).
+    <div className="ml-auto flex gap-2" data-testid="zoom">
       <Button variant="ghost" size="icon-sm" aria-label={t("chart.zoomOut")} onClick={zoom.zoomOut}>
         <MinusIcon aria-hidden />
       </Button>

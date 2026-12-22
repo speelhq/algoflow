@@ -9,6 +9,14 @@ export const LONG_PRESS_MS = 500;
 /** How far in px a touch may move and still be held, as dnd-kit's touch sensor allows. */
 export const LONG_PRESS_TOLERANCE_PX = 5;
 
+/**
+ * A tip's distance in px from a button of 32 px. The button's press area reaches 6 px past it
+ * (`pages.md`, Buttons), and the tip's arrow reaches 5 px from the tip toward it, so the arrow ends
+ * 1 px past the press area. A shown tip takes the presses on it, so over the press area it would
+ * keep them from its own button.
+ */
+export const BUTTON_TIP_OFFSET = 12;
+
 /** Whether a pointer event comes from a pointer that hovers: a mouse or a pen, never a touch. */
 export const isHovering = (event: Pick<PointerEvent, "pointerType">): boolean =>
   event.pointerType !== "touch";

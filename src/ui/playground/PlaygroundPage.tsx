@@ -79,7 +79,7 @@ export function PlaygroundPage() {
             {list.map((row) => (
               <li
                 key={row.id}
-                className="grid grid-cols-[1fr_14rem_auto] items-center gap-3 border-b px-3 py-1.5"
+                className="grid min-h-11 grid-cols-[1fr_14rem_auto] items-center gap-3 border-b px-3"
                 data-testid="playground-row"
               >
                 <a

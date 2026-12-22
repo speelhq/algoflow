@@ -20,8 +20,14 @@ export function App() {
       </div>
     );
   }
+  // The shell fills the window and each page scrolls inside it, so the shell clips what reaches
+  // past the window, such as a press area at its edge (`pages.md`, Buttons), and the window never
+  // scrolls.
   return (
-    <div data-testid="shell" className="h-screen w-screen bg-background text-foreground">
+    <div
+      data-testid="shell"
+      className="h-screen w-screen overflow-clip bg-background text-foreground"
+    >
       <Page route={route} />
     </div>
   );
