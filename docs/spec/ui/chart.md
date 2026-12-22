@@ -389,11 +389,16 @@ edge. A branch's `No` connector stands on the row of its `Yes`
 connector, on the part of the `No` edge that runs down.
 
 Clicking a connector opens the block menu (`editor.md`, Block menu) and
-inserts the chosen block at that edge. A connector takes taps 44 px
-across, drawn at its present size, because Apple's Human Interface
-Guidelines ask for touch targets of 44 pt. A palette was rejected,
-because it makes a beginner survey a vocabulary before writing, while a
-`+` where the block goes keeps attention on the chart.
+inserts the chosen block at that edge. A palette was rejected, because it
+makes a beginner survey a vocabulary before writing, while a `+` where
+the block goes keeps attention on the chart.
+
+On a touch screen, a connector takes taps 44 px across at 100 %, because
+Apple's Human Interface Guidelines ask for touch targets of 44 pt. The
+chart draws the connector smaller.
+
+The width that takes taps scales with the chart, so it is 11 px at 25 %.
+A width of 44 px there would cover the next connector, about 22 px away.
 
 While `main` has no statement, its one connector carries the label
 `Add your first block` beside it, clear of the edge.
@@ -445,10 +450,10 @@ dragged block accept no drop and show no message, because nothing a
 learner could change makes that drop valid.
 
 The nearest connector within 28 px of the pointer that accepts the drop
-takes it and shows a ring, because a learner aims near a connector rather
-than inside its circle. A reach of 22 px, half the 44 px that a tap
-takes, was rejected, because the finger or the ghost hides the connector
-during a drag.
+takes it and shows a ring, because a learner aims near a connector
+rather than inside its circle. A reach of 22 px, half the width that
+takes a tap at 100 %, was rejected. The finger or the ghost hides the
+connector during a drag.
 
 A connector that would refuse the drop is never a target and shows no
 ring, because a ring promises a drop. A release within 28 px of such a

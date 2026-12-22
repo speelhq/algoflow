@@ -551,13 +551,17 @@ A Problem page and a Playground program answer these keys:
 Every action that a mouse takes has a way by touch that needs no hover,
 because a touch screen has no hover.
 
-A long press is a touch held for 500 ms without moving, because iPadOS
-recognizes a long press after 0.5 s by default.
+A long press is a touch held for 500 ms that moves at most 10 px. By
+default, iPadOS recognizes a long press after 0.5 s and lets the finger
+move 10 points.
 
 A long press on an icon button, such as `Step` or `Duplicate`, shows the
 name that hovering it shows, and lifting the finger then presses
 nothing. The name shows on a long press, because the Material and
 Windows design guidelines show a tooltip on a long press.
+
+What a long press shows, a button's name or a block menu entry's help
+(`editor.md`, Block menu), stays for 1.5 s after the finger lifts.
 
 The handle between the panel and the canvas takes touches 44 px across,
 drawn at its present width, because Apple's Human Interface Guidelines
