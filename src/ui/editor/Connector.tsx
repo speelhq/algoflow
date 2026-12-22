@@ -129,9 +129,10 @@ export function Connector({ place, first }: { place: Place; first: boolean }) {
               aria-label={t("chart.connector")}
               data-testid="connector"
               data-place={`${place.parent}/${place.slot}/${place.index}`}
-              // On a touch screen, a box 10 px wider on each side takes taps: 44 px across at
-              // 100 %, scaled with the chart as the `+` is (`chart.md`, Connectors).
-              className="relative flex size-6 cursor-pointer any-pointer-coarse:before:absolute any-pointer-coarse:before:-inset-2.5 any-pointer-coarse:before:rounded-full any-pointer-coarse:before:content-[''] items-center justify-center rounded-full border border-chart-line bg-background text-base leading-none text-foreground/75 hover:bg-accent"
+              // On a touch screen, a box 11 px wider on each side than the inside of the 1 px border
+              // takes taps: 44 px across at 100 %, scaled with the chart as the `+` is (`chart.md`,
+              // Connectors).
+              className="relative flex size-6 cursor-pointer any-pointer-coarse:before:absolute any-pointer-coarse:before:-inset-2.75 any-pointer-coarse:before:rounded-full any-pointer-coarse:before:content-[''] items-center justify-center rounded-full border border-chart-line bg-background text-base leading-none text-foreground/75 hover:bg-accent"
             />
           }
         >
