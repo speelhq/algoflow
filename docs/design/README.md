@@ -190,11 +190,11 @@ of the rename's row that design 4H draws.
 
 ## Button spacing
 
-| Design                                                                              | Screenshot | Spec (`docs/spec/`) |
-| ----------------------------------------------------------------------------------- | ---------- | ------------------- |
-| Buttons 2: the top bar's buttons, 12 px apart                                       |            | `pages.md`, Buttons; Page layout |
-| Buttons 4: the block editor's Duplicate and Delete, 12 px apart                     |            | `pages.md`, Buttons; `editor.md`, Block editor |
-| Buttons 6: the zoom buttons, 8 px apart                                             |            | `pages.md`, Buttons; `chart.md`, Zoom and highlight |
-| Buttons 8: an accepted submission's buttons, 12 px apart                            |            | `pages.md`, Buttons; `run.md`, Accepted |
-| Buttons 10: the Playground list's rows 44 px tall, the Delete buttons 16 px apart   |            | `pages.md`, Buttons; Playground page |
-| Buttons 12: Wrong Answer's case buttons, 16 px between lines                        |            | `pages.md`, Buttons; `run.md`, Wrong Answer |
+| Design                                                                              | Screenshot        | Spec (`docs/spec/`) |
+| ----------------------------------------------------------------------------------- | ----------------- | ------------------- |
+| Buttons 2: the top bar's buttons, 12 px apart                                       | `build.png`       | `pages.md`, Buttons; Page layout |
+| Buttons 4: the block editor's Duplicate and Delete, 12 px apart                     | `editor-name.png` | `pages.md`, Buttons; `editor.md`, Block editor |
+| Buttons 6: the zoom buttons, 8 px apart                                             | `build.png`       | `pages.md`, Buttons; `chart.md`, Zoom and highlight |
+| Buttons 8: an accepted submission's buttons, 12 px apart                            | `accepted.png`    | `pages.md`, Buttons; `run.md`, Accepted |
+| Buttons 10: the Playground list's rows 44 px tall, the Delete buttons 16 px apart   | `playground.png`  | `pages.md`, Buttons; Playground page |
+| Buttons 12: Wrong Answer's case buttons, 16 px between lines                        | `wrong-cases.png` | `pages.md`, Buttons; `run.md`, Wrong Answer |

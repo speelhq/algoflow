@@ -6,6 +6,7 @@ import { expect, test } from "./fixtures";
 import {
   createBubbleSortProgram,
   createDeclareFirstProgram,
+  createFirstIsLargestProgram,
   createNum,
   createStoredProgram,
   seedPlayground,
@@ -144,6 +145,16 @@ test("Wrong Answer", async ({ page }) => {
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByTestId("verdict")).toHaveText("Wrong Answer");
   await page.screenshot({ path: shot("wrong"), animations: "disabled" });
+});
+
+test("Wrong Answer with a case to a line", async ({ page }) => {
+  await seedProgress(page, { "max-of-three": { status: "attempted", hints: 0, solution: false } });
+  await seedProgram(page, "max-of-three", createFirstIsLargestProgram());
+  await page.goto("/#/p/max-of-three");
+  await page.getByTestId("tab-result").click();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByTestId("verdict")).toHaveText("Wrong Answer");
+  await page.screenshot({ path: shot("wrong-cases"), animations: "disabled" });
 });
 
 test("Playground", async ({ page }) => {
