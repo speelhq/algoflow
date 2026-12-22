@@ -120,7 +120,17 @@ commit message, pull request, and issue this way:
 
 - Put one idea in each sentence, with a concrete subject and an active
   verb.
-- Give a reason with "because" or "so", next to the rule it explains.
+- Keep a sentence to 25 words. Split a longer one, or turn its items into
+  a list.
+- Use at most one relative clause (`that`, `which`, `whose`) in a
+  sentence.
+- Make every `it`, `that`, and `one` point to a single noun. Repeat the
+  noun when a reader could take it two ways.
+- Choose the verb that says what happens, such as `shows`, `stores`,
+  `contains`, or `accepts`. Don't use `holds`, `takes`, or `stands` for
+  all of them.
+- Give a reason only where a reader would otherwise get the rule wrong.
+  Put it next to the rule, in its own sentence when the rule is long.
 - Use a list for items a reader scans, such as steps, options, or fields,
   and prose for a rule and its reason.
 - Use plain words. Avoid aphorisms, invented phrases, and emphasis in

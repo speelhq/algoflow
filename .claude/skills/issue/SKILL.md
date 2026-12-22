@@ -40,9 +40,9 @@ next `/issue $ARGUMENTS` can continue from it.
    released as soon as it merges.
 2. If the work would change an approach, the spec, or a design, or it
    conflicts with the spec, propose and wait (`CLAUDE.md`, Judgment).
-   Build a screen state that no design draws when the spec settles its
-   look, and show its screenshot in the pull request, where the developer
-   decides its look. When the spec leaves its look open, propose and wait
+   Build a screen state that no design draws when the looks around it
+   settle its own, and show its screenshot in the pull request, where the
+   developer decides its look. Otherwise propose and wait
    (`docs/design/README.md`, Making a design).
 3. If an issue's `Waits on` line names an open issue or pull request, wait
    for it.

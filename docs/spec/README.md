@@ -3,10 +3,7 @@
 The spec states what must be true of AlgoFlow and of its code. The code,
 the tests, the issues, and the skills cite it. `CLAUDE.md`, Sources of
 truth, asks whoever changes an area to read the area's file first.
-This file says how the spec is organized and written: which file holds
-which area, which language the spec uses, what a statement is and how one
-refers to another, how a file is laid out, when a statement carries a
-reason, and which commitments the spec keeps.
+This file says how the spec is organized and written.
 
 ## Files
 
@@ -70,7 +67,40 @@ Every statement has these properties:
 - It is mandatory. The word "may" marks an option.
 - A new statement states one rule that one test can establish.
 - It names no release, schedule, or status, and it records no history.
+- It describes behavior, not a look (Look).
+- No other statement in the spec says the same thing (One place).
 - It follows `CLAUDE.md`, Writing.
+
+### Look
+
+A statement says what the application shows and what it does. How
+something is drawn is a look, and a look stays out of the spec:
+
+- a size or a space
+- a color or a line style
+- a typeface or a font weight
+- a style class or a CSS variable
+
+These belong in a statement:
+
+- which text, value, or icon a screen shows, and when
+- which side a thing is on, and in what order things appear
+- what a press, a touch, a key, or a drag does, including a distance or a
+  time it depends on
+
+For example, the spec says that `Stop` comes right after `Skip`. The
+space between them is a look.
+
+A design records how a screen looks, and so does its screenshot once the
+screen is built. `docs/design/README.md`, Looks, records what neither can
+show: the looks that every screen shares, and the looks that were
+rejected.
+
+### One place
+
+Each rule is written once, in the file for its area (Files). Any other
+file that needs the rule refers to it (References). Two copies of a rule
+drift apart, and then nobody knows which one is right.
 
 ### Form
 
@@ -86,16 +116,14 @@ These are parallel statements:
 Parallel statements are a list or a table, because a reader scans
 parallel items and reads a rule as prose.
 
-An example, except a list of code spans after "such as", follows its
-rule as a sentence or a code block of its own, because an example inside a
-sentence makes the reader hold the rule open while reading the example.
+An example comes after its rule, in its own sentence or code block. A
+short list of code spans after "such as" can stay inside the sentence.
 
 A parenthesis holds only a reference or a key.
 
-Statements carry no numbers, because a quoted sentence reads on its own,
-and a handle (References) finds the statement, the code, and the tests in
-one search. A number would make the spec's writer keep it in step with
-all three.
+Statements carry no numbers. A handle (References) already finds the
+statement, the code, and the tests in one search. A number would have to
+be kept in step with all three.
 
 ### References
 
@@ -131,27 +159,43 @@ it. For example: (`language.md`, Semantics, Lists) names the heading
 Lists (`swap`, `method:copy`).
 
 A heading in a reference ends at a comma, a semicolon, a colon, a
-period, a closing parenthesis, or the end of a table cell or a line.
+period, or a closing parenthesis. The end of a line or a table cell ends
+it too.
 
 `pnpm check` fails on a reference to a heading that the cited file
-doesn't hold. It reads two forms as references:
+doesn't have. It reads two forms as references:
 
-- in a Markdown or TypeScript file, the name of a spec file,
-  `CLAUDE.md`, `ARCHITECTURE.md`, or `docs/design/README.md`, followed
-  by a comma and a word that begins with a capital letter. Each heading
-  after a further comma sits under the one before it, and a heading
-  after a semicolon is in the same file.
-- in a spec file's prose, outside code, a parenthesis that opens with a
-  capital letter, as a reference to a heading of that file.
+- In a Markdown or TypeScript file: a file's name, a comma, and a word
+  that begins with a capital letter. The file is a spec file,
+  `CLAUDE.md`, `ARCHITECTURE.md`, or `docs/design/README.md`. A further
+  comma leads to a heading under the one before. A semicolon leads to
+  another heading of the same file.
+- In a spec file's prose, outside code: a parenthesis that opens with a
+  capital letter. It refers to a heading of that file.
+
+### Checked wording
+
+`pnpm check` also reads the prose of the spec files, except the files
+that `NOT_REWRITTEN` in `scripts/lib/prose.ts` lists. It fails on:
+
+- a sentence of more than 25 words
+- a length in `rem` (Look)
+- a Tailwind class that gives a size, a space, a color, a line, or a
+  typeface its value (Look)
+
+A code span counts as one word. A reference in parentheses counts as
+none.
+
+A length in `px` passes, because a touch, a drag, or the viewport can
+need one. The reviewer decides whether it is a look.
 
 ### Citations from outside the spec
 
 When a pull request or a review finding cites a statement, it quotes the
 statement's sentence and names its file and heading.
 
-An issue cites each statement it rests on by its file and heading, because
-an issue waits while the spec changes, and a quote would be a copy that
-goes stale.
+An issue cites each statement it rests on by its file and heading. The
+spec changes while an issue waits, so a quote would go stale.
 
 An issue quotes only these three things:
 
@@ -159,17 +203,17 @@ An issue quotes only these three things:
 - the statements and recorded reasons that constrain a decision
 - the statements that the work changes
 
-An issue quotes them, because a reader decides or checks from the quoted
-words, and a heading alone doesn't find a part inside a table row.
+A reader decides or checks from those words, and a heading alone doesn't
+find a part inside a table row.
 
 `pnpm issues [n …]` reads the open issues, or the issues it names, and
 fails on an issue that holds one of these:
 
 - a reference, in the first form that `pnpm check` reads (References),
   to a heading that the cited file doesn't hold
-- a quote that the cited file doesn't hold: a text in straight double
-  quotation marks (`"`), followed by a parenthesis that opens with the
-  name of a file that a reference may cite
+- a quote that the cited file doesn't hold. A quote is a text in straight
+  double quotation marks (`"`). The parenthesis after it opens with the
+  name of a file that a reference may cite.
 
 An ellipsis in a quote stands for words left out, so the file holds the
 quote when it holds each part, in the quote's order.
@@ -183,8 +227,8 @@ A `##` section states one part of the area and opens with what that part
 is for.
 
 When a part has several pieces, its section splits into `###` sections,
-one per piece, under its `##` heading, so every citation of that heading
-by the code, the tests, and the issues stays valid.
+one per piece. The `##` heading stays, so every citation of it stays
+valid.
 
 When a file's statements carry test obligations of their own, the file
 ends with a `Verification` section. That section states only those
@@ -192,21 +236,30 @@ obligations.
 
 ## Reasons
 
-A statement carries a reason in two cases only:
+Most statements need no reason. A statement carries one in two cases:
 
-- A reader would otherwise plausibly change the statement to an
-  alternative that was rejected. The reason names that alternative.
-- The statement rests on a constraint that the code, the configuration,
-  and the statement itself don't show. The reason names that constraint.
+- A reader would otherwise be likely to change it to an alternative that
+  was rejected. The reason names that alternative.
+- It rests on a constraint that neither the code nor the configuration
+  shows. The reason names that constraint.
 
-A reason that names a rejected alternative names it in the statement's
-sentence or the next one. When several alternatives each have a reason, a
-list after a sentence that ends in "were rejected:" holds them.
+An alternative was rejected only if it is one of these:
 
-The reason follows the statement it explains, in the same sentence or the
-next, and ends the paragraph. Only an example of the statement may follow
-the reason. For a table row, the reason stands after the table and names
-the row.
+- an option that the developer turned down
+- something the application did before
+- what Python or another part of the application does in the same place
+
+An alternative that nobody raised stays out of the spec, however likely it
+seems to the writer.
+
+The reason itself is one that the developer gave or approved, or a fact.
+A reader can check a fact in the code, in Python, or in the challenges.
+Don't write down a guess.
+
+The reason comes right after the statement and ends the paragraph. Only an
+example may follow it. When several alternatives each have a reason, they
+form a list after a sentence that ends in "were rejected:". For a table
+row, the reason comes after the table and names the row.
 
 A reason does none of these:
 

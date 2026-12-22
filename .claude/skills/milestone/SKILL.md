@@ -40,9 +40,9 @@ the text to enter in the GitHub UI.
    the scope and the open issues cite, and, for a screen,
    `docs/design/README.md` and the screen's design.
 4. Note each screen the release builds, and each state of one (an open
-   menu, a card, a dialog), that no design draws. When the spec leaves its
-   look open, it goes through Making a design before its issue starts;
-   otherwise its pull request shows its screenshot
+   menu, a card, a dialog), that no design draws. When the looks around it
+   don't settle its own, it goes through Making a design before its issue
+   starts. Otherwise its pull request shows its screenshot
    (`docs/design/README.md`). Propose any change to an approach, the spec,
    or a design (`CLAUDE.md`, Judgment) before work starts on an issue that
    depends on it.
