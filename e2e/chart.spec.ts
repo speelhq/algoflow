@@ -1,5 +1,5 @@
 // The chart, its Input chart nodes, zoom, path bar, and the solution.
-import { expect, test } from "./fixtures";
+import { chartSettled, expect, test } from "./fixtures";
 import { seedProgram, seedProgress, readSolution } from "./seed";
 
 test.beforeEach(async ({ page }) => {
@@ -99,6 +99,7 @@ test("Ctrl with the wheel zooms the chart about the pointer and leaves the page'
 }) => {
   await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
   await page.goto("/#/p/fizzbuzz");
+  await chartSettled(page);
   const zoom = page.getByTestId("zoom");
   const node = page.locator('[data-block="fzb-prfz-001"][data-part="stmt"]');
   const center = async () => {
@@ -156,6 +157,7 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
     });
     await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
     await page.goto("/#/p/fizzbuzz");
+    await chartSettled(page);
     const scroll = page.getByTestId("chart-scroll");
     const node = page.locator('[data-block="fzb-if03-001"][data-part="cond"]');
     // The chart node's center, from the center of the canvas.
@@ -198,7 +200,7 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
     });
     await seedProgram(page, "fizzbuzz", readSolution("fizzbuzz"));
     await page.goto("/#/p/fizzbuzz");
-    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await chartSettled(page);
     const scroll = page.getByTestId("chart-scroll");
     const offsets = () =>
       scroll.evaluate((element) => ({ left: element.scrollLeft, top: element.scrollTop }));

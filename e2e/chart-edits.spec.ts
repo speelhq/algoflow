@@ -1,6 +1,6 @@
 // Selecting, removing, duplicating, dragging, undo and redo.
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { chartSettled, expect, test } from "./fixtures";
 import { createStoredProgram, seedProgram, seedProgress, readSolution } from "./seed";
 
 /** The chart node of a block that `part` names: its box, or a loop's take. */
@@ -9,13 +9,7 @@ const node = (page: Page, block: string, part: "stmt" | "take") =>
 
 /** Starts dragging a chart node, which then shows its ghost under the pointer. */
 async function lift(page: Page, id: string, part: "stmt" | "take"): Promise<void> {
-  // The chart is laid out again once its font has loaded; drag from where it settles.
-  await page.evaluate(() => document.fonts.ready.then(() => true));
-  await expect
-    .poll(async () => JSON.stringify(await node(page, id, part).boundingBox()), {
-      intervals: [100],
-    })
-    .toBe(JSON.stringify(await node(page, id, part).boundingBox()));
+  await chartSettled(page);
   const from = await node(page, id, part).boundingBox();
   if (!from) throw new Error("not drawn");
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
