@@ -18,6 +18,8 @@ Report only these:
 
 - a statement that the diff violates
 - behavior that the diff adds and that no statement requires
+- a statement that the diff adds to the spec, and that breaks a rule of
+  `docs/spec/README.md`, Look; One place; Reasons
 
 A finding quotes the statement's sentence and names its file and heading
 (`docs/spec/README.md`, Citations from outside the spec), names

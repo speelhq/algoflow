@@ -13,10 +13,10 @@ a built screen's design again. A new look for a built screen is a new
 design, and once it is built, the table below names it in place of the
 old one.
 
-The spec, not a design, records an option the developer rejected, with
-its reason (`docs/spec/README.md`, Reasons), because the spec is read in a
-pull request's diff and stands beside the statement a reader would
-change.
+A design doesn't record the options the developer rejected, because a
+pull request's diff can't show a design. The spec records a rejected
+behavior with its reason (`docs/spec/README.md`, Reasons). Looks, below,
+records a rejected look.
 
 ## The Design artifact
 
@@ -75,17 +75,27 @@ A session that finds a better step proposes it to the developer
 (`CLAUDE.md`, Judgment).
 
 A session draws each option it proposes as a design in the Design
-artifact, on a page named for the part of the screen. Once the spec
-states the reasons of the options the developer rejected, the session
-removes their designs, so a design shows only the chosen look.
+artifact, on a page named for the part of the screen. Once the spec or
+Looks gives the reasons for the rejected options, the session removes
+their designs, so a design shows only the chosen look.
 
-A state that no design draws, and whose look the spec settles, is built
-without a design. Its pull request shows its screenshot, and the
-developer decides its look there. Drawing such a state first was
-rejected, because the designs drawn that way fell behind the app.
+A new screen, or a new look for a built one, goes through the steps above
+before it is built (`CLAUDE.md`, Judgment).
 
-A look that the spec leaves open goes through the steps above before it
-is built (`CLAUDE.md`, Judgment).
+A new state of a screen needs no design when the looks around it already
+settle its own. Its pull request shows its screenshot, and the developer
+decides its look there. Drawing such a state first was rejected, because
+the designs drawn that way fell behind the app.
+
+## Looks
+
+This section records the looks that no design or screenshot can show: a
+look that every screen shares, and a look that was rejected. Each has its
+reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
+
+- The typefaces of code and words: `docs/spec/ui/pages.md`, Typefaces.
+- The headings, and the lines between sections: `docs/spec/ui/pages.md`,
+  Headings and lines.
 
 ## Screens
 
