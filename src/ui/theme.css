@@ -5,7 +5,7 @@
 @import "@fontsource-variable/jetbrains-mono";
 
 /* `←`, `→`, and `↔`, which neither package's subsets hold, drawn from JetBrains Mono in both typefaces
-   (`pages.md`, Typefaces). A family of its own, second in both font stacks, because a face added
+   (`docs/design/README.md`, Typefaces). A family of its own, second in both font stacks, because a face added
    to a package's family competes with that family's faces by weight, and Chromium then draws
    from one face or the other, not both. Each file is cut from JetBrains Mono 2.242 with fontTools:
    `pyftsubset <font> --unicodes=U+2190,U+2192,U+2194 --layout-features= --name-IDs='*' --flavor=woff2`,
@@ -45,7 +45,7 @@
   /* Below this canvas width, the run bar's Stop and speed show their icons alone, as
      `@max-canvas-narrow:` does on the canvas's container (`run.md`, Run bar, Controls). */
   --container-canvas-narrow: 800px;
-  /* No ligature, which would draw `!=` as `≠` (`pages.md`, Typefaces). */
+  /* No ligature, which would draw `!=` as `≠` (`docs/design/README.md`, Typefaces). */
   --font-mono--font-feature-settings: "calt" 0, "liga" 0;
   --color-ring: var(--ring);
   --color-input: var(--input);

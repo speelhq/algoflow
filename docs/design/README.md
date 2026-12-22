@@ -93,9 +93,6 @@ This section records the looks that no design or screenshot can show: a
 look that every screen shares, and a look that was rejected. Each has its
 reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
 
-- The typefaces of code and words: `docs/spec/ui/pages.md`, Typefaces.
-- The headings, and the lines between sections: `docs/spec/ui/pages.md`,
-  Headings and lines.
 - On the chart and in the editor, a variable is a bold word in the variable
   color. A box around it was rejected, because a box would cut the block
   into pieces.
@@ -132,6 +129,99 @@ reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
   of the value list. The space of the application's other inputs was
   rejected. The space inside each field then outweighed the space between
   the line's parts, and the line no longer read as one statement.
+- In `Variables`, a step highlights the text of a line, not the whole line
+  (`docs/spec/ui/pages.md`, Result tab). The highlight goes from the label
+  to the value's last character, or to the closing mark of a cut value. It
+  reaches 4 px past each end of the text. These were rejected:
+  - the whole line, because two highlighted lines next to each other joined
+    into one band. The two items that a comparison read looked like one
+    place.
+  - the value alone, as the Variables view of VS Code highlights it,
+    because the highlight marks a place. For a value of one character, it
+    would also be too small to find.
+
+### Typefaces
+
+The typefaces tell a program's code from the words around it.
+
+JetBrains Mono draws:
+
+- every chart node's text, a caption included
+- the lines of `Output` and `Expected`
+- code
+
+Code is:
+
+- a notation, a value line, the form that a value list row writes, and a
+  value on one line (`docs/spec/ui/pages.md`, Values on one line)
+- the `Python` tab, and a challenge text's `` `code` ``
+  (`docs/spec/ui/pages.md`, Panel, Problem tab)
+- the code in the narration and in the explanation line
+  (`docs/spec/ui/editor.md`, Explanation line)
+
+Geist draws words: a catalog's text, a caption in its field, and the words
+of a sentence that contains code. A label, a `help` text, a kind, a count,
+and `Yes` or `No` are words. An error's message is words throughout, in the
+narration too, because the block editor and the chart draw it in Geist.
+
+The narration and the explanation line draw their code as the `Problem` tab
+draws a challenge text's `` `code` ``. Code then looks the same in every
+sentence of the page. Their code is:
+
+- in the narration (`docs/spec/ui/run.md`, Narration): each part of the
+  sentence that is a notation, a name, a location, a value on one line, or a
+  `print`'s text. The words for a list or a dict that no variable references
+  aren't code, such as `a list` before `[1]`.
+- in the explanation line: a key to type, the name of a variable or a
+  function, an operation's notation, the statement where a variable first
+  gets a value, a word that matches nothing, and the closest name to that
+  word
+
+These were rejected:
+
+- Geist for code, because it draws `l`, `1`, and `I` nearly alike
+- Geist for a caption on its chart node, because the chart would then draw
+  its chart nodes in two typefaces
+
+JetBrains Mono draws no ligature. A ligature would draw `!=` as `≠` and `<=`
+as `≤`, the symbols of school that `docs/spec/blocks/blocks.md`, Notation,
+Symbols, rejects.
+
+JetBrains Mono also draws the `←`, `→`, and `↔` in the text that Geist
+draws. Geist has none of them, and a fallback font draws them differently on
+each system.
+
+Every character of every catalog text lies in a `unicode-range` of a face
+that the page loads, so no catalog text is drawn in a fallback font.
+
+### Headings and lines
+
+Every section of the panel and every group of a list starts with a heading.
+The heading is 0.75 rem (`text-xs`), uppercase, with wide tracking
+(`tracking-wide`), semibold, and in the muted color. Semibold is the weight
+of the page's titles, and the small size and the muted color keep a heading
+below what it names. A heading of regular weight was rejected, because it
+read as a hint or a label, which are gray too. For example, these are
+headings:
+
+- in the `Problem` tab: `Example`, `Hints`, and `Solution`
+- in the `Result` tab: `Case`, `Step`, `Variables`, `Output`, and
+  `Expected`
+- in the block menu: `Loops`
+- in the value list: `Calculate`
+
+A caption inside one box names a part of that box and isn't a heading. It
+keeps the box's size and weight. For example: `Variables` inside `Example`.
+
+Inside a tab, a section's heading and the space above it set the section
+apart, and no line divides two sections. A line above some sections, such as
+above `Hints` and `Solution`, was rejected, because it marked those sections
+as a kind apart from the others.
+
+A line only divides the rows of a table or bounds a region of the screen.
+For example, such a region is the top bar, the panel's tabs, the canvas's
+bars, a part of the block editor (`docs/spec/ui/editor.md`, Block editor),
+or a dialog's footer.
 
 ## Screens
 
@@ -229,7 +319,7 @@ they are built.
 | ------------------------------------------------------------------------------- | ---------- | ------------------- |
 | Block menu 1 Build: each row is the step as Python writes it, then what it does | `block-menu.png`, `block-menu-program.png` | `editor.md`, Block menu; Block editor; `blocks.md`, Statements; Editor lines |
 | Block menu 2 Build: every row, today and proposed                               |            | `editor.md`, Block menu; Value list; Name list; `blocks.md`, Statements; Value list entries |
-| Block menu 3 Build: one heading style across the app                            | `build.png`, `run.png`, `variables-open.png`, `accepted.png`, `block-menu.png` | `pages.md`, Headings and lines; Problem tab; Result tab |
+| Block menu 3 Build: one heading style across the app                            | `build.png`, `run.png`, `variables-open.png`, `accepted.png`, `block-menu.png` | Headings and lines; `pages.md`, Problem tab; Result tab |
 
 Block menu 2 writes a rename's row as the new name beside
 `Rename <old> in <n> statements`, so once it is built it takes the place

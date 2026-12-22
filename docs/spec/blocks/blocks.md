@@ -587,7 +587,7 @@ example: the explanation line writes `Item at a position` beside
 A hint is a word of the notation, so it is the same in every locale
 (Notation). A hint in the learner's language was rejected, because a
 chart node would then hold that language beside the notation, in two
-typefaces (`pages.md`, Typefaces).
+typefaces (`docs/design/README.md`, Looks, Typefaces).
 
 A block is drawn exactly as its notation writes it, with no capital letter
 added.

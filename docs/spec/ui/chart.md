@@ -128,7 +128,7 @@ of an Input chart node are the same in every locale, as a notation is. A
 caption is the learner's own text (`editor.md`, Captions). Translating
 `Start`, `End`, and `Input` was rejected, because a chart node would then
 hold the learner's language beside the notation, in two typefaces
-(`pages.md`, Typefaces).
+(`docs/design/README.md`, Looks, Typefaces).
 
 A statement block's chart nodes take their shapes from its block
 definition's `flow` (`blocks.md`, Flow):

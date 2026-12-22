@@ -1,10 +1,12 @@
-// The one heading of the application's sections and groups (`pages.md`, Headings and lines).
+// The one heading of the application's sections and groups (`docs/design/README.md`, Headings and
+// lines).
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
  * The heading of a section of the panel or of a group of a list: small, uppercase, widely tracked,
- * semibold, and muted (`pages.md`, Headings and lines). Where it stands gives its spacing.
+ * semibold, and muted (`docs/design/README.md`, Headings and lines). Where it stands gives its
+ * spacing.
  */
 export function Heading({
   className,

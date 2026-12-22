@@ -1,5 +1,5 @@
 // The explanation line explains what the list highlights or the caret is in, its code marked
-// (`pages.md`, Typefaces).
+// (`docs/design/README.md`, Typefaces).
 import { describe, expect, it } from "vitest";
 import type { Kind } from "@/lang/types";
 import { ast } from "@/blocks/testing";

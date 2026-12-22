@@ -13,8 +13,9 @@ type Leaves<T, Prefix extends string = ""> = {
 export type MessageKey = Leaves<Messages>;
 export type Locale = "en" | "ja";
 /**
- * A parameter's value that is code, which a sentence draws apart from its words (`pages.md`,
- * Typefaces). The code that makes the value marks it, because only that code knows what it is.
+ * A parameter's value that is code, which a sentence draws apart from its words
+ * (`docs/design/README.md`, Typefaces). The code that makes the value marks it, because only that
+ * code knows what it is.
  */
 export type CodeText = { code: string };
 /**

@@ -122,8 +122,9 @@ tests.
     Playground page (`docs/spec/ui/pages.md`).
   - `src/ui/python`: the highlighting and the lines of the `Python` tab
     (`docs/spec/ui/pages.md`, Python tab).
-  - `src/ui/text`: the Markdown that the panel shows, and the heading of
-    every section and group (`docs/spec/ui/pages.md`).
+  - `src/ui/text`: the Markdown that the panel shows (`docs/spec/ui/pages.md`,
+    Problem tab), and the heading of every section and group
+    (`docs/design/README.md`, Headings and lines).
 
   The chart is an SVG flowchart with a computed layout
   (`src/ui/chart/layout.ts`). Chart node text and the narration are plain

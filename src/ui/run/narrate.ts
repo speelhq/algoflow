@@ -211,7 +211,8 @@ export function narrate(events: readonly Event[], ctx: NarrateContext): Narratio
 
 /**
  * The end of the run: `Finished in N steps`, or the error's message, whose params hold no code,
- * so it is words throughout, as the block editor and the chart draw it (`pages.md`, Typefaces).
+ * so it is words throughout, as the block editor and the chart draw it (`docs/design/README.md`,
+ * Typefaces).
  */
 export function narrateEnd(outcome: Done, total: number): Narration {
   return outcome.type === "error"

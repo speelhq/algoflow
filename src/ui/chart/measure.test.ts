@@ -1,4 +1,5 @@
-// The font each span of the chart's text is drawn and measured in (`pages.md`, Typefaces).
+// The font each span of the chart's text is drawn and measured in (`docs/design/README.md`,
+// Typefaces).
 import { describe, expect, it } from "vitest";
 import { chartSpanFont } from "./measure";
 

@@ -1,4 +1,5 @@
-// The typefaces: code in JetBrains Mono with no ligature, words in Geist (`pages.md`, Typefaces).
+// The typefaces: code in JetBrains Mono with no ligature, words in Geist
+// (`docs/design/README.md`, Typefaces).
 import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { seedProgram, seedProgress, readSolution } from "./seed";

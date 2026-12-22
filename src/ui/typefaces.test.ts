@@ -1,5 +1,5 @@
 // Every character of every catalog text lies in a `unicode-range` of a face that the page loads
-// for words, so no catalog text is drawn in a fallback font (`pages.md`, Typefaces).
+// for words, so no catalog text is drawn in a fallback font (`docs/design/README.md`, Typefaces).
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";

@@ -17,7 +17,7 @@ async function runPaused(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Pause", exact: true }).click();
 }
 
-test("the narration of a print with no arguments draws its empty line as code (pages.md, Typefaces)", async ({
+test("the narration of a print with no arguments draws its empty line as code (docs/design/README.md, Typefaces)", async ({
   page,
 }) => {
   await seedProgress(page, {});

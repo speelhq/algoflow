@@ -13,7 +13,10 @@ export type ListItem = {
   key: string;
   /** The name, as spans, each drawn in its style: a variable's, a call's with its hints. */
   label: NotationSpan[];
-  /** The label is code, a variable, a call, or the form a row writes, drawn in JetBrains Mono (`pages.md`, Typefaces). */
+  /**
+   * The label is code, a variable, a call, or the form a row writes, drawn in JetBrains Mono
+   * (`docs/design/README.md`, Typefaces).
+   */
   code?: boolean;
   /**
    * After the name, at the right: a variable's kind, `New variable` beside a new name, an entry's

@@ -6,7 +6,10 @@ import { estimatedWidth, type Measure } from "./layout";
 import { spanStyle } from "./style";
 import type { NotationSpan } from "./text";
 
-/** The font stack every chart node's text is drawn in (`pages.md`, Typefaces), a variable of `src/ui/theme.css`. */
+/**
+ * The font stack every chart node's text is drawn in (`docs/design/README.md`, Typefaces), a
+ * variable of `src/ui/theme.css`.
+ */
 const CODE_STACK_VARIABLE = "--typeface-code";
 
 /** The weight of a chart node's text, which a span without a weight of its own takes. */

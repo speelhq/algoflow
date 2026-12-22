@@ -81,7 +81,7 @@ export function Variables() {
             )}
             <span className="min-w-0 flex-1 text-nowrap keep-spaces">
               {/* The line's text, from its label to its closing mark, which the step's highlight
-                  lights alone (`pages.md`, Result tab). Its padding widens the highlight past the
+                  lights alone (`docs/design/README.md`, Looks). Its padding widens the highlight past the
                   text, and its margin keeps the text in place. An inline element, so the width
                   below still measures against the whole line. */}
               <span className="relative isolate -mx-1 px-1 py-0.5">

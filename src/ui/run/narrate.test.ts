@@ -315,7 +315,7 @@ describe("narrate", () => {
   });
 });
 
-describe("the narration's words and code (pages.md, Typefaces)", () => {
+describe("the narration's words and code (docs/design/README.md, Typefaces)", () => {
   it("draws a notation, a name, a location, and a value as code, and a pass and an answer as words", () => {
     const fn = {
       id: createTestId(),

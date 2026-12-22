@@ -182,7 +182,7 @@ test("Variables lights the places that each step read in blue and wrote in orang
   await expect(items.nth(2)).not.toHaveAttribute("data-highlight");
   const tint = items.nth(0).getByTestId("highlight");
   expect(await tint.evaluate((span) => getComputedStyle(span).opacity)).toBe("0");
-  // Only the line's text lights, and 4 px past each end of it (`pages.md`, Result tab).
+  // Only the line's text lights, and 4 px past each end of it (`docs/design/README.md`, Looks).
   const [left, right] = await tint.evaluate((span) => {
     const lit = span.getBoundingClientRect();
     const text = span.nextElementSibling!.getBoundingClientRect();

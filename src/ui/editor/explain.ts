@@ -25,8 +25,8 @@ import { blockNotation } from "@/blocks/registry";
 /**
  * A span of an explanation, marked `code` when it is code, drawn in JetBrains Mono: a key to type,
  * a variable's or a function's name, an operation's notation, the statement where a variable first
- * gets a value, a word that matches nothing, and the closest name to it (`pages.md`, Typefaces).
- * Any other span is words.
+ * gets a value, a word that matches nothing, and the closest name to it (`docs/design/README.md`,
+ * Typefaces). Any other span is words.
  */
 export type ExplanationSpan = NotationSpan & { code?: true };
 

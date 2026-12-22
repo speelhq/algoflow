@@ -44,9 +44,9 @@ When the program has no diagnostic, `Run` pre-runs it with the Input chart
 nodes' values (`interpreter.md`, Steps and batches), and puts the page in
 run mode.
 
-`Run` opens the panel when it is collapsed, and selects the `Result` tab
-(`pages.md`, Panel, Tabs), because the narration and the values of the run
-are there.
+`Run` opens the panel when it is collapsed, because the narration and the
+values of the run are in the panel's `Result` tab (`pages.md`, Panel,
+Tabs).
 
 Run mode disables editing, even while the run is paused. In an edited
 program, the same step would be another point of the run. Finding the old
@@ -311,7 +311,7 @@ The sentence of a `print` writes the printed text as `Output` shows it
 (`pages.md`, Values on one line), without quotes. These were rejected:
 
 - Quotes around the text's code, because the code already marks where the
-  text begins and ends (`pages.md`, Typefaces).
+  text begins and ends (`docs/design/README.md`, Looks, Typefaces).
 - Quotes as part of the code, as in a text's value on one line, because
   they would tell `print(3)` and `print("3")` apart. Both print the same
   line.
@@ -407,10 +407,9 @@ While playing, a click on a segment pauses first.
 
 ## Submission
 
-`Submit` is beside the case selector of the `Result` tab (`pages.md`,
-Result tab). It judges the program on every test (`challenges.md`,
-Judging), records the attempt (`challenges.md`, Progress), and selects the
-`Result` tab.
+`Submit` (`pages.md`, Result tab) judges the program on every test
+(`challenges.md`, Judging) and records the attempt (`challenges.md`,
+Progress).
 
 `Submit` shows its name alone. A `✓` on it was rejected, because `✓` marks
 what is solved, passed, or true, and `Submit` has judged nothing yet.
