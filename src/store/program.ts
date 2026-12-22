@@ -264,6 +264,9 @@ export const useProgram = create<ProgramState>()((set, get) => {
 if (typeof window !== "undefined") {
   window.addEventListener("blur", flushSave);
   window.addEventListener("pagehide", flushSave);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushSave();
+  });
   window.addEventListener("storage", ({ key }) => {
     if (key === programKey(useProgram.getState().id)) useProgram.getState().reload();
     // The key is null when the other window cleared storage.

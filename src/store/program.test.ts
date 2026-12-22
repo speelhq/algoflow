@@ -198,6 +198,18 @@ describe("program store", () => {
     expect(readStoredProgram("bare")).toEqual(next);
   });
 
+  it("visibilitychange saves at once when the page becomes hidden", () => {
+    useProgram.getState().load("bare");
+    const next = withMain(useProgram.getState().program, [print(num(1))]);
+    useProgram.getState().edit(next);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(readStoredProgram("bare")).toBeNull();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.restoreAllMocks();
+    expect(readStoredProgram("bare")).toEqual(next);
+  });
+
   /** Stores `value` under the key of `id` as another window would, and sends its `storage` event. */
   const saveElsewhere = (id: string, value: string) => {
     localStorage.setItem(programKey(id), value);
