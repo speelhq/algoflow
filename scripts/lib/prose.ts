@@ -15,7 +15,6 @@ const SPEC = /^docs\/spec\/.*\.md$/;
  * off this list, and the last one removes the list.
  */
 export const NOT_REWRITTEN: ReadonlySet<string> = new Set([
-  "docs/spec/blocks/blocks.md",
   "docs/spec/language/language.md",
   "docs/spec/ui/chart.md",
   "docs/spec/ui/editor.md",

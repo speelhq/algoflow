@@ -96,6 +96,11 @@ reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
 - The typefaces of code and words: `docs/spec/ui/pages.md`, Typefaces.
 - The headings, and the lines between sections: `docs/spec/ui/pages.md`,
   Headings and lines.
+- On the chart and in the editor, a variable is a bold word in the variable
+  color. A box around it was rejected, because a box would cut the block
+  into pieces.
+- A hint is gray and never bold, so it never reads as a variable
+  (`docs/spec/blocks/blocks.md`, Notation, Drawing).
 
 ## Screens
 

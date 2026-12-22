@@ -1,11 +1,9 @@
 # Blocks
 
-A block definition is one kind of statement or expression of the block
-language. It declares its slots, its part of the flow graph, what its
-visit does, the Python it emits, its text on the chart, and its entries
-in the value list, and every other part of the application reads those
-declarations. This file states what a block definition declares and
-lists every block definition.
+A block definition describes one kind of statement or expression of the
+block language. Every other part of the application reads its
+declarations. This file states what a block definition declares, and lists
+every block definition.
 
 ## The block definition
 
@@ -57,8 +55,8 @@ export type Callee = {
   family: "builtin" | "function" | "class" | "method"; // builtin, method: arity from `params`
 };
 export type Slot = // Slots
-  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true; kind?: Kind; wrapped?: true } // hint: the word that a statement's slot shows while it holds no text (Slots); kind: the kind of a receiver (Slots); atom: its value binds as an atom (Notation); side: the side of its operator it stands on (Notation); iterated: a loop takes its values one at a time (`emitter.md`, Block definitions); wrapped: the statement shows the expression it holds as itself (Slots)
-  | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds: declares the variable its target is (`language.md`, Scope); stores: the slot whose value it stores; names: the application names its variable from the block definition's `names()` (Slots)
+  | { name: string; role: "expr"; hint?: string; optional?: true; atom?: true; side?: "left" | "right"; iterated?: true; kind?: Kind; wrapped?: true } // hint, optional, iterated, kind, wrapped: Slots; atom, side: Notation, The form of an expression
+  | { name: string; role: "target"; hint?: string; binds?: true; stores?: string; names?: true } // binds, stores, names: Slots
   | { name: string; role: "exprs"; hint?: string }
   | { name: string; role: "name" | "body" | "literal" | "operator" };
 export type Kind = "number" | "text" | "truefalse" | "none" | "list" | "dict" | "object"; // `language.md`, Kinds
@@ -73,145 +71,143 @@ export type ValueEntry = {
 
 ### Slots
 
-A slot is one part of a block that the learner fills or edits. It has
-one of seven roles:
+A slot is one part of a block that the learner fills or edits. Its role
+says what it contains:
 
-- `expr` holds one expression.
-- `exprs` holds an ordered list of expressions.
-- `name` holds a name.
-- `body` holds a region (`language.md`, Program).
-- `target` holds one target (`language.md`, Statements). The emitter and
-  the chart write it as the expression it is.
-- `literal` holds the literal of an expression: `num.value` or
-  `str.value`.
-- `operator` holds the operator of an expression: `binop.op` or
-  `unop.op`.
+- `expr`: one expression
+- `exprs`: an ordered list of expressions
+- `name`: a name
+- `body`: a region (`language.md`, Program)
+- `target`: one target (`language.md`, Statements). The chart writes it as
+  any other expression.
+- `literal`: the literal of an expression, `num.value` or `str.value`
+- `operator`: the operator of an expression, `binop.op` or `unop.op`
 
-One role for a literal and an operator was rejected, because an
-operator's value is a string too, so a text's literal could then be told
-from an operator only by the block's type (The registry). For example:
-`"Fizz"` and the `+` of `a + b` both hold a string.
+One role for a literal and an operator was rejected, because an operator's
+value is a string too. Only the block's type could then tell a text's
+literal from an operator (The registry). For example: `"Fizz"` and the `+`
+of `a + b` are both strings.
 
-No statement has a `literal` slot, because a statement's literal would be
-a comment, and a caption takes the place of comments (`editor.md`,
-Captions).
+No slot of a statement has one of these roles:
 
-No statement has an `operator` slot, because the block editor edits an
-operator only inside a value line's text (`editor.md`, Value line).
+- `literal`: a statement's literal would be a comment, and captions
+  replace comments (`editor.md`, Captions).
+- `operator`: the block editor edits an operator only inside a value
+  line's text (`editor.md`, Value line).
+- `name`: a statement names a variable in a `target` slot, as Python's
+  assignment and `for` do. An empty `name` slot would be an empty slot
+  without a node id.
 
-`optional` marks an `expr` slot that may hold no expression, such as the
-value of `return` (`editor.md`, Block editor).
+`optional` marks an `expr` slot that may be left without an expression,
+such as the value of `return` (`editor.md`, Block editor). Every other
+`expr` slot, and every `target` slot, always has an expression.
 
-Every other `expr` slot, and every `target` slot, always holds an
-expression.
+`hint` is the word shown in place of a slot without text (Notation,
+Drawing). These slots declare one, and no other slot does:
 
-Every `expr`, `target`, and `exprs` slot of a statement, and the `obj`
-slot of a method that declares `statement` (Methods), declares `hint`,
-the word written in place of the slot while it holds no text. No other
-slot of an expression declares one (Notation, Drawing).
+- every `expr`, `target`, and `exprs` slot of a statement
+- the `obj` slot of a method that declares `statement` (Methods)
 
-`kind` marks the `obj` slot of a method that declares `statement` with
-the kind that the method is `on`, such as `list`, and its `hint` is the
-same word. The slot is a receiver, whose value line offers the variables
-that can take the method (`editor.md`, Value list, Receivers).
+`kind` marks the `obj` slot of a method that declares `statement`. It is
+the kind that the method is `on`, such as `list`, and the slot's `hint` is
+the same word. The slot is a receiver, and its value line offers the
+variables that can take the method (`editor.md`, Value list, Receivers).
 
-No statement has a `name` slot, because a statement names a variable in a
-`target` slot, as Python's assignment and `for` do. A `name` slot of a
-statement would be a second form of an empty slot, one with no node id.
+`binds` marks a `target` slot that declares a variable (`language.md`,
+Scope, Visibility).
 
-A binding `target` slot names in `stores` the expression slot whose value
-it stores. For example: `assign`'s `target` stores `value`. A loop's
-binding slot has no `stores`, because each pass gives it one of the
-loop's values, whose kind `language.md`, Kinds, states.
+`stores` names the slot whose value a `target` slot stores
+(`language.md`, Kinds):
 
-Each of `swap`'s two `target` slots names the other in `stores`, and
-neither binds, because each target stores the value that the other held,
-and a variable's kind comes from every value that the program puts into
-it (`language.md`, Kinds).
+- `assign`'s `target` stores `value`.
+- Each of `swap`'s two `target` slots stores the value of the other.
+- A loop's `target` slot has no `stores`, because each pass gives it one
+  of the loop's values.
 
-A binding `target` slot that declares `names` holds a variable that the
-application names from its block definition's `names()` (`language.md`,
-Edits, Loop variables).
+`names` marks a `target` slot whose variable the application names
+(`language.md`, Edits, Loop variables). The names come from the block
+definition's `names()`. `each` gives these names:
 
-`each` names its variable from `i`, `j`, `k`, and the letters after `k`
-when its values are a `range(...)` call, and from `x`, `y`, `z`, and
-the letters before `x` otherwise. One list of names for every loop was rejected, because `i`
-reads as a position, and a learner who takes a list's value for its
-position writes `nums[i]` where `i` already holds the item.
+- when its values are a `range(...)` call: `i`, `j`, `k`, and then the
+  letters after `k`
+- otherwise: `x`, `y`, `z`, and then the letters before `x`, from `w` back
+  to `a`
+
+One list of names for every loop was rejected, because `i` reads as a
+position. A learner who takes a list's value for its position writes
+`nums[i]`, although `i` is already the item.
 
 `iterated` marks the `expr` slot whose values a loop takes one at a time:
 `each`'s `values`.
 
 `wrapped` marks the `expr` slot whose expression the statement shows as
-itself, with that expression's lines, label, and help (Methods):
-`expr`'s `expr`.
+itself (Methods): `expr`'s `expr`.
 
-An `exprs` slot with no item is no empty slot. A list that must hold an
-item was rejected, because a builtin's parameters already say how many
-arguments it takes (Parameters), and `abs()` would fail twice.
+An `exprs` slot with no item isn't an empty slot. Requiring an item was
+rejected, because a builtin's parameters already say how many arguments it
+takes (Parameters). `abs()` would then have two errors.
 
 ### Parameters
 
-A builtin or a method takes at least as many arguments as it has
-parameters not marked `optional`, and at most as many as it has
-parameters. `E_ARITY` gives as `expected`:
+The parameters of a builtin or a method say how many arguments it takes:
 
-- the number of parameters not marked `optional`, when a call passes too
-  few arguments
-- the number of parameters, when a call passes too many
+- at least the number of parameters not marked `optional`
+- at most the number of parameters
 
-A builtin's or a method's `create()` gives it one empty argument per
-parameter not marked `optional`, and a method's `create()` gives it an
-empty `obj`.
+When a call passes too few or too many, the `expected` of `E_ARITY` is the
+limit that the call breaks.
 
-An optional parameter is marked by `optional`, not in its name, because
-wherever code looks a parameter up by the name that its notation writes,
-it would have to strip a mark such as `n?`.
+The `create()` of a builtin or a method makes one empty argument for each
+parameter not marked `optional`. A method's `create()` also makes an empty
+`obj`.
+
+`optional` marks an optional parameter. Its name has no mark, such as the
+`?` of `n?`. Code looks a parameter up by the name that its notation
+writes, and would have to strip the mark each time.
 
 ### The registry
 
-`src/blocks/registry.ts` registers every block definition, and it is the
-only registry. Every other module reaches a block definition through it.
+`src/blocks/registry.ts` is the only registry, and it registers every
+block definition. Every other module reaches a block definition through
+it.
 
 No module other than a block definition's file and the registry's
 `registryKey` branches on a block's `type`, a builtin name, or a method
 name. Traversal, validation, the block menu, the value list, and the chart
-read a block definition's `slots`, `entries`, and flags instead.
+read the block definition's `slots`, `entries`, and flags instead.
 
 ## Catalog keys
 
-Each block definition has these keys in `en.json`, and `ja.json`
-provides the same keys:
+Each block definition has these keys in `en.json`:
 
 - `block.<key>.label`: the block definition's name in the block menu and
   the value list
 - `block.<key>.help`: its help
-- `block.<key>.slot.<slot>`: the name of each slot of a statement, and
-  of each slot and parameter of a method that declares `statement`, that
-  the editor shows as a field, which labels the field for assistive
-  technology (`editor.md`, Block editor). For example,
-  `block.assign.slot.target` is `variable`, and `block.assign.slot.value`
-  is `value`.
+- `block.<key>.slot.<slot>`: the name of a field in the block editor's
+  lines, for assistive technology (`editor.md`, Block editor). Such a
+  field edits a slot of a statement, or a slot or parameter of a method
+  that declares `statement`. For example, `block.assign.slot.target` is
+  `variable`, and `block.assign.slot.value` is `value`.
 - `block.<key>.<name>.label` and `block.<key>.<name>.help`: the label and
   the help of a value list entry with a `name`, or of an entry of the
   block definition's `menu`
 
-The `draft` block definition has its label and help, although neither
-the block menu nor the value list offers it.
+The `draft` block definition has a label and a help, although neither the
+block menu nor the value list offers it.
 
-The explanation line writes an entry's keys from `typed` (`editor.md`,
-Explanation line). No help names its entry's keys, because a help that
-named them would repeat the entry's `typed` in every locale.
+No help names its entry's keys. The explanation line writes them from
+`typed` (`editor.md`, Explanation line), and a help would repeat them in
+every locale.
 
-A block's notation isn't a catalog key. It is the block definition's
-`notation()`, the same in every locale (Notation).
+A block's notation isn't a catalog key, because it is the same in every
+locale (Notation).
 
 ## Statements
 
-The statement block definitions. The hints column gives the `hint` of
-each `expr`, `target`, and `exprs` slot, in the order of the slots
-(Notation, Drawing). The Python column is the exact emitted text, and
-`<x>` stands for an emitted slot.
+This section lists the statement block definitions. The hints column gives
+the `hint` of each `expr`, `target`, and `exprs` slot, in the order of the
+slots (Notation, Drawing). The Python column gives the exact emitted text.
+In it, `<x>` is the emitted text of a slot, or of one item of a slot.
 
 | key        | category   | slots                  | hints                       | notation                                       | Python                                                                                   |
 | ---------- | ---------- | ---------------------- | --------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -226,15 +222,14 @@ each `expr`, `target`, and `exprs` slot, in the order of the slots
 | `expr`     |            | expr                   | `call`                      | `{expr}`                                       | `<expr>`                                                                                 |
 | `swap`     | variables  | a, b                   | `first`, `second`           | `{a} ↔ {b}`                                    | `<a>, <b> = <b>, <a>`                                                                    |
 
-`if` writes its `else` region as `elif` where `emitter.md`, Block
-definitions, says, and as `else:` otherwise.
+`emitter.md`, Block definitions, says when `if` writes its `else` region
+as `elif`.
 
-`swap` is in `variables` beside `assign`, rather than in `lists`,
-because it exchanges the values of two places, variables as well as
-items, as an assignment stores a value into one.
+`swap` is in `variables` beside `assign`, not in `lists`, because it
+exchanges the values of variables as well as of items.
 
-`expr` has no category, because the block menu lists it only as the
-method statements and the calls that it wraps (Methods).
+`expr` has no category, because the block menu lists it only as the method
+statements and the calls that it wraps (Methods).
 
 The block menu labels each statement by what it does:
 
@@ -250,46 +245,53 @@ The block menu labels each statement by what it does:
 | `continue` | Skip to the next pass                |
 | `return`   | Return a value from the function     |
 
-A label says what the step does, in the words that the problems, the
-chart, and the narration use, because the menu's row already writes the
-step's keyword beside it (`editor.md`, Block menu). A label that names
-the keyword, such as `If` or `Break`, was rejected, because it repeats
-the row's form and tells a learner nothing the form doesn't. `Assign`
-was rejected, because no text that a learner reads says assign, while
-the problems say store.
+A label says what the step does, in the words of the problems, the chart,
+and the narration. The menu's row already writes the step's keyword beside
+it (`editor.md`, Block menu). These labels were rejected:
 
-A statement's help uses the words of its label and of the chart: the
-help of `assign` says that it stores a value, the help of `if` names the
-`Yes` side and the `No` side, as the chart labels a diamond's exits
-(`chart.md`, Shapes), and the help of `continue` names the next pass, as
-the narration counts passes (`run.md`, Narration).
+- one that names the keyword, such as `If` or `Break`, because it repeats
+  the row's form and tells the learner nothing more
+- `Assign`, because no text that a learner reads says assign, and the
+  problems say store
 
-`each` is the loop over values, as Python's `for`. Its `menu` offers it
-as two entries:
+A statement's help uses the words of its label and of the chart:
+
+- The help of `assign` says that it stores a value.
+- The help of `if` names the `Yes` side and the `No` side, as the chart
+  labels a diamond's exits (`chart.md`, Shapes).
+- The help of `continue` names the next pass, as the narration counts
+  passes (`run.md`, Narration).
+
+`each` is the loop over values, as Python's `for` is. Its `menu` gives the
+block menu two entries:
 
 | name    | label                             | creates                   |
 | ------- | --------------------------------- | ------------------------- |
 | `count` | Repeat for each number in a range | `for i in range()`        |
-| `list`  | Repeat for each item of a list    | `for x in values`, its values an empty slot |
+| `list`  | Repeat for each item of a list    | `for x in values`, where `values` is an empty slot |
 
-`create()` gives the block of `count`. The values of `count` are a
-`range` call with no argument, as a choice of `range` in the value list
-writes it (`editor.md`, Value list, Choosing), because a call inside a
-field's value holds no draft (`language.md`, Expressions, Drafts).
+`create()` makes the block of `count`. Its `range` call has no argument,
+as the value list writes a choice of `range` (`editor.md`, Value list,
+Choosing). An empty argument would be a draft, and a call inside a field's
+value contains none (`language.md`, Expressions, Drafts).
 
-Two loop block definitions, one that counts and one over a list, were
-rejected, because Python has one `for`, and a counting loop of its own,
-as JavaScript's `for`, would be emitted as a `while`. One menu entry was
-rejected, because a learner who wants to count from 1 to `n` wouldn't
-think to write `range` into a loop over values.
+These were rejected:
 
-An assignment is made from its target and its value by
-`createAssignment()` in `assign.ts`, whether an edit, a copy of a
-program, or the `create()` of `assign` makes it.
+- Two loop block definitions, one that counts and one over a list, because
+  Python has one `for`. A counting loop of its own, as JavaScript's `for`
+  is, would be emitted as a `while`.
+- One menu entry, because a learner who wants to count from 1 to `n`
+  wouldn't think of writing `range` in a loop over values.
+
+`createAssignment()` in `assign.ts` makes every assignment from its target
+and its value. Edits, copies of a program, and the `create()` of `assign`
+all use it.
 
 ## Expressions
 
-The expression block definitions:
+This section lists the expression block definitions. Builtins and methods
+have sections of their own, and `draft` has no notation of its own
+(`language.md`, Expressions, Drafts).
 
 | key         | slots           | notation                                                            | Python                 |
 | ----------- | --------------- | ------------------------------------------------------------------- | ---------------------- |
@@ -308,28 +310,26 @@ The expression block definitions:
 | `new`       | cls, args       | `{cls}({args})`                                                     | `<Cls>(<args>)`        |
 | `call`      | fn, args        | `{fn}({args})`                                                      | `<fn>(<args>)`         |
 
-A variable is made from its name by `createVariable()` in `var.ts`,
-whether the parser, an edit, or a copy of a program makes it. Writing the
-variable in each of those places was rejected, because a check of a
-variable's name would then have to be made in each place.
+`createVariable()` in `var.ts` makes every variable from its name. The
+parser, edits, and copies of a program all use it. Writing the variable in
+each of those places was rejected, because each place would then need its
+own check of the name.
 
 `createVariable()` refuses only `""`, the name that `migrate()` rejects
-(`language.md`, Data, Faults that `migrate()` rejects). `validate()`
-reports any other name that a statement declares and that breaks
-`language.md`, Identifiers, as `E_BAD_NAME`. Refusing such a name in
-`createVariable()` was rejected, because `hoistAssign` makes a variable
-of a name that the program already assigns, such as `myTotal`, and the
-fix would then fail.
+(`language.md`, Data, Faults that `migrate()` rejects). When a statement
+declares another name that breaks `language.md`, Identifiers, `validate()`
+reports `E_BAD_NAME`. Refusing such a name in `createVariable()` was
+rejected. `hoistAssign` makes a variable of a name that the program
+already assigns, such as `myTotal`, and the fix would then fail.
 
-The `create()` of `var` gives a variable whose name holds `""`, and
-nothing calls it. It stays because every block definition declares
-`create()` (The block definition). Making `create()` optional was
-rejected, because the block menu and the value list would then have to
-show that each block definition they make declares one.
+The `create()` of `var` makes a variable with the name `""`, and nothing
+calls it. It exists because every block definition declares `create()`
+(The block definition). An optional `create()` was rejected, because the
+block menu and the value list would then have to check that it is there.
 
 ## Builtin calls (`key = "call:<name>"`)
 
-The builtins, each an expression:
+A builtin is an expression that calls one of these functions of Python:
 
 | name                         | args | notation                                           | Python                                 |
 | ---------------------------- | ---- | -------------------------------------------------- | -------------------------------------- |
@@ -341,19 +341,18 @@ The builtins, each an expression:
 | `randint`                    | a, b | `random.randint({a}, {b})`                         | `random.randint(<a>, <b>)`             |
 | `range`                      | a, b?, c? | `range({a})` / `range({a}, {b})` / `range({a}, {b}, {c})` | `range(<args>)` in an `iterated` slot, else `list(range(<args>))` |
 
-A builtin is named as Python names it. A name of its own, such as
-`absolute` for `abs`, was rejected, because the chart writes the Python
-name. A function could then take the Python name and be drawn as the
-builtin. The name that the function couldn't take would be one the
-learner never reads.
+A builtin has the name that Python gives it. A name of its own, such as
+`random_int` for `randint`, was rejected, because the chart writes the
+Python name. A function couldn't take the other name, although the learner
+never reads it.
 
 `range` takes its arguments as Python's `range` does: `range(stop)`,
 `range(start, stop)`, and `range(start, stop, step)` (`language.md`,
-Semantics, Ranges). Its parameters are named `a`, `b`, and `c`, because
-the first argument is the stop when it is the only one and the start
-otherwise, so no one name fits it. A loop takes its values one at a
-time, so the emitter writes `range` there as Python's own, and anywhere
-else as the list that the run holds (`emitter.md`, Block definitions).
+Semantics, Ranges). Its parameters are named `a`, `b`, and `c`, because no
+single name fits the first argument. It is the stop when it is the only
+argument, and the start otherwise.
+
+`emitter.md`, Block definitions, says why `range` has two forms in Python.
 
 Python calls a builtin of a module, such as `randint` of `random`, as
 `<module>.<name>`. The parser accepts that spelling as the builtin's
@@ -361,7 +360,7 @@ alias, and the emitter adds `import <module>` (`emitter.md`).
 
 ## Methods (`key = "method:<name>"`)
 
-The methods:
+A method is an expression that calls a method of a list or a dict:
 
 | name     | on   | category | used as    | args            | notation                                      | Python                                         |
 | -------- | ---- | -------- | ---------- | --------------- | --------------------------------------------- | ---------------------------------------------- |
@@ -373,19 +372,17 @@ The methods:
 | `get`    | dict |          | expr       | k, default      | `{obj}.get({k}, {default})`                   | `<obj>.get(<k>, <default>)`                    |
 | `keys`   | dict |          | expr       |                 | `{obj}.keys()`                                | `list(<obj>.keys())`                           |
 
-Every method block definition has `shape: "expr"`, and its receiver is
-the `method` expression's `obj` slot, which binds as an atom (Notation,
-The form of an expression), as `index`'s `list` does.
+Every method block definition has `shape: "expr"`. Its receiver is the
+`method` expression's `obj` slot. The receiver binds as an atom, as
+`index`'s `list` does (Notation, The form of an expression).
 
-A method used as `stmt` (`append`, `insert`, `pop`, `sort`) declares
-`statement: true` and a category. The block menu lists such a block
-definition among the statements of its category, and its entry inserts
-an `expr` statement
-that wraps the block that `create()` gives, as an entry of a program's
-function inserts an `expr` statement that wraps the call (`editor.md`,
-Block menu). Giving a method statement `shape: "stmt"` was rejected,
-because every reader of `shape`, such as the chart's notation and
-`migrate()`, would then take the method expression for a statement.
+A method used as `stmt` declares `statement: true` and a category. The
+block menu lists it among the statements of its category (`editor.md`,
+Block menu). Its entry inserts an `expr` statement that wraps the block
+from `create()`, as the entry of a program's function wraps a call. Giving
+a method statement `shape: "stmt"` was rejected. Every reader of `shape`,
+such as the chart's notation and `migrate()`, would then take the method
+expression for a statement.
 
 The block menu labels the method statements by what each does to the
 list:
@@ -397,47 +394,49 @@ list:
 | `pop`    | Remove an item            |
 | `sort`   | Sort a list               |
 
-The two ways to add share the verb `Add` and differ by where the item
-goes, because a learner chooses a step by what it does to the list.
-Naming one `Insert`, after its method, was rejected, because the row
-already writes the method before the label (`editor.md`, Block menu).
+The labels of `append` and `insert` share the verb `Add`, because a
+learner chooses a step by what it does to the list. The label `Insert` was
+rejected, because the row already writes the method before the label
+(`editor.md`, Block menu).
 
-`pop` is also an expression, which the value list offers after a list as
-its entry `take` (Value list entries), because taking out an item to use
-it gives a value. One block definition serves both, because they are
-one method of Python.
+`pop` is also an expression, because taking out an item to use it gives a
+value. The value list offers it after a list as its entry `take` (Value
+list entries). One block definition serves both uses, because Python has
+one method for them.
 
-The `expr` block definition's `expr` slot declares `wrapped` (Slots).
+A statement with a `wrapped` slot shows the lines of the expression in the
+slot (Slots), when both of these are true:
 
-A statement shows the lines of the block definition of the expression in
-its `wrapped` slot when that block definition declares `lines` (Editor
-lines) and the expression passes a number of arguments that its
-parameters take (Parameters), and its own line otherwise. The number
-must fit, because each field of a method's line edits the argument at
-its parameter's place, so with any other number an argument would have
-no field, or a parameter that isn't optional would have no argument. For
-example: a call of a function reads `greet(name)`, an `insert` reads
-`list.insert(position, value)`, and `nums.insert(5)` typed into a call's
-line keeps that line.
+- The expression's block definition declares `lines` (Editor lines).
+- The expression passes a number of arguments that its parameters allow
+  (Parameters).
 
-A call is an expression whose block definition declares `callee`. While
-a `wrapped` slot holds a call, the statement shows the label and the
-help of the call's block definition. It shows them in the block editor
-and in the names of its fields (`editor.md`, Block editor). The label of
-the `expr` block definition names no block that a learner chose, because
-the block menu doesn't list it. While the slot holds anything else, such
-as a draft, the statement shows its own label and help. For example: an
-`append` is named `Add an item at the end`, and an `expr` statement
-whose call was cleared is named `Call`.
+Otherwise the statement shows its own line. The number must fit, because
+each field of a method's line edits the argument at its parameter's place.
+With another number, an argument would have no field, or a required
+parameter would have no argument. For example:
+
+- A call of a function shows `greet(name)`, on the statement's own line.
+- An `insert` shows `list.insert(position, value)`.
+- `nums.insert(5)`, typed into a call's line, keeps that line.
+
+A call is an expression whose block definition declares `callee`. While a
+`wrapped` slot contains a call, the statement shows the label and the help
+of the call. It shows them in the block editor and in the names of its
+fields (`editor.md`, Block editor). The learner never chose the label of
+`expr`, because the block menu doesn't list `expr`. While the slot
+contains anything else, such as a draft, the statement shows its own label
+and help. For example: an `append` is named `Add an item at the end`, and
+an `expr` statement whose call was cleared is named `Call`.
 
 ## Classes
 
-The learner edits a class in its attribute table, which lists its
-attributes in order, and adds, removes, and reorders attributes there.
-Each attribute has a name and a default that `language.md`, Semantics,
-Objects, allows.
+The learner edits a class in its attribute table. The table lists the
+attributes in order, and the learner adds, removes, and reorders them
+there. Each attribute has a name and a default (`language.md`, Semantics,
+Objects).
 
-The emitted form:
+The emitter writes a class in this form:
 
 ```python
 class Value:
@@ -451,29 +450,30 @@ class Value:
         return f"Value(data={self.data!r}, grad={self.grad!r}, prev={self.prev!r}, op={self.op!r})"
 ```
 
-A `[]` or `{}` default uses the `None` idiom, and any other default is a
-literal. `__repr__` lists the attributes in order, as `print` does
-(`language.md`, Semantics, Calls).
+A `[]` or `{}` default is written as `None`, and `__init__` makes the new
+list or dict. Any other default is a literal. `__repr__` lists the
+attributes in order, as `print` does (`language.md`, Semantics, Calls).
 
 ## Notation
 
-The chart, the block menu, the explanation line, and the narration all
-write a block from its block definition's `notation(block)`: the
-notation column of the block definition tables, with `{slot}`
-placeholders.
+The notation of a block is the text that the chart, the explanation line,
+and the narration write for it. The block menu and the block editor write
+a statement's lines instead (Editor lines). The block definition's
+`notation(block)` gives it, with `{slot}` placeholders. The notation
+column of the block definition tables shows it.
 
 A notation is the same in every locale, because the learner reads a block
-again at every step of a run, in whatever language they read.
+again at every step of a run, whatever their language.
 
-The words a
-learner needs to choose and understand a block definition come in the
-learner's language, unlike a notation (`pages.md`, Catalogs): the label,
-the help, the value list, the explanation line, and the narration.
+The words that help the learner choose and understand a block definition
+are in the learner's language (`pages.md`, Catalogs). They are the labels,
+the help texts, and the words of the value list, the explanation line, and
+the narration.
 
 ### Literals and operators
 
-`text(block, slot)` writes a `literal` or an `operator` slot, and
-defaults to the slot's string value.
+`text(block, slot)` writes a `literal` or an `operator` slot. By default,
+it writes the slot's string value.
 
 `num` writes `raw`.
 
@@ -491,82 +491,71 @@ Every expression is one of these:
 - an item, a key, or an attribute: `nums[i]`, `d["a"]`, `node.next`
 - a value
 
-No expression is written in the learner's language, so no rule of the
-chart or the editor reads a translated word. The words of a notation are
-Python's, the same in every locale: `and`, `not`, `len`, `print`.
+Except for its hints (Drawing), the words of a notation are Python's, such
+as `and`, `not`, `len`, and `print`. No rule of the chart or the editor
+therefore reads a translated word.
 
-The chart and the value line parenthesize operators as the emitter does
-(`emitter.md`).
-
-The value of a slot that declares `atom` binds as an atom, as Python
-binds the value that it takes an item from, so an operation in that slot
-is parenthesized. For example: the list of an item, as in `(a + b)[0]`.
-
-The emitter, the chart, and the value line read that one `atom`
-declaration.
+The value of a slot that declares `atom` binds as an atom, so an operation
+there has parentheses, as in Python. For example: the list of an item, as
+in `(a + b)[0]`.
 
 Each `expr` slot of a block definition with a precedence declares `side`,
-the side of its operator it stands on. Taking the first slot as the left
-side was rejected, because a prefix operator's only slot stands on its
+the side of its operator that the slot is on. Taking the first slot as the
+left side was rejected, because a prefix operator's only slot is on its
 right. For example: `not`'s `operand` is on the right, so `not (not x)`
 keeps its parentheses.
 
-The emitter, the chart, and the value line read that one `side`
-declaration to parenthesize as `emitter.md`, Parentheses, says.
+The emitter, the chart, and the value line all read `atom` and `side`, and
+write parentheses as `emitter.md`, Parentheses, says.
 
-A block definition declares its `expr`, `exprs`, and `target` slots in
-the order its notation shows them, so the slot that the editor takes as
-an expression's first (`editor.md`, Value list, Choosing) is the one the
-learner reads first. A function that reads those slots in the notation's
-order was rejected, because the first slot would then follow a second
-rule beside the declared order, and each reader of the first slot would
-have to choose between them.
+A block definition declares its `expr`, `exprs`, and `target` slots in the
+order in which its notation shows them. The slot that the editor takes as
+an expression's first is therefore the one the learner reads first
+(`editor.md`, Value list, Choosing). A function that reads the slots in
+the notation's order was rejected. Each reader of the first slot would
+then have to choose between the declared order and that function.
 
 ### Symbols
 
 Comparison and arithmetic are written with Python's symbols, such as
 `==`, `!=`, `<=`, `*`, and `/`. These were rejected:
 
-- the symbols of school, such as `=`, `≠`, `≤`, `×`, and `÷`, because
-  the learner would read one symbol and type another
-- an operation written in words, such as
-  `(remainder of i divided by 15) == 0`, because it needs parentheses
-  of its own, carries one language's word order into every
-  translation, and is a second notation that the learner gives up for
-  Python
+- The symbols of school, such as `=`, `≠`, `≤`, `×`, and `÷`, because the
+  learner would read one symbol and type another.
+- An operation in words, such as `(remainder of i divided by 15) == 0`. It
+  needs parentheses of its own, and it carries one language's word order
+  into every translation. The learner would also have to give it up for
+  Python later.
 
-A variable gets a value with `←`, the first time and every time after,
-because no adult reads the arrow as an equation, as a learner reads
-Python's `=`. For example: `total ← 0`. A first assignment has no
-form of its own, because Python has none, and a separate `create` form
-would draw one statement two ways.
+A variable gets a value with `←`, because a learner can read Python's `=`
+as an equation. For example: `total ← 0`. A first assignment is written
+the same way, because Python has no other form for it. A separate `create`
+form would draw one statement in two ways.
 
-A swap joins the two places it exchanges with `↔`, as an assignment
-gives a variable its value with `←`. These were rejected:
+A swap joins its two places with `↔`, as an assignment uses `←`. For
+example: `nums[j] ↔ nums[j + 1]`. These were rejected:
 
-- a call, such as `swap(nums[j], nums[j + 1])`, because Python has no
-  `swap` function, so the learner would look in Python for a call that
-  isn't there
+- A call, such as `swap(nums[j], nums[j + 1])`, because Python has no
+  `swap` function. The learner would look in Python for a call that isn't
+  there.
 - Python's exchange, such as
   `nums[j], nums[j + 1] ← nums[j + 1], nums[j]`, because it writes each
-  place twice, and the learner would have to check that both sides name
-  the same two places
-
-For example: `nums[j] ↔ nums[j + 1]`.
+  place twice. The learner would have to check that both sides name the
+  same two places.
 
 ### Calls and statements
 
 A builtin and a method are written as calls, named as Python names them.
 
-A builtin of a module is written with its module, as Python calls it.
-Writing it without its module, as `randint`, was rejected, because a
+A builtin of a module is written with its module, as Python calls it. For
+example: `random.randint`. Writing `randint` alone was rejected, because a
 value line and the `Python` tab write the module. The learner would then
-read one call in two forms. For example: `random.randint`.
+read one call in two forms.
 
 `print`, `return`, `break`, and `continue` are written as Python writes
 them.
 
-The `Python` tab writes Python (`emitter.md`), where `←` becomes `=`.
+In the `Python` tab, `←` becomes `=` (`emitter.md`).
 
 ### Drawing
 
@@ -574,15 +563,8 @@ The items of an `exprs` slot, a call's arguments, and a function's
 parameters are separated by `, `, as Python separates them, in every
 locale.
 
-On the chart and in the editor, a variable is written as a bold word in
-the variable color, never in a box, because a box would cut the block into
-pieces.
-
-A slot still to fill is written as its hint rather than as `…`, because
-a hint says what goes there, while `…` says only that something is
-missing.
-
-A hint is gray and never bold, so it never reads as a variable.
+A slot still to fill is written as its hint, not as `…`. A hint says what
+goes there, and `…` says only that something is missing.
 
 A slot's hint is:
 
@@ -592,30 +574,30 @@ A slot's hint is:
   of a method that declares `statement`: the parameter's name
 - for any other slot of an expression: `value`
 
-For example: an assignment whose value is an empty slot is drawn
-`total ← value`, an `insert` just inserted is drawn
-`list.insert(position, value)`, and the explanation line writes
-`dp[value]`, not `dp[position]`.
+For example:
 
-An expression's slot is written as `value` rather than as a name of its
-own, because the operation's name stands beside it wherever it is
-written and says what the value is for. For example: the explanation
-line writes `Item at a position` beside `dp[value]` (`editor.md`,
-Explanation line).
+- An assignment whose value is an empty slot is drawn `total ← value`.
+- A new `insert` is drawn `list.insert(position, value)`.
+- The explanation line writes `dp[value]`, not `dp[position]`.
+
+The hint of an expression's slot is `value`, not a word of its own. The
+operation's name beside it already says what the value is for. For
+example: the explanation line writes `Item at a position` beside
+`dp[value]` (`editor.md`, Explanation line).
 
 A hint is a word of the notation, so it is the same in every locale
 (Notation). A hint in the learner's language was rejected, because a
 chart node would then hold that language beside the notation, in two
 typefaces (`pages.md`, Typefaces).
 
-A block is drawn as its notation writes it, with no capital letter
+A block is drawn exactly as its notation writes it, with no capital letter
 added.
 
 ## Flow
 
 A block definition's `flow` states its part of the flow graph
 (`language.md`, Flow graph): its chart nodes, the edges between them,
-and the regions it holds. The chart draws that part (`chart.md`,
+and its regions. The chart draws that part (`chart.md`,
 Shapes), and the runner walks it (`interpreter.md`, Runner). A statement
 block definition without `flow` is one box, whose visit runs its `run`.
 
@@ -635,37 +617,37 @@ block definition without `flow` is one box, whose visit runs its `run`.
   box whose edge leads where control goes: out of the innermost loop
   around it, into that loop's next pass, or to `End`.
 
-`if`, `while`, `each`, `break`, and `continue` declare no `run`, and
-the runner, not the block, chooses the next chart node from the edges. `return`'s `run`
-evaluates its value and gives it as its routine's value. A `run` that
-controls its own passes beside a declaration of the chart was rejected,
-because the two would describe one block's control flow twice, and the
-chart could draw a chart node that the run never visits.
+`if`, `while`, `each`, `break`, and `continue` declare no `run`. The
+runner, not the block, chooses the next chart node from the edges. The
+`run` of `return` evaluates its value and gives it as the routine's value.
+
+A `run` that controls its own passes, beside a declaration of the chart,
+was rejected. The two would describe one block's control flow twice, and
+the chart could draw a chart node that the run never visits.
 
 A block definition whose `flow` is `loop` or `each` is a loop: its
 `body` is a loop body (`requires`; `E_BREAK_OUTSIDE`).
 
-The check and the take of `each` write these texts, as notation with
-`{slot}` placeholders, the same in every locale (`chart.md`, Shapes,
+The check and the take of `each` have these notations (`chart.md`, Shapes,
 Loops):
 
 | check               | take             |
 | ------------------- | ---------------- |
 | `next in {values}`  | `{var} ← next`   |
 
-`next` names the value that the check takes, as Python's `next()` takes
-the next value of what a `for` loops over.
+`next` names the value that the check takes. The word comes from Python's
+`next()`, which gives a `for` its next value.
 
 The chart draws the check as it draws every diamond's condition
 (`chart.md`, Shapes, Diamonds). For example: `next in range(1, n + 1)`.
 
 ## Editor lines
 
-A statement block definition, and a method that declares `statement`,
-declares `lines`, the lines of the block editor below its caption line
-(`editor.md`, Block editor). Each line is a notation with a placeholder
-for each slot, or for each parameter of a method, that writes the step as
-Python writes it, its keyword included.
+A statement block definition declares `lines`, and so does a method that
+declares `statement`. They are the lines of the block editor below its
+caption line (`editor.md`, Block editor). Each line is a notation that
+writes the step as Python does, with its keyword. It has a placeholder for
+each slot, or for each parameter of a method.
 
 | key             | notation                            |
 | --------------- | ----------------------------------- |
@@ -685,37 +667,36 @@ Python writes it, its keyword included.
 `break` and `continue` declare no line, because they have no slot to
 fill.
 
-A line has no label, so it reads as the block menu's row that inserted
-the block, each hint now a field (`editor.md`, Block menu). A label
-before each line, such as `Assign` or `Condition`, was rejected, because
-the line's keyword or its first field already says which step it is, and
-the label repeated the menu's row in a column 4 rem wide.
+A line has no label. It reads as the block menu's row that inserted the
+block, with a field in place of each hint (`editor.md`, Block menu). A
+label before each line, such as `Assign` or `Condition`, was rejected,
+because it repeated the menu's row. The line's keyword or its first field
+already says which step it is.
 
-`each`'s line writes its variable as the text that the application
-gave it, and its values in a value line (`editor.md`, Block editor).
+Reading the lines from the block's notation was rejected. The notation of
+`if` and `while` is their condition alone, as their diamonds draw it
+(Statements), but their lines start with their keywords.
 
-Reading the lines from the block's notation was rejected, because the
-notation of `if` and `while` is their condition alone, as their diamonds
-draw it (Statements), while their lines start with their keywords.
-
-A method's line writes its receiver and each parameter as fields, and
-the method's name and its brackets as text between them, as an
-assignment's line writes `←` between its fields. So the learner fills
-only the parts and can't type over the method's name. One field for the
-whole call, which held `.append()` with the caret before it, was
-rejected, because the learner then typed the list before a dot and moved
-into the brackets by hand.
+In a method's line, the receiver and each parameter are fields. The
+method's name and its brackets are text between them, as `←` is in an
+assignment's line. The learner therefore fills only the parts and can't
+type over the method's name. One field for the whole call was rejected. It
+contained `.append()` with the caret before it, so the learner typed the
+list before a dot and moved into the brackets by hand.
 
 ## Value list entries
 
-Expression block definitions declare the entries of the value list
-(`editor.md`, Value list) in `entries`. The value list offers an entry with
-`on` after a value of those kinds, and the entry takes that value as the
-first expression it holds. The value list offers an entry without `on`
-where a value is expected. Kinds are those of `language.md`, Kinds, and
-`any` in the `on` column means every kind. Each block definition declares
-its own entries, because one block definition serves several groups:
-`binop` is `Add`, `Equals`, and `And`.
+An expression block definition declares its entries of the value list in
+`entries` (`editor.md`, Value list):
+
+- The value list offers an entry with `on` after a value of those kinds
+  (`language.md`, Kinds). The entry takes that value as its first
+  expression. In the table, `any` means every kind.
+- The value list offers an entry without `on` where a value is expected.
+
+Each block definition declares its own entries, because one block
+definition can serve several groups. For example: `binop` is `Add`,
+`Equals`, and `And`.
 
 | key               | name       | label                   | group      | on                   | typed |
 | ----------------- | ---------- | ----------------------- | ---------- | -------------------- | ----- |
@@ -759,30 +740,29 @@ its own entries, because one block definition serves several groups:
 | `call:int`        |            | As whole number         | convert    | number, text         | `int` |
 | `call:float`      |            | As decimal              | convert    | number, text         | `float` |
 
-An entry's label says what the entry does or gives, in words that a
-learner who has never programmed reads. A label that repeats the entry's
-form, such as `len`, was rejected, because the row already writes the
-form beside the label (`editor.md`, Value list). For example: `Add`,
-`Number of items`.
+An entry's label says what the entry does or gives, in words for a learner
+who has never programmed. For example: `Add`, `Number of items`. A label
+that repeats the entry's form, such as `len`, was rejected, because the
+row already writes the form beside the label (`editor.md`, Value list).
 
-`in`'s label names no kind, because its right side may be a list, a
-dict, or a text, and no other label of `compare` names a kind. `Is in a
-list` was rejected, because the entry tests a dict and a text as well.
+No label of `compare` names a kind, and neither does the label of `in`.
+`Is in a list` was rejected, because the entry tests a dict and a text as
+well.
 
-`method:pop`'s entry has a name of its own, `take`, because the block
+The entry of `method:pop` has a name of its own, `take`. The block
 definition's own label names the statement that the block menu inserts
 (Methods).
 
-`binop` entries preset `op`, and `bool` entries preset `value`. `list`'s
-`empty` presets no item, so a list with items is named by the block
-definition's own label, `List`.
+`binop` entries preset `op`, and `bool` entries preset `value`. The entry
+`empty` of `list` presets no item. The block definition's own label,
+`List`, names a list with items.
 
 No two entries name the same keys, so typed keys name one entry at
 most.
 
 The help of `and` says that it is true when both sides are. The help of
-`or` says that it is true when one side or both are, because in everyday
-English "or" often means only one.
+`or` says that it is true when one side or both are. In everyday English,
+"or" often means only one.
 
 ## Kinds
 
@@ -808,13 +788,14 @@ The expression block definitions give these kinds (`language.md`, Kinds):
 | `dict` | a dict |
 | `new` | an object |
 
-Where the table gives no kind, the expression has none, because a wrong
-kind would hide the entries that apply, while no kind lists every entry.
+The kind of a `var` is its variable's (`language.md`, Kinds).
+
+Where neither gives a kind, the expression has no kind. The value list
+then offers every entry, but a wrong kind would hide entries that apply.
 
 `index`, `key`, `attribute`, and `method:pop` have no kind, because the
-kind of an item would need a list kind that names the kind of its items,
-and a kind doesn't hold that (`language.md`, Kinds). A loop's variable
-over a list has no kind for the same reason.
+kind of a list or a dict doesn't name the kind of its items
+(`language.md`, Kinds).
 
 `call:range` declares `items: "number"`, because every value of a range
 is a whole number.
@@ -824,7 +805,7 @@ is a whole number.
 Each block definition has these tests:
 
 - one that asserts its exact notation, its exact Python text, and a
-  statement's hints, as the block definition tables give them
+  statement's hints, as the tables of this file give them
 - one that asserts its event sequence and result
 - one per rule filed under it (`language.md`, Semantics)
 - where it can fail, one error case
