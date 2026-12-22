@@ -14,13 +14,14 @@ paths:
 
 # Tooling
 
-`scripts/check.ts`, with `scripts/lib/`, implements four parts of the
+`scripts/check.ts`, with `scripts/lib/`, implements five parts of the
 spec. Read them before you change it:
 
 - `docs/spec/challenges/challenges.md`, Checks
 - the CPython check in `docs/spec/runtime/interpreter.md`
 - the checks in `docs/spec/ui/pages.md`, Catalogs
 - the reference check in `docs/spec/README.md`, References
+- the prose check in `docs/spec/README.md`, Checked wording
 
 `scripts/issues.ts` implements the check of the issues' citations in
 `docs/spec/README.md`, Citations from outside the spec, and shares the

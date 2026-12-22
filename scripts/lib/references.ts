@@ -53,7 +53,7 @@ function fencedLineMask(lines: readonly string[]): boolean[] {
 }
 
 /** The text with each line of fenced code blanked, so it keeps its offsets and line breaks. */
-function withoutFences(text: string): string {
+export function withoutFences(text: string): string {
   const lines = text.split("\n");
   const code = fencedLineMask(lines);
   return lines.map((line, i) => (code[i] ? " ".repeat(line.length) : line)).join("\n");
@@ -81,6 +81,8 @@ export function headings(text: string): Heading[] {
 
 /** A line that starts an item of its own in Markdown: a list item, a table row, a heading, a fence. */
 const OWN_LINE = /^(?:[-*+] |\d+\. |\||#|```)/;
+/** A line that ends its item in Markdown, whatever comes after it: a heading or a table row. */
+const WHOLE_LINE = /^[ \t]*(?:#{1,6} |\|)/;
 /** A comment's next line in code: `// …` or ` * …`, not the line that ends the comment. */
 const COMMENT_LINE = /^(?:\/\/|\*(?!\/))/;
 /** What starts a line that goes on with the line before it: an indent, and `//`, `*`, or `>`. */
@@ -89,10 +91,10 @@ const CONTINUATION = /^[ \t]*(?:\/\/ ?|\* ?|> ?)?[ \t]*/;
 /**
  * The text with a line break read as one space where the next line goes on with the same text, so
  * a heading wrapped across lines matches: in Markdown prose, any line but one that starts an item
- * of its own; in code (a TypeScript file, or a fenced block), a comment's next line. The spaces
+ * of its own or comes after a heading or a table row; in code (a TypeScript file, or a fenced block), a comment's next line. The spaces
  * around the break and the `//`, `*`, or `>` that continues the line go with it.
  */
-function flatten(text: string, code: boolean): Flat {
+export function flatten(text: string, code: boolean): Flat {
   const flat: Flat = { text: "", at: [] };
   const lines = text.split("\n");
   const inCode = code ? lines.map(() => true) : fencedLineMask(lines);
@@ -101,7 +103,9 @@ function flatten(text: string, code: boolean): Flat {
   let from = 0;
   for (const [i, line] of lines.entries()) {
     const next = lines[i + 1]?.trim() ?? "";
-    const goesOn = next !== "" && (inCode[i] ? COMMENT_LINE.test(next) : !OWN_LINE.test(next));
+    const goesOn =
+      next !== "" &&
+      (inCode[i] ? COMMENT_LINE.test(next) : !OWN_LINE.test(next) && !WHOLE_LINE.test(line));
     const end = goesOn ? line.trimEnd().length : line.length;
     for (let k = from; k < end; k += 1) {
       flat.text += line[k];

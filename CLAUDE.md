@@ -7,7 +7,7 @@ learning algorithms that runs entirely in the browser (`README.md`).
 
 ```
 pnpm dev · pnpm test [path] · pnpm lint · pnpm format · pnpm build
-pnpm check [challenge.json]   # schema, interpreter, CPython 3.12+ (python3 or $PYTHON), i18n, references
+pnpm check [challenge.json]   # schema, interpreter, CPython 3.12+ (python3 or $PYTHON), i18n, references, prose
 pnpm commits <base>..<head>   # each commit's message, as CI checks a pull request
 pnpm issues [n …]             # the citations of the open issues, or of issues n
 pnpm size [base]              # the lines a branch changes since develop, without generated files
