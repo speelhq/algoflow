@@ -161,24 +161,93 @@ test("two fingers held on a chart node pinch the chart and drag no block", async
   await expect(page.getByTestId("zoom")).not.toContainText("100%");
 });
 
-test("a connector takes a tap 44 px across, and the panel's handle a touch 44 px across", async ({
-  page,
-}) => {
+test("a connector takes a tap 44 px across", async ({ page }) => {
   const connector = page.locator('[data-testid="connector"][data-place="main/main/0"]');
   const at = await centerOf(page, connector);
   // 20 px from the center of the 24 px `+` is outside it and inside 44 px.
   await page.touchscreen.tap(at.x + 20, at.y);
   await expect(page.getByTestId("block-menu")).toBeVisible();
-  await page.keyboard.press("Escape");
+});
 
-  const handle = page.getByRole("separator");
-  const box = await handle.boundingBox();
-  if (!box) throw new Error("not drawn");
-  const hit = await page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="separator"]') !== null,
-    { x: box.x + box.width / 2 + 20, y: box.y + box.height / 2 },
-  );
-  expect(hit).toBe(true);
+test("a touch beside the panel's handle drags it, and a mouse drags the line alone", async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page);
+  const panel = page.getByTestId("panel");
+  const line = page.getByRole("separator");
+  const readWidth = () => panel.evaluate((element) => element.getBoundingClientRect().width);
+  // 21 px from the line's middle on the panel's side, and on the canvas's.
+  for (const dx of [-21, 21]) {
+    const middle = await centerOf(page, line);
+    const width = await readWidth();
+    const from = { x: middle.x + dx, y: middle.y };
+    await touch(cdp, "touchStart", [from]);
+    // Upward as well, which would scroll the canvas if the browser took the touch.
+    await moveFinger(cdp, from, { x: from.x + 40, y: from.y - 80 }, 8);
+    await touch(cdp, "touchEnd", []);
+    expect(await readWidth()).toBe(width + 40);
+  }
+  for (const [dx, change] of [
+    [-10, 0],
+    [10, 0],
+    [0, 40],
+  ] as const) {
+    const middle = await centerOf(page, line);
+    const width = await readWidth();
+    await page.mouse.move(middle.x + dx, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + dx + 40, middle.y, { steps: 4 });
+    await page.mouse.up();
+    expect(await readWidth()).toBe(width + change);
+  }
+});
+
+test("a touch on a control beside the panel's handle goes to the control", async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const line = page.getByRole("separator");
+  const middle = await centerOf(page, line);
+  /**
+   * Swipes toward the left, which moves no handle, and then taps, `dx` px from the line's middle at
+   * the height of `control`, where both land on it.
+   */
+  const swipeAndTap = async (control: Locator, dx: number) => {
+    const at = { x: middle.x + dx, y: (await centerOf(page, control)).y };
+    await touch(cdp, "touchStart", [at]);
+    await moveFinger(cdp, at, { x: at.x - 30, y: at.y }, 4);
+    // The finger rests before it lifts, so no scroll glides on, which a tap would only stop.
+    await page.waitForTimeout(100);
+    await touch(cdp, "touchEnd", []);
+    expect((await centerOf(page, line)).x).toBe(middle.x);
+    await page.touchscreen.tap(at.x, at.y);
+  };
+
+  // Zoomed in, the chart is wider than the canvas, which then scrolls a chart node to the line.
+  const node = page.locator('[data-block="fzb-prfb-001"][data-part="stmt"]');
+  await page.getByRole("button", { name: "Zoom in" }).tap();
+  await node.evaluate((element, x) => {
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+    const scroller = element.closest('[data-testid="chart-scroll"]');
+    scroller?.scrollBy({ left: element.getBoundingClientRect().left - x, behavior: "instant" });
+  }, middle.x);
+  await swipeAndTap(node, 20);
+  const editor = page.getByTestId("block-editor");
+  await expect(editor).toBeVisible();
+  // Above the chart node, a tap lands on the empty canvas and closes the editor, as anywhere on it.
+  await page.touchscreen.tap(middle.x + 20, (await centerOf(page, node)).y - 45);
+  await expect(editor).toHaveCount(0);
+
+  await swipeAndTap(page.getByRole("button", { name: "Show next hint" }), -20);
+  await expect(page.getByTestId("panel")).toContainText("1 of 3 shown");
+  await page.getByTestId("tab-python").tap();
+  const code = page.getByTestId("python-line").nth(3);
+  await swipeAndTap(code, -20);
+  await expect(code).toHaveAttribute("data-selected");
+  await page.getByTestId("tab-result").tap();
+  await swipeAndTap(page.getByRole("button", { name: "Submit" }), -20);
+  await expect(page.getByTestId("case-chips")).toBeVisible();
+
+  await swipeAndTap(page.getByRole("button", { name: "Collapse the panel" }), -20);
+  await expect(page.getByRole("separator")).toHaveCount(0);
 });
 
 test("a tap on a flagged chart node shows its message and fix in the editor, with no hover card", async ({
