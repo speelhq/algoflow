@@ -620,12 +620,12 @@ block definition without `flow` is one box, whose visit runs its `run`.
   a diamond that evaluates `cond`, the regions `then` and `else`, and
   their merge.
 - `while` declares `{ loop: { cond: "cond", body: "body" } }`: a diamond
-  that evaluates `cond` at each check, the region `body`, and an edge
-  back to the diamond.
+  that evaluates `cond` at each check, the region `body`, and a back edge
+  to the loop's top.
 - `each` declares `{ each: { var: "var", values: "values", body: "body" } }`:
   a check that takes the next of the values of `values`, a take that
-  stores that value at the target of `var`, the region `body`, and an
-  edge back to the check.
+  stores that value at the target of `var`, the region `body`, and a back
+  edge to the loop's top.
 - `break` declares `{ jump: "exit" }`, `continue` declares
   `{ jump: "next" }`, and `return` declares `{ jump: "end" }`. Each is a
   box whose edge leads where control goes: out of the innermost loop
