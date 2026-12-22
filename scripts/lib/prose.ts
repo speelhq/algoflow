@@ -17,7 +17,6 @@ const SPEC = /^docs\/spec\/.*\.md$/;
 export const NOT_REWRITTEN: ReadonlySet<string> = new Set([
   "docs/spec/blocks/blocks.md",
   "docs/spec/challenges/challenges.md",
-  "docs/spec/language/language.md",
   "docs/spec/modules/modules.md",
   "docs/spec/runtime/interpreter.md",
   "docs/spec/runtime/parser.md",
