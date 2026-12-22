@@ -101,6 +101,13 @@ reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
   into pieces.
 - A hint is gray and never bold, so it never reads as a variable
   (`docs/spec/blocks/blocks.md`, Notation, Drawing).
+- The taken-path color marks the path of a run, and the selection color
+  marks the current chart node (`docs/spec/ui/run.md`, Path and marks). A
+  `Run` in one of these colors was rejected, because it would read as a
+  mark.
+- A space that set `Stop` apart from the step buttons was rejected,
+  because `Stop` acts on the run as they do (`docs/spec/ui/run.md`, Run
+  bar, Controls).
 
 ## Screens
 
