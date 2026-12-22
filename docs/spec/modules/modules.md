@@ -1,11 +1,9 @@
 # Modules
 
-A module is a named set of functions and classes that lives outside any
-program, so the learner defines a function or class once and uses it in
-many programs. This file states how a module is stored, how a program
-finds a module's functions, the Modules and Module pages, the operations
-on a module, a module's cases, where modules persist, and the built-in
-modules.
+A module is a named set of functions and classes outside any program. The
+learner defines a function or class once and uses it in many programs.
+This file states what a module contains, how a program uses it, and what
+the learner can do with it. It also defines the built-in modules.
 
 ## Schema
 
@@ -27,34 +25,32 @@ export type Case = {
 };
 ```
 
-`validate()` (`language.md`) applies to a module as it applies to a
-program with no `main`. Node ids and names are unique within a module, as
-they are within a program.
+`validate()` (`language.md`) checks a module as a program with no `main`.
+Node ids and names are unique within a module, as they are within a
+program.
 
-A module sits outside `Program` because it belongs to the learner, not to
-one program: it is defined once, edited in one place, and used by many
-programs.
+A module sits outside `Program`, because it belongs to the learner and not
+to one program.
 
-The name `Module` was chosen because it is the Python word that the
-learner meets again in `import`. `Functions` was rejected because it
-collides with the block menu's and the value list's `Your functions`,
-leaves out classes, and can't group a `heap`. `Library` was rejected
-because it names a single flat collection.
+`Module` is Python's own word, which the learner meets again in `import`.
+These names were rejected:
 
-A built-in module is a module that the application ships as
-`modules/<name>.json` (Built-in modules).
+- `Functions`, because the block menu and the value list already have
+  `Your functions`. The name also leaves out classes.
+- `Library`, because it names one flat collection.
 
-A learner module is a module that the learner creates, clones, or imports
+A built-in module comes with the application, as `modules/<name>.json`
+(Built-in modules). It is read-only.
+
+A learner module is one that the learner creates, clones, or imports
 (Operations). The module store keeps it (Storage).
 
 Module names are unique among learner modules, and unique among built-in
 modules.
 
 A learner module with a built-in module's name shadows it (`language.md`,
-Scope), so a program uses the function the learner rebuilt under its
-name, and no problem has to say which one to use.
-
-Built-in modules are read-only.
+Scope). A program then uses the function that the learner rebuilt, and no
+problem has to say which one to use.
 
 ## Resolution
 
@@ -63,19 +59,20 @@ calling one of its functions or constructing one of its classes
 (`language.md`, Scope). Nothing in `Program` names a module.
 
 `usedModules(program, modules): Module[]` is the set of modules that the
-program's calls and `new` expressions resolve to, in name order. `run`
-(`interpreter.md`, Runner), `emit` (`emitter.md`), and `judge`
-(`challenges.md`, Judging) receive it.
+program's calls and `new` expressions resolve to, in name order. These
+functions receive the set: `run` (`interpreter.md`, Runner), `emit`
+(`emitter.md`), and `judge` (`challenges.md`, Judging).
 
 ### What a module function sees
 
 A module function sees its parameters and the functions and classes of
-its own module (`language.md`, Scope). Inside a module, a name of a
-program or of another module gives `E_UNKNOWN_CALL`.
+its own module (`language.md`, Scope). Inside a module, a call of a
+program's function or of another module's function gives `E_UNKNOWN_CALL`.
+So does a `new` of a program's class or of another module's class.
 
-A module uses no other module, because imports between modules would need
-dependency order, cycle detection, and a second `from … import` layer in
-the emitted files, and no problem of the curriculum needs them.
+A module uses no other module. No problem of the curriculum needs imports
+between modules. They would need a dependency order, a check for cycles,
+and more `from … import` lines in the emitted files.
 
 ### Running a module
 
@@ -90,15 +87,14 @@ After a run, `End` shows the returned value.
 
 ## Pages
 
-Modules have two pages: the Modules page, which lists them, and the
-Module page, which shows one.
+The Modules page lists the modules, and the Module page shows one.
 
 ### Modules page
 
 The Modules page (`#/modules`) has one row per module: learner modules
-first, then built-in modules, each in name order. The page orders
-built-in modules by name, not by title, because a title differs by
-locale, so the rows would move when the language changes.
+first, then built-in modules, each in name order. Built-in modules aren't
+in the order of their titles, because the rows would move when the
+language changes.
 
 A row has the form of `pages.md`, Playground page, and shows:
 
@@ -106,26 +102,26 @@ A row has the form of `pages.md`, Playground page, and shows:
 - the number of functions and classes
 - `Built-in`, on a built-in module
 
-The page has `New module…`, which prompts for the name, and `Import…`
-(Operations). Each learner module's row has `Export` and `Delete`.
+The page has `New module…` and `Import…` (Operations). `New module…` asks
+for the name. Each learner module's row has `Export` and `Delete`.
 
 ### Module page
 
 The Module page (`#/m/<name>`) has three parts:
 
-- The top bar holds `← Modules`, the name, undo, redo, and `⋯` with Help.
-- The panel holds the tabs `Result` and `Python` (`pages.md`, Tabs).
-  `Result` has `Test` (Cases) beside its case selector.
-- The canvas holds the chart, the run bar over its top right (`run.md`,
-  Run bar), and the bar below it with the path bar (`chart.md`, Charts
-  and the path bar) and the zoom. The path bar's `▾` lists the module's
-  functions and classes, `Add function`, and `Add class`.
+- The top bar has `← Modules`, the name, undo, redo, and `⋯` with Help.
+- The panel has the tabs of a Module page (`pages.md`, Tabs). The `Result`
+  tab has `Test` (Cases) beside its case selector.
+- The canvas has the chart, and the run bar over the chart's top right
+  (`run.md`, Run bar). The bar below the chart has the path bar
+  (`chart.md`, Charts and the path bar) and the zoom. The path bar's `▾`
+  lists the module's functions and classes, `Add function`, and
+  `Add class`.
 
-`#/m/<name>/<fn>` opens the page showing that function.
+`#/m/<name>/<fn>` opens the page with that function shown.
 
-A learner module's canvas carries the band
-`Your module. Changes reach every program that uses it.` Edits persist
-under Storage, with the timing of `language.md`, Storage.
+A learner module's canvas shows the band
+`Your module. Changes reach every program that uses it.`
 
 A built-in module's charts and attribute tables are read-only. Its
 editors offer no editing, `Duplicate`, or `Delete`, and `▾` offers no
@@ -133,16 +129,17 @@ editors offer no editing, `Duplicate`, or `Delete`, and `▾` offers no
 
 ## Operations
 
-These operations move code into a module, copy a module, delete, export,
-import, and open one.
+This section states each operation on a module.
 
 ### `Move to module…`
 
 `Move to module…` (`chart.md`, Charts and the path bar; `run.md`,
-Submission) moves a function or a class, with every program function and
-class it references, into an existing or a new learner module. The
-program's calls then resolve to the module. The move is one undoable edit
-of the program, but undoing it doesn't undo the change to the module.
+Submission) moves a function or a class into an existing or a new learner
+module. Every program function and class that it references moves with it.
+The program's calls then resolve to the module.
+
+The move is one undoable edit of the program. Undoing it doesn't undo the
+change to the module.
 
 In an accepted submission, it reads `Move to module <name>` and moves into
 the challenge's `module` (`challenges.md`, Modules and definitions).
@@ -151,26 +148,25 @@ the challenge's `module` (`challenges.md`, Modules and definitions).
 
 `Clone`, on a built-in module's page, creates a learner module with the
 same name, content, and cases. The new module shadows the built-in one
-(Schema) and opens for editing. The word `Clone` was chosen over
-`Copy to my modules` because the learner meets "clone" again in
-programming.
+(Schema) and opens for editing. `Copy to my modules` was rejected as the
+label, because the learner meets the word "clone" again in programming.
 
-`Copy into this program` would copy one module function into a program,
-where it shadows the module. It was rejected because it would be a second
-way to own module code, and because it would leave a call that looks the
-same but resolves to something else.
+`Copy into this program`, which would copy one module function into a
+program, was rejected. The copy would shadow the module, so the same call
+would resolve to something else.
 
 ### `Delete`
 
 `Delete` lists the programs whose calls resolve to the module and asks for
-confirmation. Afterward, those calls give `E_UNKNOWN_CALL` (`chart.md`,
-Editing on the chart).
+confirmation. Afterward, those calls resolve to the built-in module of the
+same name (`language.md`, Scope, Resolving a call). Without one, they give
+`E_UNKNOWN_CALL` (`chart.md`, Editing on the chart).
 
 ### Export and import
 
-A module exports as `<name>.algoflow-module.json`, the Schema value. A
-program export (`language.md`, Storage) embeds the modules it uses under
-`modules`.
+A module exports as `<name>.algoflow-module.json`, which contains the
+module's JSON value (Schema). A program export (`language.md`, Storage)
+contains the modules that the program uses, under `modules`.
 
 When the learner imports a module file or a program export, the
 application:
@@ -184,11 +180,9 @@ application:
 ### `Open <name>`
 
 `Open <name>` on a module function or class (`editor.md`, Block editor;
-`run.md`, Errors) opens its Module page in the browser window named
-`algoflow-module`, so a second `Open <name>` reuses that tab. When the
-Module page finds `algoflow:handoff`, it saves its pending edits,
-discards any run (`interpreter.md`, Controls), and shows the named
-function.
+`run.md`, Errors) opens its Module page in a second browser tab. The tab's
+window name is `algoflow-module`, so the next `Open <name>` reuses the
+tab.
 
 The function's arguments come with it:
 
@@ -197,37 +191,45 @@ The function's arguments come with it:
 - In build mode: the arguments that are literals.
 - In any other case: no arguments.
 
-`Open <name>` writes them with the module and function names under the
-`localStorage` key `algoflow:handoff`. The Module page reads the key
-once, removes it, and sets the Input chart nodes' values from it
-(Resolution).
+`Open <name>` writes the arguments and the names of the module and the
+function under the `localStorage` key `algoflow:handoff`. When the Module
+page finds the key, it:
 
-Opening the function in a second browser tab leaves the program as it
-was, a paused run included, and runs the one function with that call's
-arguments, so a bug in `heap_pop` shows up sooner than in hundreds of
-steps of `dijkstra`.
+1. reads the key once and removes it
+2. saves its pending edits
+3. discards any run (`interpreter.md`, Controls)
+4. shows the named function
+5. sets the Input chart nodes' values from what it read (Resolution)
 
-Showing a module's charts and attribute tables within the program page
-was rejected because the program page would then need a second mode,
-where an edit changes a module that every program using it shares.
+The program stays as it was in the first tab, a paused run included. In
+the second tab, the learner can run the one function with that call's
+arguments. A bug in `heap_pop` therefore shows up sooner than in hundreds
+of steps of `dijkstra`.
 
-The second window is a tab, because two tiled windows would each be
-narrower than 1024 px (`scope.md`, Product).
+Showing a module's charts and attribute tables within the program page was
+rejected, because that page would need a second mode. In that mode, an
+edit would change a module that other programs use.
+
+The Module page opens in a tab, because two windows side by side would
+each be narrower than 1024 px (`scope.md`, Product).
 
 ## Cases
 
 A module change reaches every program, so a module needs tests of its
-own. A case is a saved run, so no case is written from an empty start.
+own. A case is a saved run, so the learner never writes a case from
+scratch.
 
-After a run of a function, `Save as case` in the `Result` tab adds a case
-that holds that run's arguments, its returned value, and the arguments
-after the run. The learner can delete a case.
+After a run of a function, `Save as case` in the `Result` tab adds a case.
+The case stores the run's arguments, its returned value, and the
+arguments after the run. The learner can delete a case.
 
-Recording cases from an accepted submission was rejected because no rule
-selects suitable calls: the first `heap_push` of a test pushes onto an
-empty heap, and a recursion makes thousands of calls. The cases would
-also record the learner's own behavior as correct, and the learner would
-never judge a result.
+Recording cases from an accepted submission was rejected, for these
+reasons:
+
+- No rule selects suitable calls. The first `heap_push` of a test pushes
+  onto an empty heap, and a recursion makes thousands of calls.
+- The cases would record the results of the learner's own function as
+  correct, and the learner would never judge those results.
 
 `Test` runs every case of the module, each on its own runner
 (`interpreter.md`, Modules). The `Result` tab then shows `k of n passed`
@@ -240,30 +242,28 @@ selected. For the selected case, it shows:
   Judging)
 - `Watch this case`, with a play icon
 
-When `Move to module…` places a function into a learner module that has a
-built-in module's name, and the learner module holds no cases for a
-function of that name while the built-in module does, `Move to module…`
-copies those cases into the learner module, because the author's cases,
-which both engines check, find what the problem's tests don't.
+`Move to module…` can place a function in a learner module that has a
+built-in module's name. It then copies the built-in module's cases for the
+function of that name, unless the learner module already has some. Those
+cases test what the problem's own tests don't.
 
 ## Storage
 
-One store is the only reader and writer of learner modules. It exposes
-`list()`, `get(name)`, `put(module)`, and `remove(name)`, and nothing
-else accesses `algoflow:modules`. One store lets the storage change
-without changing its callers.
+One store is the only reader and writer of learner modules. It has
+`list()`, `get(name)`, `put(module)`, and `remove(name)`.
 
 The store persists learner modules under the `localStorage` key
-`algoflow:modules`, as `Record<Name, Module>`, 500 ms after the last
-edit.
+`algoflow:modules`, as `Record<Name, Module>`. It saves an edit at the
+times that the application saves a program's edit (`language.md`,
+Storage).
 
 The store reads `algoflow:modules` again on the window's `storage` event,
 so an edit in one browser tab reaches the others. The application then
 validates open programs again.
 
-A run in progress keeps the modules it began with
-(`interpreter.md`, Runner), so its replays stay deterministic. The next
-Run uses the changed modules, with no stop and no message.
+A run in progress keeps the modules that it began with (`interpreter.md`,
+Runner), so its replays stay deterministic. A changed module neither stops
+the run nor shows a message, and the next Run uses it.
 
 ## Built-in modules
 
@@ -278,8 +278,8 @@ The build bundles `modules/<name>.json` files as it bundles challenges
 4. running every case in the interpreter and in CPython, and comparing
    the results by the judge's equality
 
-A challenge `solution` may use built-in modules (`scope.md`, Curriculum).
-It uses no learner module.
+A challenge's `solution` may use built-in modules (`scope.md`,
+Curriculum), and uses no learner module.
 
 ### `heap`
 
@@ -290,13 +290,13 @@ functions:
 - `heap_pop(heap)` removes the root, moves the last item to the root,
   sifts it down, and returns the root.
 
-Both compare items with `<`, and compare an item that is a list by its
-item 0. `heap_pop` on an empty list raises `E_POP_EMPTY` from the list
-method it calls.
+Both compare items with `<`. When an item is a list, they compare its
+item 0.
+`heap_pop` on an empty list raises `E_POP_EMPTY`, from the list method that
+it calls.
 
-The names carry the prefix, as `heapq.heappush` does, because `pop` alone
-would sit beside the list method `pop` in the block menu. For example,
-the menu would show `pop(h)` beside `h.pop()`.
+The names have a prefix, as `heapq.heappush` does, because a list already
+has a method `pop`.
 
 ## Verification
 
