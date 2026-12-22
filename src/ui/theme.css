@@ -159,9 +159,13 @@
 }
 
 /* Keeps each space of a text where a value is written on one line (`pages.md`, Values on one
-   line), and leaves the element's wrapping as it is. Inside a generated primitive, set it on an
-   element of its own around the text, because the primitive's `whitespace-nowrap` collapses
-   spaces too, and a child's own value overrides the one it inherits. */
+   line), and leaves the element's wrapping as it is. It is half of one rule: a text whose line
+   never wraps keeps its spaces through `whitespace-pre`, which every browser applies, SVG text
+   included: a chart node, the drag ghost, a value line, a row of `Variables`, and the `Python`
+   tab. A text whose element wraps, or whose wrapping a generated primitive sets, keeps them
+   through this utility. Inside a generated primitive, set it on an element of its own around the
+   text, because the primitive's `whitespace-nowrap` collapses spaces too, and a child's own value
+   overrides the one it inherits. */
 @utility keep-spaces {
   white-space-collapse: preserve;
 }

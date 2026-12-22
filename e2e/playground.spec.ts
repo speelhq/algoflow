@@ -54,7 +54,9 @@ test("a Playground program runs to its output, with no case selector and no Expe
   await expect(page.getByTestId("result-rows")).not.toContainText("Expected");
 });
 
-test("a text's two spaces stay in the narration and in Variables", async ({ page }) => {
+test("a text's two spaces stay on its chart node (blocks.md, Expressions), in the narration, and in Variables (pages.md, Values on one line)", async ({
+  page,
+}) => {
   const id = "play-spaces000001";
   const assign = {
     id: "spc-asgn-001",
@@ -70,6 +72,12 @@ test("a text's two spaces stay in the narration and in Variables", async ({ page
   await seedProgram(page, id, { ...createStoredProgram([assign, say]), title: "Spaces" });
   await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
+  // SVG text keeps no space that it collapses among its characters, so the count shows both.
+  const text = page.locator('[data-block="spc-asgn-001"][data-part="stmt"] text');
+  await expect(text).toHaveText('s ← "a  b"');
+  expect(await text.evaluate((element: SVGTextElement) => element.getNumberOfChars())).toBe(
+    's ← "a  b"'.length,
+  );
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
   // Back from the end shows the assignment, because the print is the last step.

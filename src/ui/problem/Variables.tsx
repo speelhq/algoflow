@@ -79,7 +79,7 @@ export function Variables() {
             ) : (
               <span className="w-7 flex-none" aria-hidden />
             )}
-            <span className="min-w-0 flex-1 text-nowrap keep-spaces">
+            <span className="min-w-0 flex-1 whitespace-pre">
               {/* The line's text, from its label to its closing mark, which the step's highlight
                   lights alone (`pages.md`, Result tab). Its padding widens the highlight past the
                   text, and its margin keeps the text in place. An inline element, so the width

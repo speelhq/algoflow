@@ -275,7 +275,7 @@ function NodeView({ node, look, draggable }: { node: PlacedNode; look: Look; dra
         <text
           y={node.y + node.h / 2}
           dominantBaseline="central"
-          className="keep-spaces fill-current font-mono text-foreground"
+          className="fill-current font-mono whitespace-pre text-foreground"
         >
           {node.spans.map((span, i) => (
             <tspan
