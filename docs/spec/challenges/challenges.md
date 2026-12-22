@@ -1,13 +1,9 @@
 # Challenges
 
-A challenge is a JSON file in `challenges/`, shown to learners as a
-problem: a description, inputs, tests that judge a submission, hints,
-and a solution. The study plans order the challenges. This file states
-the challenge schema, the checks that `scripts/check.ts` makes, the module
-fields, the hints, the study plans, how a submission is judged, how
-progress is recorded, how a problem opens and how the files are
-bundled, how a challenge names its variables, how the plan tables
-read, the problems of each plan, and the verification.
+A challenge is a JSON file in `challenges/`. The application shows it to
+the learner as a problem. This file states what a challenge contains, how
+a submission is judged and recorded, and which problems each study plan
+has.
 
 ## Schema
 
@@ -39,7 +35,7 @@ export type Topic = "output" | "variables" | "loops" | "conditions" | "lists" | 
   | "sorting" | "recursion" | "dictionaries" | "classes";
 ```
 
-Every challenge has a challenge id, which is its `id`.
+A challenge's `id` is its challenge id.
 
 Each test is a case: one set of inputs with its expectation.
 
@@ -58,35 +54,32 @@ Each test is a case: one set of inputs with its expectation.
 - `solution`'s emitted Python, run in CPython against the interpreter's
   result (`interpreter.md`, CPython check)
 
-What the hints name, in their order (Hints), is for review, not for
-`scripts/check.ts`.
+`scripts/check.ts` doesn't check what the hints name (Hints). A reviewer
+does.
 
-`scripts/check.ts`, not `validate()`, checks input names, because an
-input has no `NodeId` to attach a diagnostic to, and no edit changes an
-input's name.
+`scripts/check.ts`, not `validate()`, checks the input names. An input has
+no `NodeId` for a diagnostic, and no edit changes its name.
 
 A `solution` has the `version` that `migrate()` returns (`language.md`,
-Storage), because the build bundles a challenge file as it is, with no
-`migrate()`, so a file of another version would reach the page unchecked.
+Storage). The build bundles a challenge file as it is, so the
+application shows a `solution` without calling `migrate()`.
 
 Every challenge has at least one test with `edge: true`, a boundary
 case. For example: an empty list, zero, or a single item.
 
-A flag marks an edge test, not a name that begins with `edge:`, because a
-test is shown by its inputs and has no name, and a name would need a
-Japanese text.
+A field marks an edge test, because a test has no name. The application
+shows a test by its inputs.
 
-Every value of a test's `inputs` is one that the blocks write: its
-Python text (`emitter.md`) parses (`parser.md`), so that
-`Open in Playground` makes it an assignment (`pages.md`, Help and `⋯`).
+Every value of a test's `inputs` is one that the blocks write. Its Python
+text (`emitter.md`) parses (`parser.md`), so `Open in Playground` can make
+it an assignment (`pages.md`, Help and `⋯`).
 
 Every `Localized` text of a challenge, a plan, and a built-in module
 has its `ja` text (`scope.md`, Product).
 
-`scripts/check.ts` fails on a `ja` text of a challenge, a plan, or a
-built-in module that holds a word the glossary avoids, compared as
-`pages.md`, Catalogs, states. The failure names the file, the field,
-and the word.
+`scripts/check.ts` fails when a `ja` text of a challenge, a plan, or a
+built-in module contains a word that the glossary avoids (`pages.md`,
+Catalogs). The failure names the file, the field, and the word.
 
 `scripts/check.ts` fails on:
 
@@ -95,26 +88,24 @@ and the word.
 - a challenge in two plans
 - a challenge in no plan
 
-`scripts/check.ts` fails on a plan with no members, because such a plan
-would draw a card that reads `0 of 0 solved` and has a `Start` with no
-destination.
+`scripts/check.ts` fails on a plan with no members. The card of such a
+plan would show `0 of 0 solved`, with no problem to start.
 
 ## Modules and definitions
 
-This section states the two fields that tie a challenge to a module.
+Two fields tie a challenge to a module.
 
-`module` names the learner module that the challenge's functions and
-classes belong to. An accepted submission then offers
-`Move to module <name>` (`run.md`, Submission).
+`module` names the learner module for the challenge's functions and
+classes. An accepted submission then offers `Move to module <name>`
+(`run.md`, Submission).
 
-`defines` lists the names that the submission must define in the
-program or in a learner module. Submit refuses a listed name that
-resolves to a built-in module (`run.md`, Submission), because in a
-problem that asks for the definition, the built-in module would pass
-without the learner building anything.
+`defines` lists the names that the submission must define, in the program
+or in a learner module. Submit refuses a listed name that resolves to a
+built-in module (`run.md`, Submission). Otherwise, a submission that calls
+the built-in module would pass, although the learner built nothing.
 
-The built-in module still lets a learner who skipped a problem start
-anywhere, with blocks that stay inspectable.
+A learner who skipped a problem with `defines` can still start anywhere,
+because the built-in module defines the same names.
 
 `scripts/check.ts` requires `solution` to define every listed name
 itself.
@@ -127,26 +118,23 @@ The three hints name, in this order:
 2. the shape of the loop or condition
 3. the remaining step
 
-The hints follow this order so that a learner without an instructor
-can complete the problem after the third hint.
+The hints follow this order so that a learner without an instructor can
+complete the problem after the third hint.
 
 ## Names
 
-This section states how a challenge names its variables.
+A challenge names its inputs, its expected variables, and the variables
+of its `solution`.
 
-A challenge names each input, each expected variable, and each variable
-of its `solution` for what its value is, in whole English words joined
-by `_`, such as `total_seconds`. Three kinds of variable have shorter
-names:
+A name says what the value is, in whole English words joined by `_`, such
+as `total_seconds`. Three kinds of variable have shorter names:
 
 - a number that mathematics names with a letter: one letter, such as
   `n`, `a`, `b`, and `c`
-- the variable of a loop over values, which the application names
-  (`language.md`, Edits, Loop variables)
-- the table that a dynamic-programming problem fills: `dp`
-
-`dp` keeps the name that books on dynamic programming give the table,
-so a learner who reads one of them finds the same name.
+- the variable of a loop over values: the name that the application gives
+  it (`language.md`, Edits, Loop variables)
+- the table that a dynamic-programming problem fills: `dp`, as books on
+  dynamic programming name it
 
 These things have one name in every challenge:
 
@@ -157,9 +145,9 @@ These things have one name in every challenge:
 - a true or false result: a name that starts with `is_`, such as
   `is_prime`
 
-A name chosen for each problem on its own was rejected, because a
-learner who meets `found` for a position in one problem and `at` in
-the next reads two ideas where there is one.
+Choosing the names of each problem on its own was rejected, because one
+thing would then have several names. For example, a position would be
+`found` in one problem and `at` in the next.
 
 ## Study plans
 
@@ -177,18 +165,17 @@ export type Plan = {
 ```
 
 The plans and their members are those of the curriculum (`scope.md`,
-Curriculum, Study plans). Once the file of a plan's first member in the
-curriculum exists, `plans.json` lists the plan with the members whose
-files exist, in the curriculum's order.
+Curriculum, Study plans). `plans.json` lists a plan once the file of the
+plan's first member exists. It lists the members whose files exist, in
+the curriculum's order.
 
-Every challenge is in exactly one plan, once. A challenge that no plan
-takes yet waits as a `challenge` issue, because a challenge in no plan
-would need a section, an order, and a `Next problem` rule of its own.
+Every challenge is in exactly one plan, once. A challenge without a plan
+waits as a `challenge` issue. In the application it would need a section,
+an order, and a `Next problem` rule of its own.
 
-No code checks membership and order against the curriculum, because
-the curriculum's table copied into `scripts/` would be a second copy,
-and making `plans.json` the authority would take the curriculum out of
-the spec.
+The spec, not `plans.json`, decides what the curriculum is. No code checks
+the plans against it, because the check would need a second copy of the
+curriculum's table.
 
 ## Judging
 
@@ -209,76 +196,67 @@ Equality compares:
 
 No list, dict, or object compares by identity.
 
-A runtime error fails the test.
+A runtime error fails the test (`run.md`, Submission).
 
-The test's row shows the runtime error (`run.md`, Submission).
+A submission is accepted only when every test passes.
 
-An accepted submission requires every test to pass.
+Run (`run.md`, Run bar) uses one runner, with the inputs of the chosen
+case (`chart.md`, Input chart nodes). It judges that case at the end of
+the run (`pages.md`, Panel, Result tab).
 
-Run (`run.md`, Run bar) drives one runner with the inputs of the chosen
-case (`chart.md`, Input chart nodes), and judges that case at the end
-of the run (`pages.md`, Panel, Result tab).
+Submit (`run.md`, Submission) judges every test, each on a runner of its
+own, in batches (`interpreter.md`, Driver). It leaves the driver as it
+is.
 
-Submit (`run.md`, Submission) judges every test on its own runner in
-batches (`interpreter.md`, Driver), without affecting the driver, and
-records the attempt (Progress). Submit has runners of its own because
-judging through the driver would discard the learner's position.
-
-Run and Submit use the modules the program uses (`modules.md`,
+Run and Submit use the modules that the program uses (`modules.md`,
 Resolution).
 
-Run, Submit, and `scripts/check.ts` take every test's verdict against
-`expect` from `src/challenges/judge.ts`.
+Run, Submit, and `scripts/check.ts` all get a test's verdict from
+`src/challenges/judge.ts`.
 
 ## Progress
 
-Progress persists under the `localStorage` key `algoflow:progress`,
-keyed by challenge id, as
+Progress records what the learner has done in each problem.
+
+Progress persists under the `localStorage` key `algoflow:progress`, keyed
+by challenge id, as
 `Record<string, { status: "attempted" | "solved"; hints: number; solution: boolean }>`.
 
-A browser tab adds a problem's entry on the problem's first submission,
-first revealed hint, or shown solution. The entry's fields:
+A browser tab adds a problem's entry when the learner first submits,
+reveals a hint, or shows the solution. The entry's fields are:
 
-- `status`: `attempted` until a submission is accepted, then `solved`,
-  which nothing clears
+- `status`: `attempted` until a submission is accepted, then `solved` for
+  good
 - `hints`: the number of hints revealed (`pages.md`, Panel, Problem
   tab)
 - `solution`: whether the solution was shown (`pages.md`, Panel,
   Problem tab)
 
-A shown solution makes the problem `attempted`, as a hint does, because
-in both cases the learner used help.
+When a browser tab records progress, it reads the stored record, joins it
+with its own, and writes the result. Writing only its own record would
+erase what another tab recorded after this tab loaded.
 
-Progress stores no event counts for comparing problems, because that
-would infer a relation between problems and store one more field.
+The joined record has every entry of either record. Where both records
+have an entry, the joined entry has:
 
-A browser tab that records progress writes the stored record joined
-with its own, entry by entry:
-
-- every entry of either
-- `solved` over `attempted`
+- `solved` rather than `attempted`
 - the larger `hints`
-- `solution` once either holds it
+- `solution` as true, when either entry has it
 
-The tab joins when it writes, because writing back the record it read
-at load would erase what another tab recorded after the load, even a
-solved problem. The `storage` event alone would still lose an entry
-written before the event arrives. Every field only grows, so a join
-loses nothing and needs no timestamp.
+Every field only grows, so a join loses nothing and needs no timestamp.
 
-When the window's `storage` event fires for `algoflow:progress`, a
-browser tab reads the key again and joins it with its own record.
+When the `storage` event fires for `algoflow:progress`, a browser tab
+reads the key again and joins it with its own record. The event alone
+isn't enough, because a write before it arrives would erase the other
+tab's entry.
 
 ## Opening and bundling
 
-This section states what opening a problem does and how the build
-bundles the challenge files.
-
 Opening a problem:
 
-- restores its program from `localStorage` (`language.md`, Storage),
-  or, when none is stored, creates a program whose `main` is empty and
-  whose `challengeId` and `inputs` are the challenge's
+- restores its program from `localStorage` (`language.md`, Storage)
+- creates a program when none is stored, with an empty `main`, the
+  challenge id as its `challengeId`, and the challenge's `inputs`
 - discards any runner (`interpreter.md`, Driver, Controls)
 - selects the first test's inputs for the Input chart nodes (`chart.md`,
   Input chart nodes)
@@ -292,13 +270,12 @@ The build bundles `challenges/*.json` and `plans.json`.
 
 ## Plan tables
 
-Each plan's section lists its problems in a table. The tables read as
-follows:
+Each plan's section lists its problems in a table. In the tables:
 
 - An input is written `name: default`.
-- An expectation is `expect.variables` unless `stdout` is stated.
-- In the `edge tests` columns, an entry written `edge: …` is a test with
-  `edge: true`, and the text after it only describes the test.
+- An expectation is `expect.variables`, unless it says `stdout`.
+- In the column `edge tests`, an entry that begins with `edge:` is a test
+  with `edge: true`. The text after `edge:` only describes the test.
 
 ## Values-and-decisions plan (`decisions`)
 
@@ -318,9 +295,8 @@ This section lists the problems of the `decisions` plan.
 | triangle-type   | medium, conditions | `a: 3, b: 4, c: 5`    | stdout `scalene`; checked in this order, `not a triangle` when a side is not less than the sum of the other two, `equilateral` when all three are equal, `isosceles` when two are | `edge: no triangle` `1, 2, 3`; `3, 1, 1` → `not a triangle`; `2, 2, 2`; `2, 2, 3` |
 
 `hello` prints two values, `print("Hello,", name)`, not
-`"Hello, " + name`, because the concatenation would make the learner's
-first action combine a text, an operator, and a variable before any
-problem introduces operators.
+`"Hello, " + name`. It is the first problem, so no problem has introduced
+an operator yet.
 
 ## Loops plan (`loops`)
 
@@ -397,10 +373,9 @@ This section lists the problems of the `structures` plan.
 `heap_push` and `heap_pop` compare heap items as the built-in `heap`
 does (`modules.md`, Built-in modules, `heap`).
 
-`heap-push` and `heap-pop` carry `module: heap`. `dijkstra-heap` and
-`astar-grid` use
-`heap_push` and `heap_pop` from the learner's `heap` module or the
-built-in one (`language.md`, Scope).
+`heap-push` and `heap-pop` have `module: heap`. `dijkstra-heap` and
+`astar-grid` use `heap_push` and `heap_pop` from the learner's `heap`
+module or from the built-in one (`language.md`, Scope).
 
 | challenge id   | difficulty, topics      | inputs                                            | expectation                                                                                                                                                 | edge tests                                                   |
 | -------------- | ----------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
