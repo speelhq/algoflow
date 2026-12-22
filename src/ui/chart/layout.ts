@@ -656,7 +656,7 @@ class Builder {
     // An empty region is a bare edge, with its connector and its label.
     const yesRight = Math.max(yes.right, LABEL);
     const noExtent = { left: Math.max(no.left, CONNECTOR / 2), right: Math.max(no.right, LABEL) };
-    // The Yes region's flows to End run down a lane between the two regions.
+    // The jumps that leave the Yes region run down a lane between the two regions.
     const lane = yes.escapes.length > 0 ? LANE : 0;
     const xNo = Math.max(rightOfAxis(d) + MARKS.margin, yesRight + GAP_X + lane + noExtent.left);
     const yMerge =

@@ -172,8 +172,8 @@ variable, above its body (`blocks.md`, Flow). For example: the check
 `next in range(1, n + 1)` and the take `i ← next`. A run visits both at
 every pass, and the visit of the check that ends the loop answers `No`
 (`run.md`, Path and marks). `while` draws the same diamond with its
-condition and no take, so every loop is a diamond, its body, and a back
-edge to the diamond. These were rejected:
+condition and no take. So every loop is a diamond, its body, and a back
+edge to the loop's top. These were rejected:
 
 - an init, a check, and an update, as a counting loop, because Python's
   `for` takes the next value whatever its body stored, so the update and
@@ -297,10 +297,14 @@ edge.
 A diamond's own condition stands above its `No` edge, so it doesn't move
 the turn. Turning down past the condition and its marks' column was
 rejected, because the edge then grows with the condition, and a long
-condition draws a long edge that leads nowhere sooner. A `Return` in the
-`yes` region adds a lane between the regions for its edge to `End`.
-The regions merge on a junction below the diamond, 48 px
-below the lower region's last chart node.
+condition draws a long edge that leads nowhere sooner.
+
+A jump that leaves the `yes` region adds a lane between the regions for
+its edge. For example: a `Return`, or a `break` of a loop around the
+branch.
+
+The regions merge on a junction below the diamond, 48 px below the lower
+region's last chart node.
 
 A chain is a branch whose `no` region holds exactly one statement, and
 that statement's `flow` is `branch`. This is the `else` that Python
@@ -328,11 +332,12 @@ An edge with a connector (Editing on the chart, Connectors) is 48 px,
 the 24 px connector with line above and below it. An edge without a
 connector is 24 px, the line alone, as from `Start` to the first Input
 chart node, and from a loop's check to its take, where no statement can
-stand. The edge that enters a loop carries a connector, so it is 48 px,
-with the loop's top junction 14 px above the diamond. A branch's `Yes` edge and the edge
-from a region's last chart node to its merge each carry a connector, so
-each is 48 px. When one region ends higher than the other, the edge from
-its last chart node runs on down to the merge's row, with its connector
+stand. The line from the chart node above a loop down to the loop's
+diamond carries a connector, so it is 48 px. The loop's top is on that
+line, 14 px above the diamond. A branch's `Yes` edge and the edge from a
+region's last chart node to its merge each carry a connector, so each is
+48 px. When one region ends higher than the other, the edge from its
+last chart node runs on down to the merge's row, with its connector
 where a 48 px edge has it.
 
 The edge into a diamond whose condition has more than one line is
@@ -491,8 +496,8 @@ for two parameters of one name.
 
 ## Zoom and highlight
 
-The chart opens at 100 %, and the learner zooms it and scrolls it. The
-chart highlights the statement of the step, or of the error.
+This section states the chart's scale, how the learner zooms and scrolls
+the chart, and which chart node the chart highlights.
 
 The chart opens at 100 %, and a chart wider than the canvas scrolls
 sideways. Fitting the width on open was rejected, because the scale then
