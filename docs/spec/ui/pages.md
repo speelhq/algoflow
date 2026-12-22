@@ -54,9 +54,9 @@ The application shows the Problems page for:
 - a hash that names no page
 - a Problem route whose challenge id names no challenge
 
-The application shows the Playground page for a Playground id that
-`algoflow:playground` doesn't list, because the learner was working in
-the Playground.
+The application shows the Playground page for a Playground id whose key
+storage doesn't hold (`language.md`, Storage, Where a program is stored),
+because the learner was working in the Playground.
 
 ## Page layout
 

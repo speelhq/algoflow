@@ -1006,13 +1006,22 @@ file and import it again.
 ### Where a program is stored
 
 A program persists to the `localStorage` key
-`algoflow:program:<challengeId | playground id>`. The key holds the
-`Program` JSON itself.
+`algoflow:program:<challengeId | playground id>`. The key holds
+`{ program, saved }`: the `Program` JSON, and the time of the program's
+last save in milliseconds since the epoch. The time is kept beside the
+program, not in `Program`, because `Program` would then carry it into
+every export and challenge file.
 
 The application saves a program 500 ms after the last edit, and at once
 when the window loses focus or the browser hides the page. Focus decides,
 not visibility, because two windows side by side are both visible while
-the learner edits in one.
+the learner edits in one. It also saves at once when the learner leaves
+the program for another page, because the Playground page then shows the
+title and the time that storage holds.
+
+A save writes a Playground program only while its key exists, so only
+creating a Playground program adds its key. Otherwise a save that comes
+after another window deletes the program would store it again.
 
 When the window's `storage` event fires for the open program's key, the
 application loads the stored program and empties the history, because
@@ -1022,13 +1031,19 @@ window can gain focus before the window it leaves has saved. When the key
 then holds no program that `migrate()` accepts, the open program and its
 history stay, because loading would replace the learner's program with an
 empty one.
+
+Loading another window's save drops this window's edit that waits for its
+save, because that edit would write over the program just loaded.
+
 When another window deletes the open Playground program, the window
 shows the Playground page instead (`pages.md`, Pages and routes), because
-its next edit would save the program and list it again.
+it no longer saves the program's edits. Its address becomes `#/play`, so
+that the address names the page the window shows.
 
-When the application loads a program, it passes the stored value through
-`migrate()` and treats a rejected value as absent, so opening a problem
-then creates its program (`challenges.md`, Opening and bundling).
+When the application loads a program, it passes the stored program
+through `migrate()`. It treats a rejected program, and a key that holds
+any other form, as absent, so opening a problem then creates its program
+(`challenges.md`, Opening and bundling).
 
 A Zustand `persist` wrapper was rejected because it doesn't suit one key
 per program, and because `migrate()` must check whatever storage returns.
@@ -1074,13 +1089,12 @@ and `inputs`, so a learner can carry their answer to another computer.
 A Playground id is `play-` followed by a `NodeId`, so it can't read as a
 challenge id.
 
-`algoflow:playground` holds `Record<string, { edited: number }>`, keyed by
-Playground id: the time of each Playground program's last save, in
-milliseconds since the epoch. The record lists exactly the Playground
-programs in storage.
-
-The time is kept in this record, not in `Program`, because `Program`
-would then carry it into every export and challenge file.
+The Playground page lists the program of each key that begins with
+`algoflow:program:play-` (`pages.md`, Playground page), and leaves out a
+key that counts as absent (Where a program is stored). A record that
+listed the Playground programs beside their keys was rejected, because
+every write had to change both, and a write that changed one alone left a
+program with no row or a row with no program.
 
 ## Captions
 
