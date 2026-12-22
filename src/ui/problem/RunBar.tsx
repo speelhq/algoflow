@@ -1,10 +1,10 @@
 // The run bar over the chart's top right (`run.md`, Run bar). Its first row holds, in both
 // modes, the play button (`Run`, or while running `Pause`, `Play`, or `Replay` at the last step),
-// Back, Step, and Skip as icons, Stop, and the speed's menu; in build mode all but the play button
-// and the speed are disabled, so no button moves when a run starts. While running, a second row
-// holds the position bar `step k of N`, which seeks to any step, and a pre-run that hit the event
-// limit is reported under it, with the error's own hint. In a narrow canvas, Stop and the speed
-// show their icons alone.
+// Back, Step, Skip, and Stop as outlined icons 12 px apart, and the speed's menu; in build mode
+// all but the play button and the speed are disabled, so no button moves when a run starts. While
+// running, a second row holds the position bar `step k of N`, which seeks to any step, and a
+// pre-run that hit the event limit is reported under it, with the error's own hint. In a narrow
+// canvas, the speed shows its icon alone.
 import type { ReactNode } from "react";
 import {
   ChevronDownIcon,
@@ -33,6 +33,7 @@ import {
 } from "@/ui/primitives/dropdown-menu";
 import { Slider } from "@/ui/primitives/slider";
 import { togglePlay } from "./actions";
+import { BACK_KEY, ESCAPE_KEY, PLAY_KEY, SKIP_KEY, STEP_KEY, toKeysText, type Combo } from "./keys";
 
 /** The run bar's heights in px, which decide the room the chart keeps above it. */
 const RUN_BAR = { padding: 4, row: 36, positionRow: 28, border: 1 } as const;
@@ -57,38 +58,43 @@ const PLAY: Record<RunState["status"], { key: MessageKey; icon: LucideIcon }> = 
 };
 
 /**
- * A button of the run bar with its tooltip, which says why it can't act while it is disabled. The
- * tooltip is on a wrapper, because a disabled button takes no pointer. `size` is `icon` for a
- * button that shows its icon alone, and `default` for one that shows its name too.
+ * A button of the run bar. Its tip says why it can't act while it is disabled, and otherwise, on a
+ * button that shows its icon alone, gives its name and the keys that press it (`pages.md`,
+ * Keyboard). The tip is on a wrapper, because a disabled button takes no pointer.
  */
 function Control(props: {
-  tooltip: string | undefined;
-  disabled: boolean;
+  /** Its name, which shows beside its icon or in its tip, and which a screen reader reads. */
+  name: string;
+  /** Why it can't act, which disables it, or null while it can act. */
+  why: string | null;
+  keys: readonly Combo[];
+  /** `default` for a button that shows its name beside its icon, `icon` for its icon alone. */
   size: "default" | "icon";
-  children: ReactNode;
-  label?: string;
+  variant: "default" | "outline";
+  icon: ReactNode;
   className?: string;
-  variant?: "default" | "ghost";
   onClick: () => void;
 }) {
-  const { tooltip, disabled, size, children, label, className, variant = "ghost", onClick } = props;
+  const { name, why, keys, size, variant, icon, className, onClick } = props;
+  const tip = why ?? (size === "icon" ? t("run.tip", { name, keys: toKeysText(keys) }) : undefined);
   return (
     <Tip
-      content={tooltip}
+      content={tip}
       side="bottom"
       sideOffset={4}
-      longPress={!disabled}
-      trigger={<span className="inline-flex" data-testid="run-control" />}
+      longPress={why === null}
+      trigger={<span className="inline-flex" />}
     >
       <Button
         variant={variant}
         size={size}
         className={className}
-        disabled={disabled}
-        aria-label={label}
+        disabled={why !== null}
+        aria-label={name}
         onClick={onClick}
       >
-        {children}
+        {icon}
+        {size === "default" && name}
       </Button>
     </Tip>
   );
@@ -103,37 +109,39 @@ function PlayButton() {
   const { key, icon: Icon } = PLAY[status];
   return (
     <Control
-      tooltip={waiting ? t("run.disabled.preparing") : undefined}
-      disabled={waiting}
+      name={t(key)}
+      why={waiting ? t("run.disabled.preparing") : null}
+      keys={PLAY_KEY.combos}
       size="default"
       variant="default"
+      icon={<Icon className="fill-current" />}
       className="w-24"
       onClick={togglePlay}
-    >
-      <Icon className="fill-current" />
-      {t(key)}
-    </Control>
+    />
   );
 }
 
-/** Back, Step, or Skip: an icon whose tooltip gives its name and key, or why it can't act. */
-function StepControl(props: {
-  name: "back" | "step" | "skip";
-  icon: LucideIcon;
-  why: string | null;
-  onClick: () => void;
-}) {
-  const { name, icon: Icon, why, onClick } = props;
+/** Back, Step, and Skip: each one's icon, and the action of the keyboard table that it presses. */
+const STEP_CONTROLS = {
+  back: { icon: SkipBackIcon, pageKey: BACK_KEY },
+  step: { icon: SkipForwardIcon, pageKey: STEP_KEY },
+  skip: { icon: FastForwardIcon, pageKey: SKIP_KEY },
+} as const;
+
+/** Back, Step, or Skip, an icon whose press acts as its keys do. */
+function StepControl(props: { name: keyof typeof STEP_CONTROLS; why: string | null }) {
+  const { name, why } = props;
+  const { icon: Icon, pageKey } = STEP_CONTROLS[name];
   return (
     <Control
-      tooltip={why ?? t(`run.${name}.help`)}
-      disabled={why !== null}
+      name={t(`run.${name}`)}
+      why={why}
+      keys={pageKey.combos}
       size="icon"
-      label={t(`run.${name}.label`)}
-      onClick={onClick}
-    >
-      <Icon />
-    </Control>
+      variant="outline"
+      icon={<Icon />}
+      onClick={() => void pageKey.act()}
+    />
   );
 }
 
@@ -176,9 +184,6 @@ export function RunBar() {
   const step = useRun((s) => s.step);
   const total = useRun((s) => s.total);
   const outcome = useRun((s) => s.outcome);
-  const back = useRun((s) => s.back);
-  const stepOnce = useRun((s) => s.stepOnce);
-  const skip = useRun((s) => s.skip);
   const seek = useRun((s) => s.seek);
   const stop = useRun((s) => s.stop);
   const mode = useMode();
@@ -194,27 +199,25 @@ export function RunBar() {
       style={{ padding: RUN_BAR.padding }}
       data-testid="run-bar"
     >
-      <div className="flex items-center gap-0.5" style={{ height: RUN_BAR.row }}>
+      {/* 12 px apart, so two 32 px buttons' press areas don't overlap (`pages.md`, Buttons). */}
+      <div className="flex items-center gap-3" style={{ height: RUN_BAR.row }}>
         <PlayButton />
         <StepControl
           name="back"
-          icon={SkipBackIcon}
           why={notRunning ?? (step === 0 ? t("run.disabled.firstStep") : null)}
-          onClick={() => void back()}
         />
-        <StepControl name="step" icon={SkipForwardIcon} why={ended} onClick={stepOnce} />
-        <StepControl name="skip" icon={FastForwardIcon} why={ended} onClick={() => void skip()} />
-        <div className="min-w-4 flex-1" />
+        <StepControl name="step" why={ended} />
+        <StepControl name="skip" why={ended} />
         <Control
-          tooltip={notRunning ?? undefined}
-          disabled={notRunning !== null}
-          size="default"
+          name={t("run.stop")}
+          why={notRunning}
+          keys={ESCAPE_KEY.combos}
+          size="icon"
+          variant="outline"
+          icon={<SquareIcon />}
           onClick={stop}
-        >
-          <SquareIcon />
-          <span className="@max-canvas-narrow:sr-only">{t("run.stop")}</span>
-        </Control>
-        <div className="mx-1 h-5 w-px bg-border" />
+        />
+        <div className="h-5 w-px bg-border" />
         <Speed />
       </div>
       {runMode && (

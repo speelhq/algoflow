@@ -157,6 +157,35 @@ test.describe("running FizzBuzz", () => {
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
   });
 
+  test("Back, Step, Skip, and Stop stand 32 px square and 12 px apart, Stop's tip its name and key", async ({
+    page,
+  }) => {
+    await runPaused(page);
+    const buttons = page.getByTestId("run-bar").getByRole("button");
+    const boxes = [];
+    for (const [index, name] of ["Back", "Step", "Skip", "Stop"].entries()) {
+      const button = buttons.nth(index + 1);
+      await expect(button).toHaveAccessibleName(name);
+      const box = await button.boundingBox();
+      if (!box) throw new Error("not drawn");
+      expect([box.width, box.height]).toEqual([32, 32]);
+      boxes.push(box);
+    }
+    for (const [index, box] of boxes.slice(1).entries()) {
+      const before = boxes[index];
+      if (!before) throw new Error("no button before");
+      expect(box.x - (before.x + before.width)).toBe(12);
+    }
+    const stop = buttons.nth(4);
+    await expect(stop).toHaveAccessibleName("Stop");
+    await expect(stop).toHaveText("");
+    await stop.hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText("Stop (Esc)");
+    // The key that the tip names reaches the page while the tip shows.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("position")).toHaveCount(0);
+  });
+
   test("the play button stays in place when a run starts, and the chart starts below the run bar", async ({
     page,
   }) => {
@@ -393,7 +422,7 @@ test("Run opens a collapsed panel on Result", async ({ page }) => {
 test.describe("with the panel at half of a window 1280 px wide", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("every control of the run bar lies inside the window, Stop and the speed as icons", async ({
+  test("every control of the run bar lies inside the window, the speed as its icon", async ({
     page,
   }) => {
     await seedProgress(page, {});
@@ -412,8 +441,8 @@ test.describe("with the panel at half of a window 1280 px wide", () => {
       if (!box) throw new Error("not drawn");
       expect(box.x + box.width).toBeLessThanOrEqual(1280);
     }
-    // Below a canvas of 800 px, the words of Stop and the speed are for a screen reader only.
-    await expect(page.getByTestId("run-bar").getByText("Stop", { exact: true })).toHaveCSS(
+    // Below a canvas of 800 px, the speed's word is for a screen reader only.
+    await expect(page.getByTestId("speed").getByText("Normal", { exact: true })).toHaveCSS(
       "position",
       "absolute",
     );

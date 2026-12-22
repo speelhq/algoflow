@@ -21,49 +21,56 @@
       "actionColumn": "Action",
       "keys": {
         "delete": {
-          "keys": "Delete, Backspace",
-          "action": "Remove the selected block, unless typing in the editor"
+          "action": "Remove the selected block while its editor is closed"
         },
         "undo": {
-          "keys": "Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z",
           "action": "Undo, redo"
         },
         "duplicate": {
-          "keys": "Ctrl/Cmd+D",
           "action": "Duplicate the selected block"
         },
         "run": {
-          "keys": "Ctrl/Cmd+Enter",
           "action": "Run, Pause, Play, Replay"
         },
         "step": {
-          "keys": "→, ←",
           "action": "Step, Back (while running)"
         },
         "skip": {
-          "keys": "Ctrl/Cmd+→",
           "action": "Skip (while running)"
         },
         "escape": {
-          "keys": "Esc",
           "action": "Close a menu or editor and clear the selection; while running, clear the breakpoint, else Stop"
         },
         "tab": {
-          "keys": "Tab, Shift+Tab",
-          "action": "Next or previous empty slot of a value, then the next or previous field"
+          "action": "Move to the next or previous field or button of the block editor, and to the editor itself past the last or before the first"
         },
         "highlight": {
-          "keys": "↑, ↓",
           "action": "Move the highlight in the block menu and in the editor's list"
         },
         "caret": {
-          "keys": "←, →",
-          "action": "Previous or next value or empty slot"
+          "action": "Move the caret by one character in a field of the editor's lines, and at its ends to the previous or next one"
         },
         "enter": {
-          "keys": "Enter",
-          "action": "Choose the highlighted entry; in a target's line, when it leaves no empty slot, go to the next field; else close the editor"
+          "action": "Choose the highlighted entry, and go on to the next field once the line names the variable or item to set; else close the editor, keeping the block selected"
         }
+      },
+      "key": {
+        "Delete": "Delete",
+        "Backspace": "Backspace",
+        "z": "Z",
+        "d": "D",
+        "Enter": "Enter",
+        "ArrowLeft": "←",
+        "ArrowRight": "→",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓",
+        "Escape": "Esc",
+        "Tab": "Tab"
+      },
+      "combo": {
+        "mod": "Ctrl/Cmd+{key}",
+        "shift": "Shift+{key}",
+        "list": "{list}, {key}"
       }
     }
   },
@@ -539,18 +546,10 @@
     "pause": "Pause",
     "play": "Play",
     "replay": "Replay",
-    "back": {
-      "label": "Back",
-      "help": "Back (←)"
-    },
-    "step": {
-      "label": "Step",
-      "help": "Step (→)"
-    },
-    "skip": {
-      "label": "Skip",
-      "help": "Skip (Ctrl/Cmd+→)"
-    },
+    "back": "Back",
+    "step": "Step",
+    "skip": "Skip",
+    "tip": "{name} ({keys})",
     "stop": "Stop",
     "disabled": {
       "notRunning": "Run the program first",
