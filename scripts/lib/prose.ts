@@ -18,7 +18,6 @@ export const NOT_REWRITTEN: ReadonlySet<string> = new Set([
   "docs/spec/blocks/blocks.md",
   "docs/spec/language/language.md",
   "docs/spec/runtime/interpreter.md",
-  "docs/spec/scope/scope.md",
   "docs/spec/ui/chart.md",
   "docs/spec/ui/editor.md",
   "docs/spec/ui/pages.md",
