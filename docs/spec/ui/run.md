@@ -304,7 +304,7 @@ and the notation of its chart node, such as `Running break`.
 | `insert` | `Added 5 at nums[3]` |
 | `remove` | `Removed 7 from nums[2]` |
 | `sort` | `Sorted nums` |
-| `print` | `Printed "Fizz"` |
+| `print` | `Printed Fizz` |
 | `call` | `Calling f(2)` |
 | `return` | `f returned 4` |
 | the end of the run | `Finished in 124 steps`, the count of visible steps that the position bar shows |
@@ -314,6 +314,16 @@ The row `sort` narrates a sort by the step that the learner chose.
 Narrating it by its writes was rejected, because two writes then read as
 a swap that the learner never wrote, and a list already in order wrote
 nothing, so its step read as `Running nums.sort()`.
+
+The sentence of a `print` writes the printed text as `Output` shows it
+(`pages.md`, Values on one line), without quotes. Two alternatives were
+rejected:
+
+- quotes around the text's code. The code already marks where the text
+  begins and ends (`pages.md`, Typefaces).
+- quotes as part of the code, as in a text's value on one line.
+  `print(3)` and `print("3")` print the same line, and the quotes would
+  tell them apart.
 
 The sentence of a value taken with `pop` says where the value came from,
 because `last is now 2` alone doesn't say that the list lost it.

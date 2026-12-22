@@ -927,11 +927,14 @@ Narration).
 
 The typefaces tell a program's code from the words around it:
 
-- JetBrains Mono draws every chart node's text, a caption included, and
-  code: a notation, a value line, the form a value list row writes, a value on
-  one line (Values on one line), the `Python` tab, a challenge text's
-  `` `code` `` (Panel, Problem tab), and the code in the narration and in
-  the explanation line (`editor.md`, Explanation line).
+- JetBrains Mono draws every chart node's text, a caption included, the
+  lines of `Output` and `Expected`, and code. Code is:
+  - a notation, a value line, the form a value list row writes, and a
+    value on one line (Values on one line)
+  - the `Python` tab, and a challenge text's `` `code` `` (Panel,
+    Problem tab)
+  - the code in the narration and in the explanation line (`editor.md`,
+    Explanation line)
 - Geist draws words: a catalog's text, a caption in its field, and the
   words of a sentence that holds code, such as the narration and the
   explanation line.
@@ -941,9 +944,9 @@ tab draws a challenge text's `` `code` ``, so code looks the same in
 every sentence of the page. Their code is:
 
 - in the narration (`run.md`, Narration): each part of the sentence that
-  holds a notation, a name, a location, or a value on one line. The
-  words for a list or a dict that no variable references aren't code,
-  such as `a list` before `[1]`.
+  holds a notation, a name, a location, a value on one line, or a
+  `print`'s text. The words for a list or a dict that no variable
+  references aren't code, such as `a list` before `[1]`.
 - in the explanation line (`editor.md`, Explanation line): a key to type,
   a variable's or a function's name, an operation's notation, the
   statement where a variable first gets a value, a word that matches
