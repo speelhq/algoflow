@@ -22,10 +22,11 @@ modules in the repository rather than in the application.
 
 The application targets viewports 1024 px wide or more, worked by mouse
 and keyboard or by touch, with the iPad mini in landscape (1133 px) as
-the smallest reference. The bound sits below the iPad mini so that every
-current iPad in landscape passes, while an iPad in portrait and a phone
-stay below it. In a narrower viewport the application shows
-`app.tooNarrow` and no editor.
+the smallest reference. The bound sits below the iPad mini in landscape
+so that every current iPad in landscape passes. The 12.9-inch and 13-inch
+iPads, 1024 px or 1032 px wide in portrait, pass it there too and show
+the editor. Every smaller iPad in portrait and a phone stay below it. In
+a narrower viewport the application shows `app.tooNarrow` and no editor.
 
 ### Language
 
