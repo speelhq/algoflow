@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isRecord } from "@/lang/record";
 import { useLayout } from "./layout";
 import { useProgress } from "./progress";
-import { readStored, storedKeys, writeStored } from "./storage";
+import { hasStored, readStored, storedKeys, writeStored } from "./storage";
 
 describe("storage", () => {
   afterEach(() => {
@@ -34,6 +34,12 @@ describe("storage", () => {
   it("lists the keys in storage", () => {
     localStorage.setItem("algoflow:a", "1");
     expect(storedKeys()).toContain("algoflow:a");
+  });
+
+  it("tells whether storage holds a key, whatever its value", () => {
+    localStorage.setItem("algoflow:a", "{not json");
+    expect(hasStored("algoflow:a")).toBe(true);
+    expect(hasStored("algoflow:b")).toBe(false);
   });
 
   it("isRecord accepts an object and rejects an array and null", () => {

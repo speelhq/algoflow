@@ -8,8 +8,8 @@ import {
   createDeclareFirstProgram,
   createNum,
   createStoredProgram,
-  seedPlayground,
   seedProgram,
+  seedProgramSavedAt,
   seedProgress,
   readSolution,
 } from "./seed";
@@ -154,12 +154,10 @@ test("Playground", async ({ page }) => {
     ["play-untitled00001", "Untitled", "2026-10-06T09:12:00"],
     ["play-hello00000001", "Hello, everyone", "2026-10-03T16:58:00"],
   ] as const;
-  const index: Record<string, { edited: number }> = {};
   for (const [id, title, time] of programs) {
-    index[id] = { edited: new Date(time).getTime() };
-    await seedProgram(page, id, { ...createStoredProgram([]), title });
+    const program = { ...createStoredProgram([]), title };
+    await seedProgramSavedAt(page, id, program, new Date(time).getTime());
   }
-  await seedPlayground(page, index);
   await page.goto("/#/play");
   await expect(page.getByTestId("playground-row")).toHaveCount(4);
   await page.screenshot({ path: shot("playground"), animations: "disabled" });
@@ -205,7 +203,6 @@ test("Playground program", async ({ page }) => {
     ],
   };
   await seedProgram(page, id, { ...createStoredProgram([square]), title: "Seven squared" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await expect(page.getByTestId("chart")).toBeVisible();
   await page.screenshot({ path: shot("playground-program"), animations: "disabled" });
@@ -215,7 +212,6 @@ test("Variables, each variable on one row and a list's row open", async ({ page 
   await seedProgress(page, {});
   const id = "play-bubblesort01";
   await seedProgram(page, id, { ...createBubbleSortProgram(), title: "Bubble sort" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -256,7 +252,6 @@ test("Variables, a row cut at the panel's edge", async ({ page }) => {
     value: createNum("lng-num0-001", 11),
   };
   await seedProgram(page, id, { ...createStoredProgram([isPrime, n]), title: "Long row" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
@@ -282,7 +277,6 @@ test("Variables, a long list opened into ranges", async ({ page }) => {
     },
   };
   await seedProgram(page, id, { ...createStoredProgram([big]), title: "Ranges" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
@@ -296,7 +290,6 @@ test("Variables, a comparison's reads and a swap's writes highlighted", async ({
   await seedProgress(page, {});
   const id = "play-bubblesort01";
   await seedProgram(page, id, { ...createBubbleSortProgram(), title: "Bubble sort" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -379,7 +372,6 @@ test("Variables, a step's reads and writes highlighted", async ({ page }) => {
     ...createStoredProgram([nums, big, set, out]),
     title: "Highlight",
   });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -466,7 +458,6 @@ test.describe("Branch on and and or", () => {
       },
     ];
     await seedProgram(page, id, { ...createStoredProgram(main), title: "Leap year" });
-    await seedPlayground(page, { [id]: { edited: 0 } });
     await page.goto(`/#/play/${id}`);
     await expect(page.getByTestId("chart")).toBeVisible();
   }

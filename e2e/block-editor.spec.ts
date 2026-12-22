@@ -2,14 +2,7 @@
 // typing and choosing in value lines, and submit it to Accepted.
 import type { Page } from "@playwright/test";
 import { chartSettled, expect, test } from "./fixtures";
-import {
-  createNum,
-  createStoredProgram,
-  seedPlayground,
-  seedProgram,
-  seedProgress,
-  readSolution,
-} from "./seed";
+import { createNum, createStoredProgram, seedProgram, seedProgress, readSolution } from "./seed";
 
 const editor = (page: Page) => page.getByTestId("block-editor");
 const chart = (page: Page) => page.getByTestId("chart");
@@ -372,7 +365,6 @@ test("a list is typed, its item read, and one item set in the target's line", as
   await seedProgress(page, {});
   const id = "play-listitems001";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Lists" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   await insert(page, "main/main/0", "assign");
@@ -423,7 +415,6 @@ test("`Show all` is the value list's last row, reached and chosen by keys", asyn
   await seedProgress(page, {});
   const id = "play-showallkey01";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Show all" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   await insert(page, "main/main/0", "assign");
@@ -443,7 +434,6 @@ test("an item target is typed by keys alone, as the chart writes it", async ({ p
   await seedProgress(page, {});
   const id = "play-itemkeys0001";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Items" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   await insert(page, "main/main/0", "assign");
@@ -477,7 +467,6 @@ test("an item of a variable of no known kind is set by keys alone; no other valu
   await seedProgress(page, {});
   const id = "play-unknownkind";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Rows" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   await insert(page, "main/main/0", "assign");
@@ -516,7 +505,6 @@ test("a swap of two items and one of two variables are typed as the chart writes
   await seedProgress(page, {});
   const id = "play-swapplaces1";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Swaps" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   for (const [index, name, value] of [
@@ -566,7 +554,6 @@ test("the editor stays where it is while its list changes, within the canvas", a
   await seedProgress(page, {});
   const id = "play-stillness001";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Still" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await insert(page, "main/main/0", "assign");
   await keys(page, "x");
@@ -634,7 +621,6 @@ test("a field is as wide as a text whose characters the code typeface lacks", as
   await seedProgress(page, {});
   const id = "play-widetext001";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Wide" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await insert(page, "main/main/0", "assign");
   await keys(page, "x");
@@ -892,7 +878,6 @@ test("append and insert are listed under Lists, typed list, position, and value 
     value: createNum("lme-num-0007", 7),
   };
   await seedProgram(page, id, { ...createStoredProgram([nums, x]), title: "List methods" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   // Where no variable holds a list yet, the list's field says to store one first.
@@ -952,7 +937,6 @@ test("a call typed into a fitting append shows the method's line, and the editor
   const id = "play-callmethod01";
   const fn = { id: "fn0000000001", name: "show", params: [], body: [] };
   await seedProgram(page, id, { ...createStoredProgram([]), functions: [fn], title: "Call" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
 
   await insert(page, "main/main/0", "call:show");

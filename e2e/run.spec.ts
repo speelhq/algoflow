@@ -1,13 +1,7 @@
 // Run mode on the pre-running driver.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import {
-  createStoredProgram,
-  seedPlayground,
-  seedProgram,
-  seedProgress,
-  readSolution,
-} from "./seed";
+import { createStoredProgram, seedProgram, seedProgress, readSolution } from "./seed";
 
 /** `step k of N` as numbers. */
 async function position(page: Page): Promise<{ k: number; n: number }> {
@@ -327,7 +321,6 @@ test("a sort steps one chart node at a time, through both passes of its inner lo
   await seedProgress(page, {});
   const id = "play-sort00001";
   await seedProgram(page, id, createSortProgram());
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await runPaused(page);
   const slider = page.getByTestId("position").getByRole("slider");

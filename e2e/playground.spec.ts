@@ -5,7 +5,6 @@ import {
   createBubbleSortProgram,
   createNum,
   createStoredProgram,
-  seedPlayground,
   seedProgram,
   seedProgress,
   readSolution,
@@ -45,7 +44,6 @@ test("a Playground program runs to its output, with no case selector and no Expe
     args: [{ id: "pgr-text-001", type: "str", value: "hi" }],
   };
   await seedProgram(page, id, { ...createStoredProgram([say]), title: "Say hi" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
@@ -68,7 +66,6 @@ test("a text's two spaces stay in the narration and in Variables", async ({ page
     args: [{ id: "spc-name-001", type: "var", name: "s" }],
   };
   await seedProgram(page, id, { ...createStoredProgram([assign, say]), title: "Spaces" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
@@ -113,7 +110,6 @@ test("Variables writes each variable on one row and opens a list's items one lev
     value: createNum("var-num0-005", 2),
   };
   await seedProgram(page, id, { ...createStoredProgram([grid, n]), title: "Grid" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("narration")).toHaveText(/Finished in/);
@@ -158,7 +154,6 @@ test("Variables lights the places that each step read in blue and wrote in orang
 }) => {
   const id = "play-highlight001";
   await seedProgram(page, id, { ...createBubbleSortProgram(), title: "Bubble sort" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -302,7 +297,6 @@ test("edits made in two pages of one program are both kept", async ({ context, p
     args: [{ id: `two-text-00${n}`, type: "str", value: `line ${n}` }],
   });
   await seedProgram(page, id, { ...createStoredProgram([say(1), say(2)]), title: "Two" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   const other = await context.newPage();
   await other.goto(`/#/play/${id}`);
@@ -319,7 +313,7 @@ test("edits made in two pages of one program are both kept", async ({ context, p
   await remove(other, "two-prnt-002");
   await expect(page.locator('[data-block="two-prnt-002"][data-part="stmt"]')).toHaveCount(0);
   const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
-  expect(JSON.parse(stored ?? "null")).toMatchObject({ main: [] });
+  expect(JSON.parse(stored ?? "null")).toMatchObject({ program: { main: [] } });
 });
 
 test("a program deleted in another page is left for the Playground and stays deleted", async ({
@@ -328,7 +322,6 @@ test("a program deleted in another page is left for the Playground and stays del
 }) => {
   const id = "play-deleteother1";
   await seedProgram(page, id, { ...createStoredProgram([]), title: "Doomed" });
-  await seedPlayground(page, { [id]: { edited: 0 } });
   await page.goto(`/#/play/${id}`);
   await expect(page.getByTestId("program-title")).toHaveValue("Doomed");
   const other = await context.newPage();
@@ -337,9 +330,64 @@ test("a program deleted in another page is left for the Playground and stays del
   await other.getByTestId("delete-dialog").getByRole("button", { name: "Delete" }).click();
   await expect(other.getByTestId("playground-row")).toHaveCount(0);
   await expect(page.getByTestId("playground")).toBeVisible();
+  await expect(page).toHaveURL(/#\/play$/);
   await expect(page.getByTestId("playground-row")).toHaveCount(0);
   await other.reload();
   await expect(other.getByTestId("playground-row")).toHaveCount(0);
   const stored = await page.evaluate((key) => localStorage.getItem(key), `algoflow:program:${id}`);
   expect(stored).toBeNull();
+});
+
+test("a program edited in one page and deleted in another before its save stays deleted", async ({
+  context,
+  page,
+}) => {
+  const id = "play-revive000001";
+  const key = `algoflow:program:${id}`;
+  await seedProgram(page, id, { ...createStoredProgram([]), title: "Doomed" });
+  await page.goto(`/#/play/${id}`);
+  const title = page.getByTestId("program-title");
+  await expect(title).toHaveValue("Doomed");
+  const other = await context.newPage();
+  await other.goto("/#/play");
+  await other.getByTestId("playground-row").getByRole("button", { name: "Delete" }).click();
+  const remove = other.getByTestId("delete-dialog").getByRole("button", { name: "Delete" });
+  await expect(remove).toBeVisible();
+  await title.press("End");
+  await title.press("!");
+  // The edit still waits for its save (`language.md`, Storage), and the other page deletes within
+  // milliseconds: a click through the DOM skips the checks that would let the delay pass.
+  const waiting = await page.evaluate((k) => localStorage.getItem(k), key);
+  expect(JSON.parse(waiting ?? "null")).toMatchObject({ program: { title: "Doomed" } });
+  await remove.evaluate((button: HTMLElement) => button.click());
+  await expect(page.getByTestId("playground")).toBeVisible();
+  await expect(page).toHaveURL(/#\/play$/);
+  await expect(page.getByTestId("playground-row")).toHaveCount(0);
+  await other.reload();
+  await expect(other.getByTestId("playground-row")).toHaveCount(0);
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBeNull();
+});
+
+test("the Playground page follows the programs that another page adds, renames, and deletes", async ({
+  context,
+  page,
+}) => {
+  await seedProgram(page, "play-kept00000001", { ...createStoredProgram([]), title: "Kept" });
+  await seedProgram(page, "play-gone00000001", { ...createStoredProgram([]), title: "Gone" });
+  await page.goto("/#/play");
+  const rows = page.getByTestId("playground-row").getByRole("link");
+  await expect(rows).toHaveText(["Kept", "Gone"]);
+  const other = await context.newPage();
+  await other.goto("/#/play");
+  await other
+    .getByTestId("playground-row")
+    .filter({ hasText: "Gone" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await other.getByTestId("delete-dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(rows).toHaveText(["Kept"]);
+  await other.getByRole("button", { name: "New", exact: true }).click();
+  await expect(rows).toHaveText(["Untitled", "Kept"]);
+  await other.getByTestId("program-title").fill("Fresh");
+  await expect(rows).toHaveText(["Fresh", "Kept"]);
 });

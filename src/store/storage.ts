@@ -36,6 +36,15 @@ export function writeStored(key: string, value: unknown): boolean {
   }
 }
 
+/** Whether storage holds `key`, whatever its value; false when storage cannot be reached. */
+export function hasStored(key: string): boolean {
+  try {
+    return (findStorage()?.getItem(key) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function removeStored(key: string): void {
   try {
     findStorage()?.removeItem(key);

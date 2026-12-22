@@ -9,8 +9,7 @@ Before you change a store, read the spec it implements:
 
 - `run.ts`, `steps.ts`, and `batches.ts`: `docs/spec/runtime/interpreter.md`,
   Driver, and, for what the run shows, `docs/spec/ui/run.md`.
-- `program.ts` and `playground.ts`: `docs/spec/language/language.md`, Edits;
-  Storage.
+- `program.ts`: `docs/spec/language/language.md`, Edits; Storage.
 - `progress.ts` and `submission.ts`: `docs/spec/challenges/challenges.md`,
   Progress; Judging. `submission.ts` also follows `docs/spec/ui/run.md`,
   Submission.

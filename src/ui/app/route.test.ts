@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// The hash routes of the pages built; anything else shows the Problems page, and an unlisted
-// Playground id the Playground page.
+// The hash routes of the pages built; anything else shows the Problems page, and a Playground id
+// whose key storage doesn't hold the Playground page.
 import { describe, expect, it } from "vitest";
-import { PLAYGROUND_STORAGE_KEY } from "@/store/playground";
+import { createPlaygroundProgram, createProgram, programKey } from "@/store/program";
 import { parseRoute, resolveRoute, routeHash, type Route } from "./route";
 
 describe("routes", () => {
@@ -42,16 +42,12 @@ describe("unknown routes", () => {
     expect(resolveRoute("#/p/fizzbuzz")).toEqual({ page: "problem", id: "fizzbuzz" });
   });
 
-  it("shows the Playground for a Playground id the Playground does not list", () => {
-    localStorage.setItem(
-      PLAYGROUND_STORAGE_KEY,
-      JSON.stringify({ "play-abcdefghijkl": { edited: 1 } }),
-    );
-    expect(resolveRoute("#/play/play-abcdefghijkl")).toEqual({
-      page: "program",
-      id: "play-abcdefghijkl",
-    });
+  it("shows the Playground for a Playground id whose key storage doesn't hold", () => {
+    const id = createPlaygroundProgram(createProgram("Mine"));
+    expect(resolveRoute(`#/play/${id}`)).toEqual({ page: "program", id });
     expect(resolveRoute("#/play/play-zzzzzzzzzzzz")).toEqual({ page: "playground" });
+    localStorage.setItem(programKey("fizzbuzz"), "{}");
+    expect(resolveRoute("#/play/fizzbuzz")).toEqual({ page: "playground" });
     localStorage.clear();
   });
 });
