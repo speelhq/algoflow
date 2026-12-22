@@ -186,8 +186,9 @@ test("a connector takes a tap 44 px across, and the panel's handle a touch 44 px
 }) => {
   const connector = page.locator('[data-testid="connector"][data-place="main/main/0"]');
   const at = await centerOf(page, connector);
-  // 20 px from the center of the 24 px `+` is outside it and inside 44 px.
-  await page.touchscreen.tap(at.x + 20, at.y);
+  // The last whole pixel within 22 px of the center of the 24 px `+`: Chromium clicks where a tap
+  // lands, rounded to a whole pixel.
+  await page.touchscreen.tap(Math.ceil(at.x + 22) - 1, at.y);
   await expect(page.getByTestId("block-menu")).toBeVisible();
   await page.keyboard.press("Escape");
 
