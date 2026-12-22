@@ -164,7 +164,8 @@ The editor stays below the run bar (`run.md`, Run bar), and the room for
 its height starts there. Reaching higher was rejected, because the
 editor would then cover the run bar.
 
-The canvas draws the editor at 100 % whatever the chart's zoom.
+`chart.md`, Zoom and highlight, states the scale at which the canvas
+draws the editor.
 
 The editor is 32 rem wide (`w-lg`), the narrowest of Tailwind's
 container widths that holds the widest row of its value list,

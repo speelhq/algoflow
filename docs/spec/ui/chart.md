@@ -477,6 +477,36 @@ applies the fix. Its block's editor shows the same message and button at
 its top, so a tap, which selects the block and opens its editor, shows
 them by touch.
 
+Zoom and highlight states the scale at which the canvas draws the
+message.
+
+The message appears in the first of these places with room for it:
+
+- on the chart node's right
+- on the chart node's left
+- below the chart node
+- above the chart node
+
+Three alternatives were rejected:
+
+- the chart node's right whatever the room, because the canvas's edge
+  would then cut off the message and its button
+- a scroll that makes room on the right, as for the block editor
+  (`editor.md`, Block editor). The message opens whenever the pointer
+  passes over the chart node, so the chart would scroll under a pointer
+  on its way elsewhere.
+- the message over the chart node, as the block editor covers it where
+  the canvas lacks room for both (`editor.md`, Block editor). The
+  message would then hide the chart node that it explains.
+
+Once in its place, the message moves only as far as it must to stay
+within the canvas. Beside the chart node, it moves up or down. Below or
+above the chart node, it moves left or right. In a canvas lower than the
+message, the message scrolls within the canvas's height.
+
+The message stays below the run bar (`run.md`, Run bar), because the run
+bar would otherwise cover the message and its button.
+
 A chart node shows no dot, and its block's editor no message at its top,
 for a diagnostic of what the learner hasn't finished, because a block
 drawn red while it is built would report an error before the learner had
@@ -530,6 +560,12 @@ The pointer's point, or the canvas's center, keeps its place only along
 an axis that scrolls at the new scale. A chart narrower than the canvas
 stays centered, and a chart shorter than the canvas keeps the room above
 it for the run bar, because the canvas can't scroll along that axis.
+
+The canvas draws the block editor (`editor.md`, Block editor) and a
+diagnostic's message (Editing on the chart, Diagnostics) at 100 %
+whatever the chart's zoom. Zooming them with the chart was rejected,
+because a zoom out that fits more of the chart would then shrink the
+text the learner reads.
 
 The chart highlights the chart node of the current step (`interpreter.md`,
 Steps and batches; `run.md`, Path and marks). On an error, the chart
