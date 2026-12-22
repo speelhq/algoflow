@@ -1,7 +1,7 @@
 // The editor by touch on an iPad mini in landscape (`pages.md`, Touch): Chromium's touch
 // emulation, driven through the DevTools protocol, because Playwright's touchscreen only taps.
 import type { CDPSession, Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { chartSettled, expect, test } from "./fixtures";
 import { createDeclareFirstProgram, readSolution, seedProgram, seedProgress } from "./seed";
 
 test.use({ viewport: { width: 1133, height: 650 }, hasTouch: true });
@@ -20,9 +20,9 @@ async function touch(
   });
 }
 
-/** A locator's center, once its box has settled after the fonts load. */
+/** A locator's center, once the chart has settled. */
 async function centerOf(page: Page, locator: Locator): Promise<Point> {
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await chartSettled(page);
   const box = await locator.boundingBox();
   if (!box) throw new Error("not drawn");
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
