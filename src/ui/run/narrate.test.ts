@@ -202,7 +202,7 @@ describe("narrate", () => {
     );
     expect(narrateNth(p, "write", 1)).toBe("Pass 1: i is 3");
     expect(narrateNth(p, "write", 2)).toBe("half is now 1.5");
-    expect(narrateNth(p, "print", 1)).toBe('Printed "Fizz"');
+    expect(narrateNth(p, "print", 1)).toBe("Printed Fizz");
     expect(narrateNth(p, "call")).toBe("Calling f(2)");
     expect(narrateNth(p, "return")).toBe("f returned 4");
   });
@@ -297,7 +297,7 @@ describe("narrate", () => {
       );
       return line && { text: say(line.narration), error: line.error };
     };
-    expect(narrateAt({})).toEqual({ text: 'Printed "a"', error: false });
+    expect(narrateAt({})).toEqual({ text: "Printed a", error: false });
     expect(narrateAt({ difference: { step: 1, line: 1 } })).toEqual({
       text: "This printed line 1",
       error: false,
@@ -339,6 +339,8 @@ describe("the narration's words and code (pages.md, Typefaces)", () => {
     expect(codeTexts(getNthNarration(p, "next", 1))).toEqual(["next in range(1, 2)"]);
     expect(codeTexts(getNthNarration(p, "write", 2))).toEqual(["k", "1"]);
     expect(codeTexts(getNthNarration(p, "print", 1))).toEqual(["Fizz"]);
+    // A print with no arguments printed an empty line, which is still one piece of code.
+    expect(codeTexts(getNthNarration(program([print()]), "print", 1))).toEqual([""]);
     expect(codeTexts(getNthNarration(p, "visit", 7))).toEqual(["break"]);
     // A call is one piece of code, its parentheses included.
     expect(codeTexts(getNthNarration(p, "call", 1))).toEqual(["f(2)"]);

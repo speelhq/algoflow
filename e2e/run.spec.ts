@@ -23,6 +23,28 @@ async function runPaused(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Pause", exact: true }).click();
 }
 
+test("the narration of a print with no arguments draws its empty line as code (pages.md, Typefaces)", async ({
+  page,
+}) => {
+  await seedProgress(page, {});
+  await seedProgram(
+    page,
+    "fizzbuzz",
+    createStoredProgram([
+      { id: "run-prnt-e01", type: "print", args: [] },
+      { id: "run-prnt-e02", type: "print", args: [] },
+    ]),
+  );
+  await page.goto("/#/p/fizzbuzz");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByTestId("narration")).toContainText("Finished");
+  // Back from the run's end goes to the first print, whose step the end doesn't narrate.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  const narration = page.getByTestId("narration");
+  await expect(narration).toHaveText("Printed ");
+  await expect(narration.locator("code")).toHaveText("");
+});
+
 test.describe("running FizzBuzz", () => {
   test.beforeEach(async ({ page }) => {
     await seedProgress(page, {});
@@ -84,7 +106,7 @@ test.describe("running FizzBuzz", () => {
     await expect(page.getByTestId("breakpoint")).toBeVisible();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await expect(fizz).toHaveAttribute("data-current", "running");
-    await expect(page.getByTestId("narration")).toHaveText('Printed "Fizz"');
+    await expect(page.getByTestId("narration")).toHaveText("Printed Fizz");
     await expect(page.getByTestId("variables")).toContainText("i ← 3");
     await fizz.click();
     await expect(page.getByTestId("breakpoint")).toHaveCount(0);
