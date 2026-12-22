@@ -7,10 +7,9 @@ import {
   createPlaygroundProgram,
   deletePlaygroundProgram,
   createProgram,
-  flushSave,
-  storedTitle,
+  usePlaygroundRows,
+  type PlaygroundRow,
 } from "@/store/program";
-import { playgroundRows, type PlaygroundRow } from "@/store/playground";
 import { Header } from "@/ui/app/Header";
 import { shownTitle } from "@/ui/editor/programs";
 import { ImportButton } from "@/ui/app/ImportButton";
@@ -26,12 +25,6 @@ import {
   DialogTitle,
 } from "@/ui/primitives/dialog";
 
-/** The rows as stored, after any save still waiting for its delay. */
-const rows = () => {
-  flushSave();
-  return playgroundRows(storedTitle);
-};
-
 function formatDateTime(time: number): string {
   return new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
     time,
@@ -40,7 +33,7 @@ function formatDateTime(time: number): string {
 
 export function PlaygroundPage() {
   useTitle(t("playground.title"));
-  const [list, setList] = useState<PlaygroundRow[]>(rows);
+  const list = usePlaygroundRows();
   // The row the delete dialog names, kept after it closes so that its title stays while it fades.
   const [doomed, setDoomed] = useState<PlaygroundRow | null>(null);
   const [asking, setAsking] = useState(false);
@@ -88,7 +81,7 @@ export function PlaygroundPage() {
                 >
                   {shownTitle(row.title)}
                 </a>
-                <span className="text-sm text-muted-foreground">{formatDateTime(row.edited)}</span>
+                <span className="text-sm text-muted-foreground">{formatDateTime(row.saved)}</span>
                 <Button
                   variant="outline"
                   size="sm"
@@ -121,7 +114,6 @@ export function PlaygroundPage() {
               onClick={() => {
                 if (doomed) deletePlaygroundProgram(doomed.id);
                 setAsking(false);
-                setList(rows());
               }}
             >
               {t("playground.delete")}

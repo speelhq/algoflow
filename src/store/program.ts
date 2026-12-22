@@ -1,15 +1,21 @@
-// The open program, its undo history, and its persistence. A problem's program is
-// stored under its challenge id, a Playground program under its Playground id; a save
-// follows 500 ms after the last edit, or comes at once when the window loses focus or the
-// page is hidden. A program that another tab saves is loaded when its `storage` event arrives.
+// The open program, its undo history, and the storage of every program. A problem's program
+// is stored under its challenge id, a Playground program under its Playground id, each with
+// the time of its last save; a save follows 500 ms after the last edit, or comes at once when
+// the window loses focus, the page is hidden, or the learner leaves the program. A program that
+// another window saves is loaded when its `storage` event arrives. Only creating a Playground
+// program adds its key, and the Playground page lists the Playground program keys that storage
+// holds.
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { findChallenge } from "@/challenges";
+import { createNodeId } from "@/lang/id";
 import { migrate } from "@/lang/migrate";
+import { isRecord } from "@/lang/record";
 import type { Program } from "@/lang/types";
-import { asPlayground, forget, isPlaygroundId, createPlaygroundId, touch } from "./playground";
-import { readStored, writeStored } from "./storage";
+import { hasStored, readStored, removeStored, storedKeys, writeStored } from "./storage";
 
 export const PROGRAM_STORAGE_PREFIX = "algoflow:program:";
+const PLAYGROUND_ID_PREFIX = "play-";
 /** Programs kept for undo. */
 export const HISTORY = 100;
 /** Milliseconds from the last edit to its save. */
@@ -24,28 +30,41 @@ export function createProgram(title: string): Program {
   return { version: 1, title, inputs: [], classes: [], functions: [], main: [] };
 }
 
-/** The stored value is the raw Program JSON; anything migrate() rejects is ignored. */
-function readProgram(id: string): Program | undefined {
+export function isPlaygroundId(id: string): boolean {
+  return id.startsWith(PLAYGROUND_ID_PREFIX);
+}
+
+/** What a program key holds: the program, and the time of its last save in ms since the epoch. */
+type Saved = { program: Program; saved: number };
+
+/** The value under the key of `id`; a value whose program migrate() rejects is ignored. */
+function readSaved(id: string): Saved | undefined {
   return readStored(programKey(id), (stored) => {
+    if (!isRecord(stored) || typeof stored.saved !== "number") return undefined;
     try {
-      return migrate(stored);
+      return { program: migrate(stored.program), saved: stored.saved };
     } catch {
       return undefined;
     }
   });
 }
 
-/** The title of a stored program, or undefined when none is stored under `id`. */
-export function storedTitle(id: string): string | undefined {
-  return readProgram(id)?.title;
+/** Whether `id` names a Playground program whose key storage holds. */
+export function isPlaygroundProgram(id: string): boolean {
+  return isPlaygroundId(id) && hasStored(programKey(id));
+}
+
+/** A Playground program has no challenge and no inputs. */
+function asPlayground(program: Program): Program {
+  const { challengeId: _ignored, ...rest } = program;
+  return { ...rest, inputs: [] };
 }
 
 /**
- * A Playground program from storage without `challengeId` or inputs; a problem's
- * program from storage, else an empty main, with the challenge's `challengeId` and inputs.
+ * The program to open under `id`, from `stored`: a Playground program without `challengeId` or
+ * inputs; a problem's program, else an empty main, with the challenge's `challengeId` and inputs.
  */
-export function restore(id: string): Program {
-  const stored = readProgram(id);
+function opened(id: string, stored: Program | undefined): Program {
   if (isPlaygroundId(id)) return asPlayground(stored ?? createProgram(""));
   const challenge = findChallenge(id);
   if (!challenge) return createProgram("");
@@ -53,15 +72,27 @@ export function restore(id: string): Program {
   return { ...base, challengeId: challenge.id, inputs: structuredClone(challenge.inputs) };
 }
 
+/** The program to open under `id`, from storage. */
+export function restore(id: string): Program {
+  return opened(id, readSaved(id)?.program);
+}
+
 // ---------------------------------------------------------------- saving
 
 let pending: { id: string; program: Program } | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/** Writes `program` under the key of `id`, saved now. */
+function write(id: string, program: Program): void {
+  writeStored(programKey(id), { program, saved: Date.now() } satisfies Saved);
+  if (isPlaygroundId(id)) playgroundChanged();
+}
+
 function save(id: string, program: Program): void {
-  if (id === "") return;
-  writeStored(programKey(id), program);
-  if (isPlaygroundId(id)) touch(id);
+  // Only creating a Playground program adds its key, so a save that comes after another window
+  // deleted the program writes nothing rather than undo the delete.
+  if (id === "" || (isPlaygroundId(id) && !hasStored(programKey(id)))) return;
+  write(id, program);
 }
 
 /** Writes the edit waiting for its delay, if any. */
@@ -88,17 +119,58 @@ function scheduleSave(id: string, program: Program): void {
   timer = setTimeout(flushSave, SAVE_DELAY);
 }
 
+// ---------------------------------------------------------------- Playground programs
+
+export type PlaygroundRow = { id: string; title: string; saved: number };
+
+const playgroundListeners = new Set<() => void>();
+/** Counts the changes to the Playground programs in storage, so that their rows are read again. */
+let playgroundChanges = 0;
+
+function playgroundChanged(): void {
+  playgroundChanges += 1;
+  for (const listener of playgroundListeners) listener();
+}
+
+/**
+ * Calls `onChange` after each change to the Playground programs in storage, here or in another
+ * window, until the function it returns is called.
+ */
+export function subscribePlayground(onChange: () => void): () => void {
+  playgroundListeners.add(onChange);
+  return () => playgroundListeners.delete(onChange);
+}
+
 /** Stores `program` as a new Playground program at once and returns its id. */
 export function createPlaygroundProgram(program: Program): string {
-  const id = createPlaygroundId();
-  save(id, asPlayground(program));
+  const id = `${PLAYGROUND_ID_PREFIX}${createNodeId()}`;
+  write(id, asPlayground(program));
   return id;
 }
 
-/** Removes a Playground program from storage, with any save still waiting for it. */
+/** Removes the key of a Playground program, so that a save still waiting for it writes nothing. */
 export function deletePlaygroundProgram(id: string): void {
-  cancelSave(id);
-  forget(id, programKey(id));
+  removeStored(programKey(id));
+  playgroundChanged();
+}
+
+/** The rows of the Playground page: each Playground program key in storage, the latest save first. */
+export function playgroundRows(): PlaygroundRow[] {
+  const prefix = programKey(PLAYGROUND_ID_PREFIX);
+  return storedKeys()
+    .filter((key) => key.startsWith(prefix))
+    .flatMap((key) => {
+      const id = key.slice(PROGRAM_STORAGE_PREFIX.length);
+      const stored = readSaved(id);
+      return stored ? [{ id, title: stored.program.title, saved: stored.saved }] : [];
+    })
+    .toSorted((a, b) => b.saved - a.saved);
+}
+
+/** The rows of the Playground page, read again after each change here or in another window. */
+export function usePlaygroundRows(): PlaygroundRow[] {
+  useSyncExternalStore(subscribePlayground, () => playgroundChanges);
+  return playgroundRows();
 }
 
 // ---------------------------------------------------------------- the store
@@ -114,7 +186,7 @@ export type ProgramState = {
   lastField: string | null;
   /** Opens the program stored under `id` (the Problem and Playground program routes). */
   load: (id: string) => void;
-  /** Loads the stored program with an empty history, because another tab saved it. */
+  /** Loads the stored program with an empty history, because another window saved it. */
   reload: () => void;
   /** Replaces the program as a history entry of its own, saved after the delay. */
   edit: (next: Program) => void;
@@ -164,12 +236,13 @@ export const useProgram = create<ProgramState>()((set, get) => {
     },
     reload: () => {
       const { id } = get();
+      const stored = readSaved(id)?.program;
       // With no program that migrate() accepts stored, the open program stays (`language.md`,
       // Storage, Where a program is stored).
-      if (readProgram(id) === undefined) return;
-      // An edit of this tab still waiting would write over the program that replaces it.
+      if (stored === undefined) return;
+      // An edit of this window still waiting would write over the program that replaces it.
       cancelSave(id);
-      set({ program: restore(id), past: [], future: [], lastField: null });
+      set({ program: opened(id, stored), past: [], future: [], lastField: null });
     },
     edit: (next) => commit(next, null),
     typeInto: (next, field) => commit(next, field),
@@ -191,7 +264,9 @@ export const useProgram = create<ProgramState>()((set, get) => {
 if (typeof window !== "undefined") {
   window.addEventListener("blur", flushSave);
   window.addEventListener("pagehide", flushSave);
-  window.addEventListener("storage", (event) => {
-    if (event.key === programKey(useProgram.getState().id)) useProgram.getState().reload();
+  window.addEventListener("storage", ({ key }) => {
+    if (key === programKey(useProgram.getState().id)) useProgram.getState().reload();
+    // The key is null when the other window cleared storage.
+    if (key === null || key.startsWith(programKey(PLAYGROUND_ID_PREFIX))) playgroundChanged();
   });
 }

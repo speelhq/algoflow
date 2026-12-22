@@ -1,11 +1,13 @@
 // The four pages and their hash routes; a hash that names nothing or a problem id with no
-// challenge shows the Problems page, and a Playground id the Playground does not list, even after
-// another tab deletes it, shows the Playground page. A route that names a program opens it before
-// React draws its page, so no page ever draws with the program of the page before.
+// challenge shows the Problems page, and a Playground id whose key storage doesn't hold shows the
+// Playground page. A window whose open program another window deletes takes the Playground page
+// and its address. A route that names a program opens it before React draws its page, so no page
+// ever draws with the program of the page before, and a route that names none saves the edit of
+// the program it leaves.
 import { useSyncExternalStore } from "react";
 import { findChallenge } from "@/challenges";
 import { openProgram } from "@/store/open";
-import { isListed } from "@/store/playground";
+import { flushSave, isPlaygroundProgram, subscribePlayground } from "@/store/program";
 
 export type Route =
   | { page: "problems" }
@@ -39,11 +41,11 @@ export function parseRoute(hash: string): Route {
   return PROBLEMS;
 }
 
-/** As `parseRoute`, with a problem id that names no challenge sent to Problems, and a Playground id the Playground does not list to the Playground. */
+/** As `parseRoute`, with a problem id that names no challenge sent to Problems, and a Playground id whose key storage doesn't hold to the Playground. */
 export function resolveRoute(hash: string): Route {
   const route = parseRoute(hash);
   if (route.page === "problem" && !findChallenge(route.id)) return PROBLEMS;
-  if (route.page === "program" && !isListed(route.id)) return PLAYGROUND;
+  if (route.page === "program" && !isPlaygroundProgram(route.id)) return PLAYGROUND;
   return route;
 }
 
@@ -63,19 +65,23 @@ export function routeHash(route: Route): string {
 let current: Route = PROBLEMS;
 const listeners = new Set<() => void>();
 
-/** Takes the route the hash names: its program opened first, then the pages told. */
+/** Takes the route the hash names: its program opened, or the edit waiting saved, then the pages told. */
 function follow(): void {
   current = resolveRoute(window.location.hash);
   if (current.page === "problem" || current.page === "program") openProgram(current.id);
+  else flushSave();
   for (const listener of listeners) listener();
 }
 
-/** Follows the hash from now on, and leaves a program that another tab deletes; called once, before the first render. */
+/** Follows the hash from now on, and leaves a program that another window deletes for the page and the address that the hash then resolves to; called once, before the first render. */
 export function startRouting(): void {
   follow();
   window.addEventListener("hashchange", follow);
-  window.addEventListener("storage", () => {
-    if (resolveRoute(window.location.hash).page !== current.page) follow();
+  subscribePlayground(() => {
+    const route = resolveRoute(window.location.hash);
+    if (route.page === current.page) return;
+    history.replaceState(null, "", routeHash(route));
+    follow();
   });
 }
 

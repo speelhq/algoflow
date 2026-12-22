@@ -71,8 +71,9 @@ tests.
   `docs/spec/ui/pages.md`, Messages; Catalogs.
 - `src/store`: the Zustand stores, and the modules that work with them.
   `.claude/rules/store.md` names the spec of each store.
-  - `program`: the open program, its undo history, and its persistence.
-  - `playground`: the index of Playground programs.
+  - `program`: the open program, its undo history, and the storage of
+    every program, with the Playground programs' creating, deleting, and
+    rows.
   - `editor`: the hovered and the selected node.
   - `run`: the driver, which runs ahead and then plays back on a timer.
   - `submission`: the submission verdicts.

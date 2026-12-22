@@ -4,17 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Challenge } from "@/challenges/types";
 import type { Program } from "@/lang/types";
 import { ast } from "@/blocks/testing";
-import { isPlaygroundId, PLAYGROUND_STORAGE_KEY, playgroundRows, readIndex } from "./playground";
 import {
   createPlaygroundProgram,
   deletePlaygroundProgram,
   createProgram,
   flushSave,
   HISTORY,
+  isPlaygroundId,
+  playgroundRows,
   programKey,
   restore,
   SAVE_DELAY,
-  storedTitle,
   useProgram,
 } from "./program";
 
@@ -36,8 +36,13 @@ vi.mock("@/challenges", () => ({
   findChallenge: (id: string | undefined) => [bare].find((challenge) => challenge.id === id),
 }));
 
-const readStoredProgram = (id: string): unknown =>
+/** The value under the key of `id`, as stored, or null. */
+const readStoredValue = (id: string): { program: unknown; saved: unknown } | null =>
   JSON.parse(localStorage.getItem(programKey(id)) ?? "null");
+const readStoredProgram = (id: string): unknown => readStoredValue(id)?.program ?? null;
+/** Stores `stored` as the program under the key of `id`, saved at `saved`. */
+const storeProgram = (id: string, stored: unknown, saved: number) =>
+  localStorage.setItem(programKey(id), JSON.stringify({ program: stored, saved }));
 const withMain = (p: Program, main: Program["main"]): Program => ({ ...p, main });
 
 describe("program store", () => {
@@ -63,7 +68,7 @@ describe("program store", () => {
       ...program([print(v("m"))], { inputs: [{ name: "m", kind: "text" }] }),
       title: "Mine",
     };
-    localStorage.setItem(programKey("bare"), JSON.stringify(saved));
+    storeProgram("bare", saved, 0);
     const p = restore("bare");
     expect(p.title).toBe("Mine");
     expect(p.main).toEqual(saved.main);
@@ -71,12 +76,17 @@ describe("program store", () => {
     expect(p.inputs).toEqual([{ name: "m", kind: "number" }]);
   });
 
-  it("ignores a stored value that migrate() rejects", () => {
+  it("ignores a stored value that migrate() rejects, or that holds no time of its save", () => {
     localStorage.setItem(programKey("bare"), "{not json");
     expect(restore("bare").main).toEqual([]);
-    localStorage.setItem(programKey("bare"), JSON.stringify({ version: 1 }));
+    storeProgram("bare", { version: 1 }, 0);
     expect(restore("bare").main).toEqual([]);
-    localStorage.setItem(programKey("bare"), JSON.stringify({ version: 1, main: [{}] }));
+    storeProgram("bare", { version: 1, main: [{}] }, 0);
+    expect(restore("bare").main).toEqual([]);
+    const saved = program([print(v("m"))]);
+    localStorage.setItem(programKey("bare"), JSON.stringify(saved));
+    expect(restore("bare").main).toEqual([]);
+    localStorage.setItem(programKey("bare"), JSON.stringify({ program: saved }));
     expect(restore("bare").main).toEqual([]);
   });
 
@@ -85,7 +95,7 @@ describe("program store", () => {
       ...program([assign("k", num(2))], { inputs: [{ name: "n", kind: "number" }] }),
       challengeId: "stale",
     };
-    localStorage.setItem(programKey("play-abcdefghijkl"), JSON.stringify(saved));
+    storeProgram("play-abcdefghijkl", saved, 0);
     const p = restore("play-abcdefghijkl");
     expect(p.main).toEqual(saved.main);
     expect(p.challengeId).toBeUndefined();
@@ -188,30 +198,30 @@ describe("program store", () => {
     expect(readStoredProgram("bare")).toEqual(next);
   });
 
-  /** Stores `value` under the key of `id` as another tab would, and sends its `storage` event. */
+  /** Stores `value` under the key of `id` as another window would, and sends its `storage` event. */
   const saveElsewhere = (id: string, value: string) => {
     localStorage.setItem(programKey(id), value);
     window.dispatchEvent(new StorageEvent("storage", { key: programKey(id) }));
   };
 
-  it("another tab's save of the open program is loaded with an empty history", () => {
+  it("another window's save of the open program is loaded with an empty history", () => {
     useProgram.getState().load("bare");
     const opened = useProgram.getState().program;
     useProgram.getState().edit(withMain(opened, [print(num(1))]));
     useProgram.getState().undo();
     const other = withMain(opened, [print(num(2))]);
-    saveElsewhere("bare", JSON.stringify(other));
+    saveElsewhere("bare", JSON.stringify({ program: other, saved: 1 }));
     expect(useProgram.getState()).toMatchObject({ program: other, past: [], future: [] });
     vi.advanceTimersByTime(SAVE_DELAY);
     expect(readStoredProgram("bare")).toEqual(other);
   });
 
-  it("another tab's save of another program, one migrate() rejects, or a removal changes nothing", () => {
+  it("another window's save of another program, one migrate() rejects, or a removal changes nothing", () => {
     useProgram.getState().load("bare");
     const opened = useProgram.getState().program;
     const next = withMain(opened, [print(num(1))]);
     useProgram.getState().edit(next);
-    saveElsewhere("play-abcdefghijkl", JSON.stringify(createProgram("")));
+    saveElsewhere("play-abcdefghijkl", JSON.stringify({ program: createProgram(""), saved: 1 }));
     saveElsewhere("bare", "{not json");
     localStorage.removeItem(programKey("bare"));
     window.dispatchEvent(new StorageEvent("storage", { key: programKey("bare") }));
@@ -226,36 +236,62 @@ describe("program store", () => {
     expect(readStoredProgram("bare")).toEqual(next);
   });
 
-  it("a Playground program has a play- id, and its saves are indexed by time", () => {
+  it("a Playground program has a play- id, and its key holds it with the time of its last save", () => {
     vi.setSystemTime(1000);
     const id = createPlaygroundProgram({ ...createProgram("Mine"), challengeId: "bare" });
     expect(isPlaygroundId(id)).toBe(true);
     expect(id).toMatch(/^play-[A-Za-z0-9_-]{12}$/);
-    expect(readIndex()).toEqual({ [id]: { edited: 1000 } });
-    expect(readStoredProgram(id)).toEqual(createProgram("Mine"));
+    expect(readStoredValue(id)).toEqual({ program: createProgram("Mine"), saved: 1000 });
 
     useProgram.getState().load(id);
     vi.setSystemTime(5000);
     useProgram.getState().edit({ ...useProgram.getState().program, title: "Renamed" });
     vi.advanceTimersByTime(SAVE_DELAY);
-    expect(readIndex()[id]?.edited).toBe(5000 + SAVE_DELAY);
-    expect(storedTitle(id)).toBe("Renamed");
-    expect(playgroundRows(storedTitle)).toEqual([
-      { id, title: "Renamed", edited: 5000 + SAVE_DELAY },
-    ]);
+    expect(playgroundRows()).toEqual([{ id, title: "Renamed", saved: 5000 + SAVE_DELAY }]);
 
     deletePlaygroundProgram(id);
-    expect(readIndex()).toEqual({});
-    expect(readStoredProgram(id)).toBeNull();
-    expect(localStorage.getItem(PLAYGROUND_STORAGE_KEY)).toBe("{}");
+    expect(playgroundRows()).toEqual([]);
+    expect(localStorage.length).toBe(0);
   });
 
-  it("rows are ordered by last edit, the latest first", () => {
-    localStorage.setItem(
-      PLAYGROUND_STORAGE_KEY,
-      JSON.stringify({ "play-a": { edited: 1 }, "play-b": { edited: 3 }, "play-c": { edited: 2 } }),
-    );
-    const rows = playgroundRows((id) => id);
-    expect(rows.map((row) => row.id)).toEqual(["play-b", "play-c", "play-a"]);
+  it("a save of a Playground program writes only while its key exists", () => {
+    const id = createPlaygroundProgram(createProgram("Doomed"));
+    useProgram.getState().load(id);
+    const opened = useProgram.getState().program;
+    useProgram.getState().edit({ ...opened, title: "Doomed!" });
+    localStorage.removeItem(programKey(id));
+    vi.advanceTimersByTime(SAVE_DELAY);
+    expect(localStorage.getItem(programKey(id))).toBeNull();
+
+    useProgram.getState().load("play-abcdefghijkl");
+    useProgram.getState().edit(withMain(useProgram.getState().program, [print(num(1))]));
+    flushSave();
+    expect(localStorage.getItem(programKey("play-abcdefghijkl"))).toBeNull();
+  });
+
+  it("another window's delete of the open Playground program keeps it open and writes nothing", () => {
+    const id = createPlaygroundProgram(createProgram("Doomed"));
+    useProgram.getState().load(id);
+    const opened = useProgram.getState().program;
+    const next = { ...opened, title: "Doomed!" };
+    useProgram.getState().edit(next);
+    localStorage.removeItem(programKey(id));
+    window.dispatchEvent(new StorageEvent("storage", { key: programKey(id) }));
+    expect(useProgram.getState()).toMatchObject({ program: next, past: [opened] });
+    window.dispatchEvent(new Event("blur"));
+    expect(localStorage.getItem(programKey(id))).toBeNull();
+  });
+
+  it("rows are the Playground program keys that storage holds, the latest save first", () => {
+    storeProgram("play-a", createProgram("A"), 1);
+    storeProgram("play-b", createProgram("B"), 3);
+    storeProgram("play-c", createProgram("C"), 2);
+    storeProgram("bare", createProgram("Bare"), 4);
+    localStorage.setItem(programKey("play-d"), "{not json");
+    expect(playgroundRows()).toEqual([
+      { id: "play-b", title: "B", saved: 3 },
+      { id: "play-c", title: "C", saved: 2 },
+      { id: "play-a", title: "A", saved: 1 },
+    ]);
   });
 });

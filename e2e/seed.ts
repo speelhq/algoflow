@@ -16,23 +16,24 @@ export function readSolution(id: string): Record<string, unknown> {
   return solution;
 }
 
+/** Stores `program` under `id`, as saved at the time 0. */
 export async function seedProgram(page: Page, id: string, program: unknown): Promise<void> {
+  await seedProgramSavedAt(page, id, program, 0);
+}
+
+/** Stores `program` under `id` as saved at `saved`, the time a Playground row shows. */
+export async function seedProgramSavedAt(
+  page: Page,
+  id: string,
+  program: unknown,
+  saved: number,
+): Promise<void> {
   await page.addInitScript(
     ([key, value]) => {
       localStorage.setItem(key, value);
     },
-    [`algoflow:program:${id}`, JSON.stringify(program)] as const,
+    [`algoflow:program:${id}`, JSON.stringify({ program, saved })] as const,
   );
-}
-
-/** Lists Playground programs, each stored with `seedProgram`, under `algoflow:playground`. */
-export async function seedPlayground(
-  page: Page,
-  index: Record<string, { edited: number }>,
-): Promise<void> {
-  await page.addInitScript((value) => {
-    localStorage.setItem("algoflow:playground", value);
-  }, JSON.stringify(index));
 }
 
 /**
