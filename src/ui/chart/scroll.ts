@@ -106,14 +106,16 @@ export function useScrollIntoSight(
 
 /**
  * A mouse drag that starts on the empty canvas scrolls it with the pointer (`chart.md`, Zoom and
- * highlight). The empty canvas is every part of the scroller's content outside the chart nodes of
- * `svg` and the `controls` layer of connectors, menus, and messages. A press on a scroll bar
- * targets the scroller itself, so it never starts a drag, whether the scroll bar takes room or
- * overlays the content. A touch or pen drag scrolls the canvas as the browser scrolls any page, so
- * handling it here too would scroll the canvas twice.
+ * highlight). The empty canvas is every part of the scroller's `content` outside the chart nodes of
+ * `svg` and the `controls` layer of connectors and menus. A press on a scroll bar targets the
+ * scroller itself, and a press on a diagnostic's message lands beside the content, so neither
+ * starts a drag, whether the scroll bar takes room or overlays the content. A touch or pen drag
+ * scrolls the canvas as the browser scrolls any page, so handling it here too would scroll the
+ * canvas twice.
  */
 export function useDragToScroll(
   scroller: RefObject<HTMLDivElement | null>,
+  content: RefObject<HTMLDivElement | null>,
   svg: RefObject<SVGSVGElement | null>,
   controls: RefObject<HTMLDivElement | null>,
 ) {
@@ -122,7 +124,7 @@ export function useDragToScroll(
     if (!element) return;
     const isEmptyCanvas = (target: EventTarget | null) =>
       target instanceof Element &&
-      target !== element &&
+      (content.current?.contains(target) ?? false) &&
       !controls.current?.contains(target) &&
       !(svg.current?.contains(target) && target.closest("[data-chart-node]"));
     const handlePointerDown = (down: PointerEvent) => {
@@ -151,5 +153,5 @@ export function useDragToScroll(
     };
     element.addEventListener("pointerdown", handlePointerDown);
     return () => element.removeEventListener("pointerdown", handlePointerDown);
-  }, [scroller, svg, controls]);
+  }, [scroller, content, svg, controls]);
 }

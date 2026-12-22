@@ -1,9 +1,11 @@
 // The flowchart as SVG from `layout()`. Shapes come from `ChartNode.shape`
 // and never from a block type. An HTML layer over the SVG,
 // under the same scale, holds the parts a learner interacts with (the Input chart nodes' menus,
-// the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
-// one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
-import { useMemo, useRef, type ReactNode, type RefObject } from "react";
+// the connectors, the editor) and the anchor of a diagnostic's message beside its chart node. Below
+// the chart, one bar holds what the canvas puts at its left (the path bar) and the zoom at its
+// right.
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { PreviewCard } from "@base-ui/react/preview-card";
 import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { NodeId } from "@/lang/types";
@@ -43,6 +45,8 @@ import { usePinchZoom, useWheelZoom, useZoom, type Zoom } from "./zoom";
 
 /** Margin around the chart, in chart units. */
 const PAD = 24;
+/** The distance in px from a chart node to its diagnostic's message. */
+const MESSAGE_GAP = 12;
 
 type Props = {
   chart: ChartLayout;
@@ -426,28 +430,72 @@ function Arrowheads() {
   );
 }
 
-/** A flagged chart node's diagnostic message beside it, held open while the pointer is over it. */
+/**
+ * A flagged chart node's diagnostic message beside it, held open while the pointer is over it. It
+ * is drawn into `canvas`, the element that scrolls the chart, so the block editor and the run bar
+ * stay above it and the wheel over it scrolls or zooms the chart.
+ */
 function HoverMessage(props: {
   node: PlacedNode;
   owner: NodeId;
   hover: (owner: NodeId | null) => void;
+  canvas: RefObject<HTMLDivElement | null>;
+  /** The margin in px at the canvas's top kept for the run bar, which would cover the message. */
+  inset: number;
   children: ReactNode;
 }) {
-  const { node, owner, hover, children } = props;
+  const { node, owner, hover, canvas, inset, children } = props;
   const box = toRowBox(node);
+  // The chart node's box, which the message is placed beside; it is no control of its own.
+  const [anchor, setAnchor] = useState<Element | null>(null);
   return (
     <div
-      className="pointer-events-auto absolute w-72 rounded-lg border bg-background p-2 shadow-md"
-      style={{ left: box.x + box.w + 12, top: box.y }}
-      data-testid="diagnostic-message"
-      onPointerEnter={(event) => {
-        if (isHovering(event)) hover(owner);
-      }}
-      onPointerLeave={(event) => {
-        if (isHovering(event)) hover(null);
-      }}
+      ref={setAnchor}
+      className="absolute"
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
     >
-      {children}
+      {/* A preview for a mouse or a pen, which the hover alone opens and closes, so no press and
+          no key closes it, and Esc still reaches the page. */}
+      <PreviewCard.Root
+        open
+        onOpenChange={(_open, details) => {
+          details.cancel();
+          details.allowPropagation();
+        }}
+      >
+        <PreviewCard.Portal container={canvas}>
+          {/* On the chart node's right, or on its left where the right lacks room, or else below
+              it or above it, and moved along that side only as far as it must to stay inside the
+              canvas, which clips it, and below the run bar; outside the layer that the zoom
+              scales. */}
+          <PreviewCard.Positioner
+            anchor={anchor}
+            side="right"
+            align="start"
+            sideOffset={MESSAGE_GAP}
+            collisionPadding={{
+              top: inset + EDITOR_GAP,
+              right: EDITOR_GAP,
+              bottom: EDITOR_GAP,
+              left: EDITOR_GAP,
+            }}
+            collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "end" }}
+          >
+            <PreviewCard.Popup
+              className="max-h-(--available-height) w-72 overflow-y-auto rounded-lg border bg-background p-2 shadow-md"
+              data-testid="diagnostic-message"
+              onPointerEnter={(event) => {
+                if (isHovering(event)) hover(owner);
+              }}
+              onPointerLeave={(event) => {
+                if (isHovering(event)) hover(null);
+              }}
+            >
+              {children}
+            </PreviewCard.Popup>
+          </PreviewCard.Positioner>
+        </PreviewCard.Portal>
+      </PreviewCard.Root>
     </div>
   );
 }
@@ -555,6 +603,7 @@ export function Chart(props: Props) {
   const editedBox = edited && toRowBox(edited);
   const area = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const controls = useRef<HTMLDivElement>(null);
   const canvasWidth = useElementSize(scroller).width;
@@ -611,7 +660,7 @@ export function Chart(props: Props) {
     ...sightView,
     sight: currentNode ? toSight(currentNode, false) : null,
   });
-  useDragToScroll(scroller, svg, controls);
+  useDragToScroll(scroller, content, svg, controls);
   const { messageOwner, hover } = useHoverMessage(svg, flags?.owners);
   const messageNode = messageOwner === null ? undefined : findBlockNode(chart.nodes, messageOwner);
 
@@ -660,6 +709,7 @@ export function Chart(props: Props) {
             {/* The content fills the canvas, so every press inside it outside the scroll bars lands
                 on the content (`useDragToScroll()`). */}
             <div
+              ref={content}
               className="min-h-full min-w-full"
               style={{ width: offset + width + editorRoom, height: top + height }}
             >
@@ -700,7 +750,13 @@ export function Chart(props: Props) {
                     style={{ transform: `scale(${scale}) translate(${PAD}px, ${PAD}px)` }}
                   >
                     {messageNode && flags && messageOwner !== null && (
-                      <HoverMessage node={messageNode} owner={messageOwner} hover={hover}>
+                      <HoverMessage
+                        node={messageNode}
+                        owner={messageOwner}
+                        hover={hover}
+                        canvas={scroller}
+                        inset={top}
+                      >
                         {flags.message(messageOwner)}
                       </HoverMessage>
                     )}

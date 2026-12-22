@@ -96,10 +96,10 @@ function applyFix(diagnostic: Diagnostic): void {
 export function DiagnosticMessage({ diagnostic }: { diagnostic: Diagnostic }) {
   return (
     <div
-      className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/5 p-2"
+      className="flex flex-col items-start gap-2 rounded-md border border-destructive/50 bg-destructive/5 p-2"
       role="alert"
     >
-      <span className="flex-1 text-destructive">{errorText(diagnostic)}</span>
+      <span className="text-destructive">{errorText(diagnostic)}</span>
       {diagnostic.fix && (
         <Button size="sm" variant="outline" onClick={() => applyFix(diagnostic)}>
           {t(`chart.fix.${diagnostic.fix}`, diagnostic.params)}
