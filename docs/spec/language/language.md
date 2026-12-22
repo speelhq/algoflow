@@ -434,6 +434,11 @@ fields.
 
 The edges of a graph join:
 
+- `Start` to the first Input chart node, and each Input chart node to the
+  next
+- the last Input chart node to the first part of the routine's region,
+  or to `End` where the region is empty. `Start` has this edge where the
+  routine has no Input chart node.
 - each part of a region to the next part, and the last part of a
   region to what follows the region
 - a branch's diamond to the first chart node of `yes` by `Yes`, and of
@@ -453,6 +458,9 @@ after it, and a region that ends in a jump has none to what follows it.
 A branch whose two regions end in a jump has no merge, because no edge
 would reach it, and the chart would draw a junction that no run passes.
 
+A `break` or a `continue` outside every loop counts as no jump. Its box
+joins the next part, or what follows its region, as any other box does.
+
 Each junction and each box has at most one edge out, and only a diamond
 or a check has two. So the edges between two chart nodes that a run
 visits one after the other are one path, which the diamond's answer
@@ -461,10 +469,9 @@ chooses.
 ### Regions
 
 The graph keeps the regions of the program (Program): `region` is the
-routine's region, and each branch and loop holds its regions. Each region
-of the graph is one indented block of the `Python` tab (`emitter.md`).
-A graph of chart nodes and edges alone was rejected, because the chart
-lays a branch's two regions side by side and a loop's body in its lanes
+routine's region, and each branch and loop holds its regions. A graph of
+chart nodes and edges alone was rejected, because the chart lays a
+branch's two regions side by side and a loop's body in its lanes
 (`chart.md`, Shapes), so it would have to find the regions again from
 the edges.
 
