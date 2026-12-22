@@ -63,7 +63,8 @@ function toValueParts(value: Params[string] | undefined): TextPart[] {
 
 /**
  * `text` cut into its own words and the value of each `{name}` placeholder that `params` holds; a
- * placeholder `params` has no value for stays as written. Empty pieces are left out.
+ * placeholder `params` has no value for stays as written. Empty words are left out, and an empty
+ * value that is code stays, so a sentence draws it as code: a `print` that printed an empty line.
  */
 function toTextParts(text: string, params: Params): TextPart[] {
   const parts: TextPart[] = [];
@@ -79,7 +80,7 @@ function toTextParts(text: string, params: Params): TextPart[] {
     at = match.index + whole.length;
   }
   parts.push({ text: text.slice(at), code: false });
-  return parts.filter((part) => part.text !== "");
+  return parts.filter((part) => part.code || part.text !== "");
 }
 
 export function interpolate(text: string, params?: Params): string {

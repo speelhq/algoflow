@@ -58,6 +58,13 @@ describe("t", () => {
     expect(t("run.narrate.write", params)).toBe("a list[1] is now 5");
   });
 
+  it("keeps a parameter's empty code as a part, and leaves out empty words", () => {
+    expect(tParts("run.narrate.print", { text: toCodeText("") })).toEqual([
+      { text: "Printed ", code: false },
+      { text: "", code: true },
+    ]);
+  });
+
   it("does not read placeholders from Object.prototype", () => {
     expect(interpolate("{toString} {constructor}", {})).toBe("{toString} {constructor}");
   });
