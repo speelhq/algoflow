@@ -1,10 +1,9 @@
 # Parser
 
 The parser reads one Python expression as an `Expr`. The emitter's
-`unparse` writes an `Expr` back as text (`emitter.md`). This file states the
-grammar the parser reads, how it reads a call, what it reads before a
-caret, the errors it reports, and the round trip between the parser and
-the emitter.
+`unparse` writes an `Expr` back as text (`emitter.md`). This file states
+the grammar that the parser reads, the errors that it reports, and what it
+finds in the text before a caret.
 
 ## Grammar
 
@@ -12,9 +11,9 @@ the emitter.
 
 `parse(text): Expr | ParseError`
 
-Whether a text parses depends only on the text and the registry, never
-on the program, so an edit elsewhere never turns a draft into a value or
-a value into a draft (`language.md`, Expressions, Drafts).
+Whether a text parses depends only on the text and the registry, not on
+the program. An edit elsewhere therefore never turns a draft into a value,
+or a value into a draft (`language.md`, Expressions, Drafts).
 
 The parser reads this grammar:
 
@@ -34,8 +33,8 @@ atom     := NUMBER | STRING | "True" | "False" | "None" | NAME
 args     := (expr ("," expr)*)?
 ```
 
-The parser reads the text of an `exprs` slot as `args`: its values
-separated by commas (`language.md`, Expressions, Drafts).
+The text of an `exprs` slot is the slot's values separated by commas
+(`language.md`, Expressions, Drafts). The parser reads it as `args`.
 
 In a string, the parser decodes these escapes as CPython does:
 
@@ -63,26 +62,24 @@ no backslash in it comes before a line break.
 A number literal that CPython rejects gives `E_PARSE_SYNTAX`. For
 example: `0777`.
 
-An int literal outside the int range (`language.md`, Run-time values,
-Int range), or a float literal beyond the largest float, gives
-`E_PARSE_SYNTAX` at its token. The parser rejects a float literal
-beyond the largest float because Python reads it as `inf`, which the
-JSON of a stored program would hold as `null`.
+These literals give `E_PARSE_SYNTAX` at their token:
 
-In a stored program, `migrate()` rejects an int literal outside the int
-range, or a float literal beyond the largest float, by the parser's own
-rule (`language.md`, Data, Faults that `migrate()` rejects).
+- an int literal outside the int range (`language.md`, Run-time values,
+  Int range)
+- a float literal beyond the largest float. Python reads it as `inf`, and
+  the JSON of a stored program would turn `inf` into `null`.
+
+`migrate()` rejects the same literals in a stored program
+(`language.md`, Data, Faults that `migrate()` rejects).
 
 A construct whose block definition isn't in the registry gives
 `E_PARSE_SYNTAX` at its token, so the registry alone determines what the
-language accepts. The parser rejects such a construct at its token because
-a grammar-legal form whose block definition isn't registered would
-otherwise fail later, in `unparse`, `validate`, or `run`, with an error
-that names an unknown block definition instead of a diagnostic. For
-example: `[1, 2]` and `xs[i]` parse only while their block definitions
-are registered.
+language accepts. The construct would otherwise fail later, in `unparse`,
+`validate`, or `run`, with an error instead of a diagnostic. For example:
+`[1, 2]` and `xs[i]` parse only while their block definitions are
+registered.
 
-The parser reads no Python statement, for three reasons:
+The parser reads no Python statement, for these reasons:
 
 - A learner who can type Python doesn't need blocks.
 - The `Python` tab (`pages.md`, Panel, Python tab) is the way from blocks
@@ -92,60 +89,57 @@ The parser reads no Python statement, for three reasons:
 
 ## Calls
 
-This section states how the parser reads a call.
-
 The parser reads `NAME(...)` by the form of `NAME` (`language.md`,
 Identifiers), whatever the program defines:
 
 - a class name: a `new` of that class
-- any other name: the builtin's call when `NAME` names a builtin, and
-  otherwise a call of the program's function `NAME`
+- the name of a builtin: a call of the builtin
+- any other name: a call of the program's function `NAME`
 
 `validate()` resolves the call or the `new` (`language.md`, Scope,
-Resolving a call), and reports a name that resolves to nothing as
+Resolving a call). It reports a name that resolves to nothing as
 `E_UNKNOWN_CALL`.
 
-The parser resolves `a.b(...)` to one of two things:
+The parser reads `a.b(...)` as a call of one of these:
 
 - a method in `blocks.md`
 - the builtin that declares `a.b` as an alias (`blocks.md`, The block
   definition). For example: `random.randint`.
 
-An `a.b(...)` that is neither gives `E_UNKNOWN_CALL`.
+Any other `a.b(...)` gives `E_UNKNOWN_CALL`.
 
 ## Reading before a caret
 
-This section states what the parser reads in the text before a caret,
-which a value line's lists and its explanation line read (`editor.md`,
-Value list; Explanation line).
+`readBefore(text): CaretReading` reads a text that ends at the caret. A
+value line uses the reading for its lists and its explanation line
+(`editor.md`, Value list; Explanation line).
 
-`readBefore(text): CaretReading` reads a text that ends at the caret:
+The caret's text is the text after the innermost parenthesis or bracket
+that is still open, or the whole text when none is open. The reading
+says:
 
-- whether the caret is inside a text: the text holds a `"` or `'` that no
+- whether the caret is inside a text: after an opening `"` or `'` that no
   matching quote closes
-- the innermost parenthesis or bracket still open, where the caret's text
-  starts
-- whether a value is expected: the text since that parenthesis or bracket
-  is empty or ends with an operator or a `,`
-- the expression that ends at the caret: the largest expression that the
-  text since that parenthesis or bracket ends with
+- whether a value is expected: the caret's text is empty, or ends with an
+  operator or a `,`
+- the expression that ends at the caret: the largest expression at the end
+  of the caret's text
 - the value just before the caret: the largest expression that ends at the
   caret and binds as an atom (`blocks.md`, Notation, The form of an
   expression)
-- the operation one of whose slots holds the caret, and that slot
+- the operation that has the caret in one of its slots, and that slot
 
-The parser reads the operation from the text with an empty slot at the
-caret where a value is expected, and with each parenthesis and bracket
-still open closed. For example: in `dp[`, the caret is in the `index` slot
-of `dp[]`.
+When a value is expected, the parser puts an empty slot at the caret to
+find the operation. It also closes each open parenthesis and bracket. For
+example: in `dp[`, the caret is in the `index` slot of `dp[]`.
 
-The parser reads the largest expression that the text ends with, not the
-whole text, because a text that fails to parse earlier on would then give
-no value before the caret. For example: in `a b + c`, the expression that
+The parser reads the largest expression at the end of the text, not the
+whole text. A text that fails to parse earlier on would otherwise give no
+value before the caret. For example: in `a b + c`, the expression that
 ends at the caret is `b + c`.
 
-Where the text ends with no expression and expects no value, no
-expression ends at the caret. For example: `a.`.
+A text can end with no expression and expect no value. No expression then
+ends at the caret. For example: `a.`.
 
 ## Errors
 
@@ -156,21 +150,18 @@ The parser reports one of three codes:
 - `E_UNKNOWN_CALL`: an `a.b(...)` that names no method and no builtin's
   alias (Calls)
 
-Each code carries `position`, where the parser stops, so a value line
-underlines a draft's text from there (`editor.md`, Value line, Drafts).
+Each error has a `position`, where the parser stops. A value line uses it
+to underline a draft's text (`editor.md`, Value line, Drafts).
 
 ## Round trip
 
-This section states that the parser reads back what the emitter
-writes.
-
 For an expression `e` that neither is nor holds a draft (`language.md`,
-Expressions, Drafts), `parse(unparse(e))` is `e` apart from each
-`NodeId`, so `unparse(parse(s))` is a fixed point of `unparse ∘ parse`.
+Expressions, Drafts), `parse(unparse(e))` is `e` apart from each `NodeId`.
+`unparse(parse(s))` is therefore a fixed point of `unparse ∘ parse`.
 
-The round trip compares expressions, not texts, because only the
-expression shows a lost meaning. For example: `a - (b - c)` written as
-`a - b - c` parses and writes back unchanged.
+The round trip compares expressions, not texts, because a text doesn't
+show that its meaning has changed. For example: `a - (b - c)` written as
+`a - b - c` parses, and `unparse` writes the same text again.
 
 ## Verification
 
