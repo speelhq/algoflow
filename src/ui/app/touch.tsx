@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/primitives/tooltip";
 
-/** A touch held this long without moving is a long press, as iPadOS recognizes one by default. */
+/** A touch held this long is a long press, as iPadOS recognizes one by default. */
 export const LONG_PRESS_MS = 500;
 
-/** How far in px a touch may move and still be held, as dnd-kit's touch sensor allows. */
-export const LONG_PRESS_TOLERANCE_PX = 5;
+/** How far in px a touch may move and still be held, as iPadOS allows by default. */
+export const LONG_PRESS_TOLERANCE_PX = 10;
 
 /** Whether a pointer event comes from a pointer that hovers: a mouse or a pen, never a touch. */
 export const isHovering = (event: Pick<PointerEvent, "pointerType">): boolean =>

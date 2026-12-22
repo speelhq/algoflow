@@ -120,6 +120,26 @@ test("a long press on Duplicate shows its name and duplicates nothing", async ({
   await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0, { timeout: 3000 });
 });
 
+test("a finger that moves 8 px still makes a long press, and one that moves 12 px does not", async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page);
+  const tip = page.locator('[data-slot="tooltip-content"]');
+  await page.locator('[data-block="fzb-prnt-001"][data-part="stmt"]').tap();
+  const at = await centerOf(page, page.getByRole("button", { name: "Duplicate" }));
+  const holdAndMove = async (px: number) => {
+    await touch(cdp, "touchStart", [at]);
+    await moveFinger(cdp, at, { x: at.x, y: at.y + px }, 4);
+    await page.waitForTimeout(700);
+  };
+  await holdAndMove(12);
+  await expect(tip).toHaveCount(0);
+  await touch(cdp, "touchEnd", []);
+  await holdAndMove(8);
+  await expect(tip).toHaveText("Duplicate");
+  await touch(cdp, "touchEnd", []);
+});
+
 test("a long press on Speed shows its name and opens no menu; on a disabled Step, nothing", async ({
   page,
 }) => {
