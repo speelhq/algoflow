@@ -1,5 +1,6 @@
 // Schema, validation, interpreter, and CPython agreement for
-// every challenge (or the files given as arguments), then the i18n check and the reference check.
+// every challenge (or the files given as arguments), then the i18n check, the reference check, and
+// the prose check.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +10,7 @@ import { runPython } from "./lib/cpython";
 import { repoFiles } from "./lib/files";
 import { checkI18n, formatReport } from "./lib/i18n-check";
 import { checkPlans } from "./lib/plans";
+import { checkProse, formatProse } from "./lib/prose";
 import { checkReferences, formatReferences } from "./lib/references";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -81,4 +83,7 @@ const i18nFailed = i18n.unknown.length + i18n.unused.length + i18n.missing.lengt
 const broken = checkReferences({ root, files: repository });
 for (const line of formatReferences(broken)) console.log(line);
 
-process.exit(failed > 0 || i18nFailed || broken.length > 0 ? 1 : 0);
+const prose = checkProse({ root, files: repository });
+for (const line of formatProse(prose)) console.log(line);
+
+process.exit(failed > 0 || i18nFailed || broken.length > 0 || prose.length > 0 ? 1 : 0);
