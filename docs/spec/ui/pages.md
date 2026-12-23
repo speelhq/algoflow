@@ -596,6 +596,12 @@ A message, a `help` text, and an explanation say that a variable gets
 or has a value, never that it is created, because a variable has no
 form of its own for its first value (`blocks.md`, Notation).
 
+The message of `E_DECLARE_FIRST` says why the variable can lack a value,
+not what to do, because two changes fix it. The learner can give the
+variable a value before the `if` or the loop, or on the path that gives it
+none. `Give {name} a value before the if or loop` was rejected, because it
+hid an `else` that the learner had forgotten.
+
 ## Catalogs
 
 A catalog holds the strings of one locale that the application words.
@@ -628,9 +634,7 @@ wherever it shows. The namespaces are:
 
 A text that several parts show for one thing has one key, in the
 namespace of the part whose statement defines the thing. For example:
-the narration repeats an edge's label from `chart.*`, and the block
-editor labels a diagnostic's fix button from `chart.*` (`chart.md`,
-Editing on the chart, Diagnostics).
+the narration repeats an edge's label from `chart.*`.
 
 The texts of one control or field are the leaves of one key, with these
 names:
@@ -953,8 +957,8 @@ every sentence of the page. Their code is:
   nothing, and the closest name to it
 
 A label, a `help` text, a kind, a count, and `Yes` or `No` are words.
-An error's message is words throughout, because the block editor and
-the chart draw the same message in Geist.
+An error's message is words throughout, because the block editor draws a
+diagnostic's message in Geist, and so does the chart a refused drop's.
 
 These were rejected:
 
@@ -1010,7 +1014,8 @@ The end-to-end suite draws, in each locale:
   Run, Wrong Answer, Accepted, Solution, the Python tab, Run inside a
   function, Playground, a Playground program, a branch whose condition
   has `and` and `or` in build mode, that branch's answer where a
-  comparison decides it and where a comparison is never checked,
+  comparison decides it and where a comparison is never checked, a chart
+  node with the mark of a diagnostic,
   `Variables` with each variable on one row, with a row cut at the
   panel's edge, with a list's row open, with a long list opened into
   ranges, and with what a step read and wrote highlighted on an open
@@ -1018,10 +1023,10 @@ The end-to-end suite draws, in each locale:
   and Module
 - one screenshot per state of a part that opens over the canvas: the
   block menu, the block menu with the program's own functions, the Input
-  chart node's menu, a diagnostic's message, and the block editor while
-  it names a variable, where a value is expected, while a value is
-  typed, after a number, after a list, after a check, while it sets an
-  item, and on a loop inside a loop
+  chart node's menu, and the block editor while it shows a diagnostic's
+  message, while it names a variable, where a value is expected, while a
+  value is typed, after a number, after a list, after a check, while it
+  sets an item, and on a loop inside a loop
 - one per view (`views.md`): the views chosen by value, the object
   graph, and the views a learner switches to
 

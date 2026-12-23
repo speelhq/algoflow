@@ -48,7 +48,8 @@ Clicking `Start name(params)` opens the function's editor, which holds:
 - the ordered parameters, with controls that add and remove one
 - `Delete function`
 - `Move to module…` (`modules.md`, Operations)
-- the function's diagnostics (Editing on the chart, Diagnostics)
+- the message of each of the function's diagnostics, right below the
+  field of the name that it refuses (Editing on the chart, Diagnostics)
 
 The `Start` terminal is the function's signature, so its editor holds
 the function's own operations, and the path bar only navigates.
@@ -82,8 +83,9 @@ The path bar holds two things:
   reads `main`, `name(params)` for a function, or the class name.
 
 Each listed chart or attribute table that holds a diagnostic and isn't
-shown carries a red dot, and so does the button while such a chart or
-attribute table exists.
+shown carries the mark of a diagnostic (Editing on the chart,
+Diagnostics), and so does the button while such a chart or attribute
+table exists.
 
 In build mode, the path is the trail of `Open <name>` (`editor.md`, Block
 editor):
@@ -376,7 +378,8 @@ current chart node's ring is `--selection` at 2 px.
 ## Editing on the chart
 
 The learner builds the program on the chart: inserts a block at a
-connector, selects a block, drags it, and reads its diagnostics.
+connector, selects a block, drags it, and sees which blocks have a
+diagnostic.
 
 ### Connectors
 
@@ -417,7 +420,8 @@ run never reaches, drawn on a path that the chosen block doesn't join.
 ### Selection and keys
 
 A click on a chart node whose block is a statement block (Shapes) selects
-that block. These keys work on the selection:
+that block. It also opens the block's editor (`editor.md`, Block editor).
+These keys work on the selection:
 
 - Delete and Backspace remove it while its editor is closed, and a
   compound statement goes with its regions (`editor.md`, Block editor)
@@ -477,28 +481,26 @@ that the learner aims at included.
 
 ### Diagnostics
 
-A chart node with a diagnostic shows a red dot. Hovering the chart node
-with a mouse shows the message and, when `fix` is set, a button that
-applies the fix. Its block's editor shows the same message and button at
-its top, so a tap, which selects the block and opens its editor, shows
-them by touch.
+A chart node shows a mark when its block's editor is closed and would
+show a message (`editor.md`, Block editor, Diagnostics). The mark is a
+triangle with an exclamation mark, at the chart node's top right. On a
+diamond, it is right of the condition's first line, where a run marks a
+comparison (`run.md`, Path and marks, A comparison's mark). A loop over
+values shows it on its check (Shapes, Loops).
 
-A chart node shows no dot, and its block's editor no message at its top,
-for a diagnostic of what the learner hasn't finished, because a block
-drawn red while it is built would report an error before the learner had
-finished its value. What the learner hasn't finished is:
+A click on the mark is a click on the chart node, so it opens the editor
+that shows the message (Selection and keys).
 
-- a draft, an empty slot included (`language.md`, Expressions, Drafts)
-- every diagnostic of a block while a field of its lines has the
-  keyboard (`editor.md`, Block editor)
+A chart node shows no mark while its block's editor is open. A mark there
+was rejected, because the editor already shows the message beside the
+chart node.
 
-`Run` and `Submit` report both (`run.md`, Run bar, Starting a run). A
-draft's message then shows on its editor's explanation line (`editor.md`,
-Value line, Drafts).
+A message beside the chart node while the mouse is over it was rejected.
+The canvas's edge cut the message off, a scroll closed it, and a touch
+screen has no hover.
 
-A function's diagnostic shows on that function's `Start` chart node, and
-the function's editor shows its message. For example: `E_DUPLICATE_NAME`
-for two parameters of one name.
+A function's mark is on the function's `Start` chart node. For example:
+`E_DUPLICATE_NAME` for two parameters of one name.
 
 ## Zoom and highlight
 

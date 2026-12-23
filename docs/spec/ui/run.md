@@ -29,12 +29,13 @@ When the program has a diagnostic, neither `Run` nor `Submit` starts.
 Instead, each:
 
 - shows the chart of the first node with a diagnostic
-- selects that node's statement, or, for a function's diagnostic, clears
-  the selection and opens the function's editor
-- shows its message (`chart.md`, Editing on the chart)
+- selects that node's statement and opens its editor, or, for a function's
+  diagnostic, clears the selection and opens the function's editor
+- shows its message in that editor (`editor.md`, Block editor,
+  Diagnostics)
 
-What the learner hasn't finished (`chart.md`, Editing on the chart,
-Diagnostics) is reported only this way.
+What the learner hasn't finished (`editor.md`, Block editor, Diagnostics)
+is reported only this way.
 
 `Run` is never disabled for a diagnostic, because a disabled button gives
 no reason.
