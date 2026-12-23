@@ -178,6 +178,7 @@ export const DIAGNOSTIC_CODES = [
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[number];
 
 export type Diagnostic = {
+  /** The smallest node that has the fault (`language.md`, Validation). */
   nodeId: NodeId;
   code: DiagnosticCode;
   params: Record<string, string | number>;

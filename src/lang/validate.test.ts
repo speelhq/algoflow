@@ -36,9 +36,9 @@ describe("validate (language.md, Validation)", () => {
   });
 
   it("E_UNDEFINED: a name that is not visible", () => {
-    const stmt = print(v("x"));
-    expect(validate(program([stmt]))).toEqual([
-      { nodeId: stmt.id, code: "E_UNDEFINED", params: { name: "x" } },
+    const read = v("x");
+    expect(validate(program([print(bin("+", read, num(1)))]))).toEqual([
+      { nodeId: read.id, code: "E_UNDEFINED", params: { name: "x" } },
     ]);
     expect(codes(program([assign("x", num(1)), print(v("x"))]))).toEqual([]);
     expect(codes(program([assign("x", bin("+", v("x"), num(1)))]))).toEqual(["E_UNDEFINED"]);
@@ -46,10 +46,11 @@ describe("validate (language.md, Validation)", () => {
 
   it("E_DECLARE_FIRST: first assigned inside a compound statement and read after it, with the hoist fix", () => {
     const branch = if_(v("c"), [assign("x", num(1))]);
-    const use = print(v("x"));
+    const read = v("x");
+    const use = print(read);
     expect(validate(createProgramWithInput([branch, use]))).toEqual([
       {
-        nodeId: use.id,
+        nodeId: read.id,
         code: "E_DECLARE_FIRST",
         params: { name: "x", compound: branch.id },
         fix: "hoistAssign",
@@ -108,8 +109,8 @@ describe("validate (language.md, Validation)", () => {
     const use = print(v("x"));
     // The if that assigns the name on every path makes it visible after it.
     expect(codes(createProgramWithInput([some, every, use]))).toEqual([]);
-    const read = print(v("x"));
-    expect(validate(createProgramWithInput([some, read, every]))).toEqual([
+    const read = v("x");
+    expect(validate(createProgramWithInput([some, print(read), every]))).toEqual([
       {
         nodeId: read.id,
         code: "E_DECLARE_FIRST",
@@ -121,10 +122,10 @@ describe("validate (language.md, Validation)", () => {
 
   it("E_DECLARE_FIRST: a name assigned two compound statements deep points at the outermost one", () => {
     const outer = if_(v("c"), [if_(v("c"), [assign("x", num(1))])]);
-    const use = print(v("x"));
-    expect(validate(createProgramWithInput([outer, use]))).toEqual([
+    const read = v("x");
+    expect(validate(createProgramWithInput([outer, print(read)]))).toEqual([
       {
-        nodeId: use.id,
+        nodeId: read.id,
         code: "E_DECLARE_FIRST",
         params: { name: "x", compound: outer.id },
         fix: "hoistAssign",
@@ -136,9 +137,10 @@ describe("validate (language.md, Validation)", () => {
 
   it("E_DUPLICATE_NAME: a variable may not shadow a function or a builtin; params are unique", () => {
     const fn = { id: "f0000000000f", name: "count", params: ["a", "a"], body: [] };
-    expect(validate(program([assign("count", num(0))], { functions: [fn] }))).toEqual([
+    const count = v("count");
+    expect(validate(program([ast.assignTo(count, num(0))], { functions: [fn] }))).toEqual([
       { nodeId: fn.id, code: "E_DUPLICATE_NAME", params: { name: "a" } },
-      { nodeId: expect.any(String), code: "E_DUPLICATE_NAME", params: { name: "count" } },
+      { nodeId: count.id, code: "E_DUPLICATE_NAME", params: { name: "count" } },
     ]);
     const shadow = { id: "f0000000000g", name: "randint", params: [], body: [] };
     expect(codes(program([], { functions: [shadow] }))).toEqual(["E_DUPLICATE_NAME"]);
@@ -146,9 +148,10 @@ describe("validate (language.md, Validation)", () => {
   });
 
   it("E_LOOP_VARIABLE_OUTSIDE: a loop's variable read outside its loop", () => {
-    const after = print(v("i"));
+    const read = v("i");
+    const after = print(read);
     expect(validate(program([each("i", range(num(3)), []), after]))).toEqual([
-      { nodeId: after.id, code: "E_LOOP_VARIABLE_OUTSIDE", params: { name: "i" } },
+      { nodeId: read.id, code: "E_LOOP_VARIABLE_OUTSIDE", params: { name: "i" } },
     ]);
     expect(codes(program([each("i", range(num(3)), [print(v("i"))])]))).toEqual([]);
     expect(codes(program([print(v("i")), each("i", range(num(3)), [])]))).toEqual([
@@ -230,6 +233,10 @@ describe("validate (language.md, Validation)", () => {
       expect(codes(program([assign(bad, num(1))])), bad).toContain("E_BAD_NAME");
       expect(codes(program([each(bad, range(num(1)), [])])), bad).toContain("E_BAD_NAME");
     }
+    const bad = v("myTotal");
+    expect(validate(program([ast.assignTo(bad, num(1))]))).toEqual([
+      { nodeId: bad.id, code: "E_BAD_NAME", params: { name: "myTotal" } },
+    ]);
     expect(codes(program([assign("total_2", num(1))]))).toEqual([]);
     const fn = { id: "f0000000000f", name: "Twice", params: [], body: [] };
     const p = program([], { functions: [fn] });
@@ -276,9 +283,9 @@ describe("validate (language.md, Validation)", () => {
   });
 
   it("E_ARITY: builtins and user functions", () => {
-    const stmt = assign("m", call("min", num(1)));
-    expect(validate(program([stmt]))).toEqual([
-      { nodeId: stmt.id, code: "E_ARITY", params: { name: "min", expected: 2, got: 1 } },
+    const short = call("min", num(1));
+    expect(validate(program([assign("m", short)]))).toEqual([
+      { nodeId: short.id, code: "E_ARITY", params: { name: "min", expected: 2, got: 1 } },
     ]);
     const fn = { id: "f0000000000f", name: "f", params: ["a", "b"], body: [] };
     expect(codes(program([exprStmt(call("f", num(1)))], { functions: [fn] }))).toEqual(["E_ARITY"]);
@@ -288,9 +295,9 @@ describe("validate (language.md, Validation)", () => {
   });
 
   it("E_UNKNOWN_CALL: unknown function", () => {
-    const stmt = exprStmt(call("nope", num(1)));
-    expect(validate(program([stmt]))).toEqual([
-      { nodeId: stmt.id, code: "E_UNKNOWN_CALL", params: { name: "nope" } },
+    const unknown = call("nope", num(1));
+    expect(validate(program([exprStmt(unknown)]))).toEqual([
+      { nodeId: unknown.id, code: "E_UNKNOWN_CALL", params: { name: "nope" } },
     ]);
     expect(codes(program([exprStmt(call("abs", num(1)))]))).toEqual([]);
     const fn = { id: "f0000000000f", name: "f", params: [], body: [] };
@@ -353,9 +360,10 @@ describe("validate (language.md, Validation)", () => {
   });
 
   it("E_ARITY: a method passed another number of arguments than its parameters take", () => {
-    const stmt = exprStmt(ast.method(ast.v("nums"), "insert", num(5)));
-    expect(validate(program([stmt], { inputs: [{ name: "nums", kind: "list" }] }))).toEqual([
-      { nodeId: stmt.id, code: "E_ARITY", params: { name: "insert", expected: 2, got: 1 } },
+    const short = ast.method(ast.v("nums"), "insert", num(5));
+    const inputs = [{ name: "nums", kind: "list" as const }];
+    expect(validate(program([exprStmt(short)], { inputs }))).toEqual([
+      { nodeId: short.id, code: "E_ARITY", params: { name: "insert", expected: 2, got: 1 } },
     ]);
   });
 
@@ -368,17 +376,18 @@ describe("validate (language.md, Validation)", () => {
 
   it("a bound variable is declared, not read; an item's list and position are read", () => {
     expect(codes(program([assign("x", num(1))]))).toEqual([]);
-    const item = ast.assignTo(ast.item(v("xs"), v("i")), num(1));
-    expect(validate(program([item]))).toEqual([
-      { nodeId: item.id, code: "E_UNDEFINED", params: { name: "xs" } },
-      { nodeId: item.id, code: "E_UNDEFINED", params: { name: "i" } },
+    const xs = v("xs");
+    const i = v("i");
+    expect(validate(program([ast.assignTo(ast.item(xs, i), num(1))]))).toEqual([
+      { nodeId: xs.id, code: "E_UNDEFINED", params: { name: "xs" } },
+      { nodeId: i.id, code: "E_UNDEFINED", params: { name: "i" } },
     ]);
   });
 
   it("a target of a slot that does not bind reads its variable (swap)", () => {
-    const stmt = ast.swap(v("x"), v("y"));
-    expect(validate(program([assign("y", num(1)), stmt]))).toEqual([
-      { nodeId: stmt.id, code: "E_UNDEFINED", params: { name: "x" } },
+    const x = v("x");
+    expect(validate(program([assign("y", num(1)), ast.swap(x, v("y"))]))).toEqual([
+      { nodeId: x.id, code: "E_UNDEFINED", params: { name: "x" } },
     ]);
   });
 

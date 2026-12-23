@@ -168,9 +168,11 @@ class Collector {
       this.calls(stmt);
       this.reads(scope);
       this.control(scope);
-      for (const { name } of declaredBy(stmt)) {
-        if (!isValidName(name)) this.report(stmt.id, "E_BAD_NAME", { name });
-        else if (this.isNameTaken(scope, name)) this.report(stmt.id, "E_DUPLICATE_NAME", { name });
+      for (const { name, target } of declaredBy(stmt)) {
+        if (!isValidName(name)) this.report(target.id, "E_BAD_NAME", { name });
+        else if (this.isNameTaken(scope, name)) {
+          this.report(target.id, "E_DUPLICATE_NAME", { name });
+        }
       }
     }
   }
@@ -208,12 +210,12 @@ class Collector {
       const name = findVariableName(expr);
       if (name === undefined || isVisible(visible, name)) continue;
       if (this.hasLoopName(routine, name)) {
-        this.report(stmt.id, "E_LOOP_VARIABLE_OUTSIDE", { name });
+        this.report(expr.id, "E_LOOP_VARIABLE_OUTSIDE", { name });
         continue;
       }
       const compound = declaredInside.get(name);
-      if (compound === undefined) this.report(stmt.id, "E_UNDEFINED", { name });
-      else this.report(stmt.id, "E_DECLARE_FIRST", { name, compound }, "hoistAssign");
+      if (compound === undefined) this.report(expr.id, "E_UNDEFINED", { name });
+      else this.report(expr.id, "E_DECLARE_FIRST", { name, compound }, "hoistAssign");
     }
   }
 
@@ -255,15 +257,15 @@ class Collector {
         case "method": {
           const expected = expectedArgs(def.params ?? [], callee.argc);
           if (expected !== undefined) {
-            this.report(stmt.id, "E_ARITY", { name: callee.name, expected, got: callee.argc });
+            this.report(expr.id, "E_ARITY", { name: callee.name, expected, got: callee.argc });
           }
           break;
         }
         case "function": {
           const fn = this.program.functions.find((f) => f.name === callee.name);
-          if (!fn) this.report(stmt.id, "E_UNKNOWN_CALL", { name: callee.name });
+          if (!fn) this.report(expr.id, "E_UNKNOWN_CALL", { name: callee.name });
           else if (fn.params.length !== callee.argc) {
-            this.report(stmt.id, "E_ARITY", {
+            this.report(expr.id, "E_ARITY", {
               name: callee.name,
               expected: fn.params.length,
               got: callee.argc,
