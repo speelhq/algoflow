@@ -114,6 +114,11 @@ reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
 - A space that set `Stop` apart from the step buttons was rejected,
   because `Stop` acts on the run as they do (`docs/spec/ui/run.md`, Run
   bar, Controls).
+- Every diamond of the chart has one size, whatever its condition. A diamond
+  sized to its text was rejected, because a long condition would widen it
+  and move every edge around it.
+- A chart node's ring has the color of the edges. A ring in the border color
+  was rejected, because it is too faint on the chart's muted canvas.
 
 ## Screens
 
