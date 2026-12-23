@@ -727,22 +727,6 @@ A name that is visible before a compound statement stays visible after
 it, whatever the statement assigns. For example: `total = 0`, a loop
 whose body assigns `total`, and then `print(total)` give no diagnostic.
 
-The `compound` of `E_DECLARE_FIRST` is the first statement before the
-read, in the read's region or a region around it, that assigns the name
-on some paths while the name isn't visible, so the assignment that
-`hoistAssign` inserts comes before every one of them.
-
-`hoistAssign` fixes it by inserting `name = <default of the same type>`
-before the compound statement, and it takes the default from the first
-assignment to the name inside that statement:
-
-- `num` → `0`, or `0.0` when the number is a float
-- `str` → `""`
-- `bool` → `False`
-- `list` → `[]`
-- `dict` → `{}`
-- any other value → `None`
-
 ### Names a definition can't take
 
 A variable can't take a name that one of these holds (Resolving a call;
@@ -800,13 +784,20 @@ name gives `E_DUPLICATE_NAME`.
 ## Validation
 
 `validate(program): Diagnostic[]` runs after every edit and before every
-run. A `Diagnostic` is `{ nodeId, code, params, fix?: "hoistAssign" }`.
+run. A `Diagnostic` is `{ nodeId, code, params }`.
+
+`nodeId` names the smallest node that has the fault, so the block editor
+can mark the field to change (`editor.md`, Block editor, Diagnostics). For
+example: for `print(total + 1)`, `E_UNDEFINED` names the expression
+`total`. For a `break` outside a loop, `E_BREAK_OUTSIDE` names the
+statement.
+
 `validate()` reports these codes:
 
 | Code               | Condition                                                   | params                    |
 | ------------------ | ----------------------------------------------------------- | ------------------------- |
 | `E_UNDEFINED`      | a name not visible (Scope)                                  | `name`                    |
-| `E_DECLARE_FIRST`  | a name not visible before a compound statement that assigns it on some paths and not on every path, read after it (Scope) | `name`, `compound` |
+| `E_DECLARE_FIRST`  | a name not visible before a compound statement that assigns it on some paths and not on every path, read after it (Scope) | `name` |
 | `E_LOOP_VARIABLE_OUTSIDE` | a name not visible that a loop of its routine has (Scope, Visibility) | `name` |
 | `E_BAD_NAME`       | a name that breaks Identifiers                              | `name`                    |
 | `E_DUPLICATE_NAME` | a name taken twice (Program; Scope)                         | `name`                    |
@@ -830,8 +821,8 @@ the variable has no value yet, while the loop gives it one in its body.
 Such a read gives `E_LOOP_VARIABLE_OUTSIDE` even where an assignment
 inside an earlier compound statement takes the loop's name too, which
 reports `E_DUPLICATE_NAME`. It doesn't give `E_DECLARE_FIRST` there,
-because the fix `hoistAssign` would insert one more variable of the loop's
-name.
+because a value before that statement would need one more variable of the
+loop's name.
 
 `findPlacementError(program, stmts, place)` gives the `E_BREAK_OUTSIDE`
 or `E_RETURN_OUTSIDE` that a run of statements of one region, or a
@@ -849,7 +840,7 @@ and a drag can ask it for every connector it passes.
 `edit.ts` exports pure functions that return a new `Program`:
 `insertStmt`, `moveStmt`, `removeStmt`, `duplicateStmt`, `setExpr`,
 `removeExpr`, `renameName`, `setCaption`, `addFunction`, `removeFunction`, `addClass`,
-`removeClass`, `setAttributes`, `setParams`, and `hoistAssign`.
+`removeClass`, `setAttributes`, and `setParams`.
 
 Every edit keeps node ids unique.
 
@@ -905,10 +896,6 @@ compound statement's node id.
 `moveStmt` counts `index` in the destination region after it has removed
 the moved statement, because the chart computes the drop indicator
 on the list without the dragged block.
-
-`hoistAssign(program, compound, name)` takes `compound`, the node id of a
-compound statement, and inserts the assignment before that statement.
-That node id is the `compound` that `E_DECLARE_FIRST` reports.
 
 The other edits address nodes by node id. `setExpr` sets an `exprs` slot
 to its items as a whole, because a field edits the slot as one text

@@ -122,8 +122,8 @@ whose name a diagnostic refuses, because its entry would insert a call
 that validation refuses, or a call of the builtin. For example: a
 function named `for` or `abs`.
 
-The diagnostic on that function's `Start` chart node says why (`chart.md`,
-Editing on the chart).
+The function's editor shows the diagnostic's message, which says why
+(`chart.md`, Editing on the chart, Diagnostics).
 
 ## Block editor
 
@@ -203,20 +203,13 @@ editor scrolls within its height.
 
 From top to bottom, the editor holds:
 
-- the block's diagnostics, each with its message and, when `fix` is set,
-  the button that applies the fix (`chart.md`, Editing on the chart,
-  Diagnostics)
 - the caption line (Captions), with `Duplicate` and `Delete` as icon
   buttons after its field, and `Open <name>` when the block calls a
   function or constructs a class
-- the block's lines, with their slots editable in place
+- the block's lines, with their slots editable in place and the messages
+  of the block's diagnostics below them (Diagnostics)
 - the value list of the focused slot (Value list)
 - the explanation line (Explanation line)
-
-The diagnostic that `Run` or `Submit` led to comes first among the
-block's diagnostics (`run.md`, Run bar, Starting a run), rather than in
-the order validation reports them, because it is the one the learner was
-sent to fix.
 
 A separator divides each of the caption line, the block's lines, and
 that list from the next.
@@ -368,6 +361,64 @@ The editor itself takes its explanation line as its accessible
 description, so a screen reader reads the ways out when the editor itself
 takes the keyboard.
 
+### Diagnostics
+
+The editor shows the message of each diagnostic of its block
+(`language.md`, Validation; `pages.md`, Messages), next to the part to
+change:
+
+- When a field of the lines has the diagnostic's node, the field is marked
+  as an error. The message is right below the field's line.
+- When no field has the node, the message is right below the block's last
+  line. For example: `E_RETURN_OUTSIDE`.
+- A block with no line, such as `break`, shows the message where its lines
+  would be.
+
+The icon of the chart node's mark comes before each message (`chart.md`,
+Editing on the chart, Diagnostics).
+
+When diagnostics below one line have the same message, the line shows it
+once. For example: `total + total` while `total` has no value.
+
+While a marked field has the keyboard, the error mark replaces the focus
+mark.
+
+For assistive technology, a marked field's accessible description is its
+messages. A screen reader announces a message when the message appears.
+
+These were rejected:
+
+- A message at the editor's top, because it was apart from the field to
+  change.
+- A draft's message on the explanation line. It was apart from the field,
+  and it replaced the help for the highlighted entry.
+- A button that gave the variable of `E_DECLARE_FIRST` a default before the
+  `if` or the loop. The default hid an `else` that the learner had
+  forgotten. A default of `None` made the run stop at a later block.
+
+The editor shows no message for what the learner hasn't finished. A
+message there would report an error while the learner still writes the
+value. What the learner hasn't finished is:
+
+- a draft, an empty slot included (`language.md`, Expressions, Drafts)
+- a field that the learner is filling
+
+The learner is filling a field from the first change to its text until the
+keyboard leaves it. The change is typing, composed text included, or a
+choice in the value list (Value line, Keys; Value list, Choosing). An undo
+or a redo is no such change, because it brings back an earlier value. In a
+block that the block menu has just inserted, the learner is also filling
+the first field that takes the keyboard. For example: `greet()` lacks its
+argument until the learner types it.
+
+Hiding a field's message as soon as the field has the keyboard was
+rejected. A click on a wrong value on the chart would then open an editor
+that shows no message.
+
+Once `Run` or `Submit` leads to a diagnostic (`run.md`, Run bar, Starting a
+run), the learner is filling no field until the next change to a field's
+text. Value line, Drafts, states how long a draft's message then stays.
+
 ## Value line
 
 A value line is a text field that edits one part of a statement as
@@ -506,21 +557,17 @@ short word reach unrelated names. For example: `totl` and `Not`.
 ### Drafts
 
 A value line shows a draft's text as typed. Once `Run` or `Submit` leads
-to the draft (`run.md`, Run bar, Starting a run), the line draws a red
-border and ring, and it underlines its text from the error's position
-(`parser.md`, Errors), or all of it for `E_NOT_TARGET`. The explanation
-line then shows the error's message.
+to the draft (`run.md`, Run bar, Starting a run), the editor shows the
+draft's message (Block editor, Diagnostics). The line underlines the
+draft's text from the error's position (`parser.md`, Errors), or all of it
+for `E_NOT_TARGET`.
 
-The line keeps the red border and ring, in place of the selection
-color's while it has the keyboard, and its underline, and the explanation
-line keeps the message, until the slot no longer holds that draft or the
-next `Run` or `Submit` leads to another diagnostic. They stay while the
+The message and the underline stay until the slot no longer has that draft,
+or until the next `Run` or `Submit` leads to another diagnostic. They are
+hidden only while the learner is filling the field. They stay while the
 editor closes and opens again. Ending them when the editor closes was
-rejected, because a learner who closes it to read the problem or the
+rejected. A learner who closes it to read the problem or the
 chart would come back to a field that looks fixed.
-
-The border marks the line, and not only its text, because an empty slot
-has no text to underline.
 
 ### Empty slots
 
@@ -864,7 +911,6 @@ list highlights or the caret is in:
 | a rename's row | that it renames `<old>` to `<new>` wherever the routine uses it, with the other statements that it changes |
 | any other variable | its name with its kind and the statement that first gives it a value (`A number variable. It first gets a value in: i ← 1.`, `editor.explain.variablePlain` when it has no kind) |
 | inside an operation's slot, read from the text before the caret as the value list reads it (Value list) | the operation's name (the entry offered after the kind of the value in its first slot, `Join with another list` for `+` after a list) and its notation with every slot as the text in it, parenthesized as the chart parenthesizes it, a slot with no text as its hint (`blocks.md`, Notation, Drawing), and the slot the caret is in underlined (`dp[value]`, its `value` underlined) |
-| a draft that `Run` or `Submit` led to | its error's message (Value line, Drafts) |
 | a word that matches nothing | the closest name (Value line), or `editor.nothingLike` when none is close |
 | the editor itself (Block editor) | that Enter closes the editor and keeps the selection, that Esc closes it and clears the selection, and that the editor's `Delete`, or Enter and then Delete, removes the block (`editor.explain.editor`) |
 | anything else | the block definition's help (`block.<key>.help`) |
@@ -876,16 +922,12 @@ rejected, because a long name left the help a narrow column beside it.
 Where several rows apply, the line shows the first of these, in this
 order:
 
-- a draft that `Run` or `Submit` led to
 - a word that matches nothing
 - what the value list highlights, other than `Show all`, whose name says
   what it does
 - the operation one of whose slots holds the caret
 - the editor itself
 - the block definition's help
-
-A draft's message comes before what the value list highlights, rather
-than after it, because the learner was sent to the draft to fix it.
 
 ## Verification
 
@@ -896,4 +938,5 @@ The tests of `src/ui/editor` cover:
 - a value line's text, drafts, keys, choosing, moving, and value list
 - what a target's line takes and lists
 - the name list
+- which diagnostics the editor shows, and at which line
 - the explanation line

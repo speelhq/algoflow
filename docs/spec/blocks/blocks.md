@@ -23,7 +23,6 @@ export type BlockDef = {
   precedence?(block: Expr): number; // `emitter.md`; undefined = atom
   requires?: "loop" | "function"; // where the statement may appear (E_BREAK_OUTSIDE, E_RETURN_OUTSIDE)
   statement?: true; // an expression that the block menu also lists as a statement (Methods)
-  createZero?(block: Expr): Expr; // a literal block's zero of the same type (`hoistAssign`)
   callee?(block: Expr): Callee; // a call-like block's callee and argument count
   create(): Stmt | Expr; // an expression slot it gives no value holds a draft with no text (`language.md`, Expressions, Drafts)
   menu?: MenuEntry[]; // a statement's entries of the block menu, when it has more than one (Statements)
@@ -319,8 +318,8 @@ own check of the name.
 (`language.md`, Data, Faults that `migrate()` rejects). When a statement
 declares another name that breaks `language.md`, Identifiers, `validate()`
 reports `E_BAD_NAME`. Refusing such a name in `createVariable()` was
-rejected. `hoistAssign` makes a variable of a name that the program
-already assigns, such as `myTotal`, and the fix would then fail.
+rejected. The parser makes a variable of a name that the learner types,
+such as `myTotal`, and the learner would then get no message for it.
 
 The `create()` of `var` makes a variable with the name `""`, and nothing
 calls it. It exists because every block definition declares `create()`

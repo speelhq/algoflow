@@ -105,6 +105,12 @@ reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
   marks the current chart node (`docs/spec/ui/run.md`, Path and marks). A
   `Run` in one of these colors was rejected, because it would read as a
   mark.
+- The mark of a diagnostic is a white triangle with a red outline and a
+  red exclamation mark (`docs/spec/ui/chart.md`, Editing on the chart,
+  Diagnostics). It matches the ✓ and the × of a comparison, which are
+  white with a colored outline. A filled red triangle was rejected, because
+  it stood out too much while the learner still builds the program. A red
+  dot was rejected, because a breakpoint is a red dot too.
 - A space that set `Stop` apart from the step buttons was rejected,
   because `Stop` acts on the run as they do (`docs/spec/ui/run.md`, Run
   bar, Controls).
@@ -135,7 +141,8 @@ a screenshot can be laid beside its design.
 | 12 Python tab: a program that uses a module                    |                          | `pages.md`, Python tab; `emitter.md` |
 | 13 Playground: many programs, the last edited first            | `playground.png`         | `pages.md`, Playground page |
 | 14 Build: the Input node lists the problem's cases             | `input-menu.png`         | `chart.md`, Input chart nodes |
-| 15 Build: a red dot, its message, and its fix                  | `diagnostic.png`         | `chart.md`, Editing on the chart |
+| 15 Build: the mark on a block with an error                    | `diagnostic.png`         | `chart.md`, Editing on the chart, Diagnostics |
+| 15B Build: the message right below the field to change         | `editor-diagnostic.png`  | `editor.md`, Block editor, Diagnostics |
 | 17 Playground program: a title, Run, and Export                | `playground-program.png` | `pages.md`, Pages and routes |
 | 19 Build: the run bar over the chart's top right               | `build.png`              | `pages.md`, Page layout; Result tab; `run.md`, Run bar |
 | 20 Run: the controls over the chart, the step in Result        | `run.png`                | `run.md`, Run bar; Path and marks; Narration; `pages.md`, Result tab |
