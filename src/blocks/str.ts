@@ -9,7 +9,6 @@ export const str = defineExpr<"str">({
   create: () => ({ id: createNodeId(), type: "str", value: "" }),
   fieldsError: (fields) =>
     typeof fields.value === "string" ? undefined : { field: "value", message: "expected a text" },
-  createZero: () => ({ id: createNodeId(), type: "str", value: "" }),
   *run(block) {
     return { t: "str", v: block.value };
   },

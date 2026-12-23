@@ -33,9 +33,8 @@ describe("list (blocks.md)", () => {
     });
   });
 
-  it("is created empty, and its zero is an empty list", () => {
+  it("is created empty", () => {
     expect(listBlock.create()).toMatchObject({ type: "list", items: [] });
-    expect(listBlock.createZero?.(list(num(1)))).toMatchObject({ type: "list", items: [] });
   });
 });
 

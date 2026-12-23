@@ -44,17 +44,12 @@ describe("validate (language.md, Validation)", () => {
     expect(codes(program([assign("x", bin("+", v("x"), num(1)))]))).toEqual(["E_UNDEFINED"]);
   });
 
-  it("E_DECLARE_FIRST: first assigned inside a compound statement and read after it, with the hoist fix", () => {
+  it("E_DECLARE_FIRST: first assigned inside a compound statement and read after it", () => {
     const branch = if_(v("c"), [assign("x", num(1))]);
     const read = v("x");
     const use = print(read);
     expect(validate(createProgramWithInput([branch, use]))).toEqual([
-      {
-        nodeId: read.id,
-        code: "E_DECLARE_FIRST",
-        params: { name: "x", compound: branch.id },
-        fix: "hoistAssign",
-      },
+      { nodeId: read.id, code: "E_DECLARE_FIRST", params: { name: "x" } },
     ]);
     expect(codes(createProgramWithInput([assign("x", num(0)), branch, use]))).toEqual([]);
     const loop = each("i", range(num(3)), [assign("y", v("i"))]);
@@ -103,34 +98,18 @@ describe("validate (language.md, Validation)", () => {
     expect(codes(createProgramWithInput([around, print(v("z"))]))).toEqual(["E_DECLARE_FIRST"]);
   });
 
-  it("E_DECLARE_FIRST: names the first compound statement that assigns the name on some paths", () => {
+  it("E_DECLARE_FIRST: no read after a later if that assigns the name on every path", () => {
     const some = if_(v("c"), [assign("x", num(1))]);
     const every = if_(v("c"), [assign("x", num(2))], [assign("x", num(3))]);
     const use = print(v("x"));
     // The if that assigns the name on every path makes it visible after it.
     expect(codes(createProgramWithInput([some, every, use]))).toEqual([]);
-    const read = v("x");
-    expect(validate(createProgramWithInput([some, print(read), every]))).toEqual([
-      {
-        nodeId: read.id,
-        code: "E_DECLARE_FIRST",
-        params: { name: "x", compound: some.id },
-        fix: "hoistAssign",
-      },
-    ]);
+    expect(codes(createProgramWithInput([some, use, every]))).toEqual(["E_DECLARE_FIRST"]);
   });
 
-  it("E_DECLARE_FIRST: a name assigned two compound statements deep points at the outermost one", () => {
+  it("E_DECLARE_FIRST: a name assigned two compound statements deep", () => {
     const outer = if_(v("c"), [if_(v("c"), [assign("x", num(1))])]);
-    const read = v("x");
-    expect(validate(createProgramWithInput([outer, print(read)]))).toEqual([
-      {
-        nodeId: read.id,
-        code: "E_DECLARE_FIRST",
-        params: { name: "x", compound: outer.id },
-        fix: "hoistAssign",
-      },
-    ]);
+    expect(codes(createProgramWithInput([outer, print(v("x"))]))).toEqual(["E_DECLARE_FIRST"]);
     const nested = each("i", range(num(2)), [if_(v("c"), [assign("z", num(1))]), print(v("z"))]);
     expect(codes(createProgramWithInput([nested]))).toEqual(["E_DECLARE_FIRST"]);
   });
@@ -161,7 +140,8 @@ describe("validate (language.md, Validation)", () => {
     const held = createProgramWithInput([if_(v("c"), [each("i", range(num(3)), [])]), after]);
     expect(codes(held)).toEqual(["E_LOOP_VARIABLE_OUTSIDE"]);
     // An assignment of the loop's name inside an if reports E_DUPLICATE_NAME, and the read after
-    // gets no E_DECLARE_FIRST, whose fix would insert one more variable of the loop's name.
+    // gets no E_DECLARE_FIRST, because a value before the if needs one more variable of the
+    // loop's name.
     const taken = if_(v("c"), [assign("i", num(0))]);
     const both = createProgramWithInput([taken, each("i", range(num(3)), []), after]);
     expect(codes(both)).toEqual(["E_DUPLICATE_NAME", "E_LOOP_VARIABLE_OUTSIDE"]);

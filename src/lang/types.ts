@@ -182,8 +182,6 @@ export type Diagnostic = {
   nodeId: NodeId;
   code: DiagnosticCode;
   params: Record<string, string | number>;
-  /** The edit that fixes it: `hoistAssign`, for `E_DECLARE_FIRST`. */
-  fix?: "hoistAssign";
 };
 
 // ---------------------------------------------------------------- Edits

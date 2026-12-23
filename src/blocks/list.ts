@@ -4,13 +4,10 @@ import { createNodeId } from "@/lang/id";
 import type { Value } from "@/lang/types";
 import { defineExpr } from "./types";
 
-const createEmptyList = () => ({ id: createNodeId(), type: "list" as const, items: [] });
-
 export const list = defineExpr<"list">({
   key: "list",
   slots: [{ name: "items", role: "exprs" }],
-  create: createEmptyList,
-  createZero: createEmptyList,
+  create: () => ({ id: createNodeId(), type: "list", items: [] }),
   *run(block, ctx) {
     const items: Value[] = [];
     for (const item of block.items) items.push(yield* ctx.eval(item));

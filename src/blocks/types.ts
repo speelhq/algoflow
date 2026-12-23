@@ -248,8 +248,6 @@ export type BlockDef = {
   precedence?: (block: Expr) => number;
   /** An expression that the block menu also lists as a statement (`blocks.md`, Methods). */
   statement?: true;
-  /** For literal blocks: the zero-like literal of the same type. */
-  createZero?(block: Expr): Expr;
   /** For call-like expressions: what is called and with how many arguments. */
   callee?(block: Expr): Callee;
   /** Where the statement may appear: inside a loop, or inside a function (validation). */
