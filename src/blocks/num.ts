@@ -8,13 +8,6 @@ export const num = defineExpr<"num">({
   key: "num",
   slots: [{ name: "value", role: "literal" }],
   create: () => ({ id: createNodeId(), type: "num", value: 0, float: false, raw: "0" }),
-  createZero: (block) => ({
-    id: createNodeId(),
-    type: "num",
-    value: 0,
-    float: block.type === "num" && block.float,
-    raw: block.type === "num" && block.float ? "0.0" : "0",
-  }),
   fieldsError: (fields) => {
     const literal = typeof fields.raw === "string" ? numberLiteral(fields.raw) : undefined;
     if (!literal) return { field: "raw", message: "expected a number literal within range" };

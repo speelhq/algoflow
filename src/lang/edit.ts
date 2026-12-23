@@ -2,16 +2,9 @@
 // every NodeId unique. Statements are addressed by id or by Place. A statement placed by
 // `insertStmt` or `moveStmt` has its loops named (`naming.ts`), and `setExpr` names a loop's
 // variable again when the edit changes the names its block definition gives it.
-import {
-  createAssignment,
-  createVariable,
-  getBlockDef,
-  registryKey,
-  findSlot,
-} from "@/blocks/registry";
+import { getBlockDef, registryKey, findSlot } from "@/blocks/registry";
 import { createNodeId } from "./id";
 import { nameLoops } from "./naming";
-import { declarationsUnder } from "./scope";
 import type { Expr, FunctionDef, Name, NodeId, Place, Program, Stmt } from "./types";
 import {
   allExprs,
@@ -301,25 +294,5 @@ export function setParams(program: Program, id: NodeId, params: Name[]): Program
   const fn = next.functions.find((f) => f.id === id);
   if (!fn) throw new EditError(`no function ${id}`);
   fn.params = [...params];
-  return next;
-}
-
-// ---------------------------------------------------------------- the E_DECLARE_FIRST fix
-
-/** The zero-like literal of the first value assigned to `name` inside `stmts`, else None. */
-function createDefault(stmts: Stmt[], name: Name): Expr {
-  const value = declarationsUnder(stmts).find(
-    (declared) => declared.name === name && declared.stores !== undefined,
-  )?.stores;
-  const zero = value && getBlockDef(registryKey(value)).createZero?.(value);
-  return zero ?? (getBlockDef("none").create() as Expr);
-}
-
-/** Inserts `name = <default>` immediately before the compound statement `compound`. */
-export function hoistAssign(program: Program, compound: NodeId, name: Name): Program {
-  const next = clone(program);
-  const { stmt, region, index } = getStmt(next, compound);
-  const inner = bodyRegions(stmt).flatMap((r) => r.stmts);
-  region.splice(index, 0, createAssignment(createVariable(name), createDefault(inner, name)));
   return next;
 }

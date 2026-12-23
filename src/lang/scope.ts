@@ -114,15 +114,15 @@ export function isVisible(list: VisibleList, name: Name): boolean {
 /**
  * Where a statement sits and what the scope rules give its slots (`language.md`, Scope): its
  * routine, the loops whose bodies hold it at any depth, outermost first, the variables visible
- * there, and each name first declared inside an earlier compound statement around it, with that
- * statement, which `E_DECLARE_FIRST` names when no visible variable has the name.
+ * there, and the names first declared inside an earlier compound statement around it, whose reads
+ * give `E_DECLARE_FIRST` when no visible variable has the name.
  */
 export type StatementScope = {
   stmt: Stmt;
   routine: Routine;
   loops: readonly Stmt[];
   visible: VisibleList;
-  declaredInside: ReadonlyMap<Name, NodeId>;
+  declaredInside: ReadonlySet<Name>;
 };
 
 /** Whether `stmt` is a loop: its body regions are loop bodies. */
@@ -161,8 +161,8 @@ function assignedOnEveryPath(
 
 /**
  * Sets the scope of each statement of one region and of the regions inside it, from what holds on
- * entry (`around`), and returns what the region declares, so the region around it can name its
- * compound statement for a name first declared inside, and make visible a name that the compound
+ * entry (`around`), and returns what the region declares, so the region around it knows the names
+ * first declared inside its compound statement, and makes visible a name that the compound
  * statement assigns on every path.
  */
 function walkScopes(
@@ -202,7 +202,7 @@ function walkScopes(
         if (isVisible(visible, name)) continue;
         declared.add(name);
         inside.add(name);
-        if (!declaredInside.has(name)) declaredInside = new Map(declaredInside).set(name, stmt.id);
+        if (!declaredInside.has(name)) declaredInside = new Set(declaredInside).add(name);
       }
     }
     for (const name of assignedOnEveryPath(stmt, inside, paths)) {
@@ -235,7 +235,7 @@ export function statementScopes(program: Program): readonly StatementScope[] {
     /** Walks a routine's statements, which see `declared`, each declared by `routine`. */
     const walkRoutine = (stmts: Stmt[], routine: Routine, declared: readonly Name[]) => {
       const visible = createVisibleList(declared, routine);
-      walkScopes(stmts, { routine, loops: [], visible, declaredInside: new Map() }, made);
+      walkScopes(stmts, { routine, loops: [], visible, declaredInside: new Set() }, made);
     };
     for (const fn of program.functions) walkRoutine(fn.body, fn.id, fn.params);
     walkRoutine(

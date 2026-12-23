@@ -134,14 +134,14 @@ describe("scope", () => {
     expect(findVisibleNames(p, here.id)).toEqual(["a"]);
   });
 
-  it("names the compound statement inside which a name not yet visible is first declared", () => {
+  it("lists a name not yet visible that an earlier compound statement declares inside", () => {
     const branch = if_(v("c"), [assign("x", num(1))]);
     const read = print(v("x"));
     const set = assign("x", num(2));
     const after = print(v("x"));
     const p = program([assign("c", num(1)), branch, read, set, after]);
     const [atRead] = scopesOf(p, read);
-    expect(atRead?.declaredInside).toEqual(new Map([["x", branch.id]]));
+    expect(atRead?.declaredInside).toEqual(new Set(["x"]));
     expect(isVisible(atRead?.visible, "x")).toBe(false);
     // Once the name is visible, a read finds the variable rather than the compound statement.
     expect(isVisible(scopesOf(p, after)[0]?.visible, "x")).toBe(true);

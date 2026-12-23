@@ -6,7 +6,6 @@ import {
   addFunction,
   duplicateStmt,
   EditError,
-  hoistAssign,
   insertStmt,
   findStmt,
   moveStmt,
@@ -23,7 +22,7 @@ import { emit } from "@/python/emit";
 import type { Data, Program, Stmt } from "./types";
 import { validate } from "./validate";
 
-const { assign, print, num, str, bin, v, if_, each, range, call, exprStmt, program } = ast;
+const { assign, print, num, str, bin, v, each, range, call, exprStmt, program } = ast;
 
 type Each = Extract<Stmt, { type: "each" }>;
 
@@ -62,7 +61,6 @@ describe("edit", () => {
       addFunction: (p) => addFunction(p, "g"),
       removeFunction: (p) => removeFunction(p, fn.id),
       setParams: (p) => setParams(p, fn.id, ["a", "b"]),
-      hoistAssign: (p) => hoistAssign(p, loop.id, "x"),
     };
     for (const [name, edit] of Object.entries(edits))
       expect(hasUniqueIds(edit(start)), name).toBe(true);
@@ -231,29 +229,6 @@ describe("edit", () => {
     p = removeFunction(p, p.functions[0]!.id);
     expect(p.functions).toEqual([]);
     expect(() => removeFunction(p, "nope00000000")).toThrow(/no function/);
-  });
-
-  it("hoistAssign inserts `name = <default of the same type>` before the compound statement", () => {
-    const branch = if_(v("c"), [assign("x", num(1))], [assign("s", str("a"))]);
-    const { program: p, inputs } = createProgramWithInputs({ c: 1 }, [branch, print(v("x"))]);
-    expect(validate(p).map((d) => d.code)).toEqual(["E_DECLARE_FIRST"]);
-    const fixed = hoistAssign(p, branch.id, "x");
-    expect(lines(fixed, inputs)[1]).toBe("x = 0");
-    expect(validate(fixed)).toEqual([]);
-    expect(lines(hoistAssign(p, branch.id, "s"), inputs)[1]).toBe('s = ""');
-    const floatFrame = if_(v("c"), [assign("y", ast.float(1.5))]);
-    const floats = createProgramWithInputs({ c: 1 }, [floatFrame]);
-    expect(lines(hoistAssign(floats.program, floatFrame.id, "y"), inputs)[1]).toBe("y = 0.0");
-    expect(lines(hoistAssign(p, branch.id, "unknown"), inputs)[1]).toBe("unknown = None");
-  });
-
-  it("hoistAssign declares a name that validate() refuses, which stays the learner's to fix", () => {
-    const loop = each("i", range(num(3)), [assign("myTotal", v("i"))]);
-    const p = program([loop, print(v("myTotal"))]);
-    expect(validate(p).map((d) => d.code)).toEqual(["E_BAD_NAME", "E_DECLARE_FIRST"]);
-    const fixed = hoistAssign(p, loop.id, "myTotal");
-    expect(lines(fixed, {})[0]).toBe("myTotal = None");
-    expect(validate(fixed).map((d) => d.code)).toEqual(["E_BAD_NAME", "E_BAD_NAME"]);
   });
 });
 

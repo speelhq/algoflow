@@ -106,13 +106,8 @@ class Collector {
     return [...this.loopNames.values()].some((names) => names.has(name));
   }
 
-  report(
-    nodeId: NodeId,
-    code: Diagnostic["code"],
-    params: Diagnostic["params"] = {},
-    fix?: Diagnostic["fix"],
-  ): void {
-    this.diagnostics.push(fix ? { nodeId, code, params, fix } : { nodeId, code, params });
+  report(nodeId: NodeId, code: Diagnostic["code"], params: Diagnostic["params"] = {}): void {
+    this.diagnostics.push({ nodeId, code, params });
   }
 
   // ------------------------------------------------------------ ids
@@ -213,9 +208,7 @@ class Collector {
         this.report(expr.id, "E_LOOP_VARIABLE_OUTSIDE", { name });
         continue;
       }
-      const compound = declaredInside.get(name);
-      if (compound === undefined) this.report(expr.id, "E_UNDEFINED", { name });
-      else this.report(expr.id, "E_DECLARE_FIRST", { name, compound }, "hoistAssign");
+      this.report(expr.id, declaredInside.has(name) ? "E_DECLARE_FIRST" : "E_UNDEFINED", { name });
     }
   }
 

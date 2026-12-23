@@ -10,7 +10,6 @@ export const bool = defineExpr<"bool">({
     typeof fields.value === "boolean"
       ? undefined
       : { field: "value", message: "expected true or false" },
-  createZero: () => ({ id: createNodeId(), type: "bool", value: false }),
   *run(block) {
     return { t: "bool", v: block.value };
   },
