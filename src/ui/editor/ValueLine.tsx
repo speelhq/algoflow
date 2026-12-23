@@ -35,8 +35,11 @@ type Props = {
   unmatched: Span | null;
   /** A draft's text from its error, underlined once Run or Submit led to it. */
   error: Span | null;
-  /** The field holds the draft Run or Submit led to, which draws its red border. */
-  invalid: boolean;
+  /**
+   * The ids of the messages of the field's diagnostics, which mark it as an error (`editor.md`,
+   * Block editor, Diagnostics); undefined when it has none.
+   */
+  messages: string | undefined;
   /** The text changes; `composing` while an input method composes it. */
   onChange: (line: TextLine, composing: boolean) => void;
   onSelect: (start: number, end: number) => void;
@@ -167,7 +170,8 @@ export const ValueLine = forwardRef<HTMLInputElement, Props>(function ValueLine(
         aria-expanded={props.listbox !== null}
         aria-controls={props.listbox?.id}
         aria-activedescendant={props.listbox?.active}
-        aria-invalid={props.invalid || undefined}
+        aria-invalid={props.messages !== undefined || undefined}
+        aria-describedby={props.messages}
         spellCheck={false}
         autoComplete="off"
         data-value-line

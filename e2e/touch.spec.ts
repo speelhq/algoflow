@@ -236,18 +236,18 @@ test("a connector takes a tap 44 px across, and the panel's handle a touch 44 px
   expect(hit).toBe(true);
 });
 
-test("a tap on a flagged chart node shows its message and fix in the editor, with no hover card", async ({
+test("a tap on a wrong value, or on the chart node's edge, opens the editor with the message", async ({
   page,
 }) => {
   // The seed written last wins, on a load after the one that `beforeEach` made.
   await seedProgram(page, "fizzbuzz", createDeclareFirstProgram());
   await page.reload();
-  // On the box, outside its slot, so the editor opens with no field being typed in.
-  await page
-    .locator('[data-block="dgn-prnt-001"][data-part="stmt"]')
-    .tap({ position: { x: 8, y: 20 } });
-  const editor = page.getByTestId("block-editor");
-  await expect(editor).toContainText("Give total a value before the if or loop");
-  await expect(editor.getByRole("button", { name: "Give total a value before it" })).toBeVisible();
-  await expect(page.getByTestId("diagnostic-message")).toHaveCount(0);
+  const node = page.locator('[data-block="dgn-prnt-001"][data-part="stmt"]');
+  const message = page.getByTestId("block-editor").getByRole("alert");
+  await node.getByText("total").tap();
+  await expect(message).toContainText("Variable total gets a value only on some paths");
+  await page.keyboard.press("Escape");
+  await expect(message).toHaveCount(0);
+  await node.tap({ position: { x: 8, y: 20 } });
+  await expect(message).toContainText("Variable total gets a value only on some paths");
 });

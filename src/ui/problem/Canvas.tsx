@@ -22,7 +22,7 @@ import { Connector } from "@/ui/editor/Connector";
 import { apply } from "@/ui/editor/edits";
 import { accepts, findRefusal, tryMove } from "@/ui/editor/moves";
 import { replaceProgram } from "@/ui/editor/programs";
-import { DiagnosticMessage, flaggedOwners } from "@/ui/editor/diagnostics";
+import { flaggedOwners } from "@/ui/editor/diagnostics";
 import { BlockEditor } from "@/ui/editor/BlockEditor";
 import { Button } from "@/ui/primitives/button";
 import { narratePosition } from "@/ui/run/narrate";
@@ -126,7 +126,7 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
   const selections = useEditor((s) => s.selections);
   const editing = useEditor((s) => s.editing);
   const hoveredId = useEditor((s) => s.hoveredId);
-  const typing = useEditor((s) => s.typing);
+  const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
   const caseIndex = useRun((s) => s.caseIndex);
   const selectCase = useRun((s) => s.selectCase);
   const mode = useMode();
@@ -160,21 +160,13 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
       clickChartNode(owner, { routine: ROUTINE, node }, slot),
     [],
   );
-  const flags = useMemo(() => {
-    const flagged = flaggedOwners(mine, typing);
-    return {
-      owners: new Set(flagged.keys()),
-      // oxlint-disable-next-line react/no-unstable-nested-components -- a render function, not a component
-      message: (owner: NodeId) => (
-        <div className="flex flex-col gap-2">
-          {(flagged.get(owner) ?? []).map((diagnostic, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- diagnostics have no id of their own
-            <DiagnosticMessage key={i} diagnostic={diagnostic} />
-          ))}
-        </div>
-      ),
-    };
-  }, [mine, typing]);
+  // While a block's editor is open, it shows the messages, so its chart node shows no mark.
+  const edited = editing ? selectedId : null;
+  const flagged = useMemo(() => {
+    const owners = flaggedOwners(mine, ledDiagnostic);
+    if (edited !== null) owners.delete(edited);
+    return owners;
+  }, [mine, ledDiagnostic, edited]);
   const moves: Moves = useMemo(
     () => ({
       accepts: (owner, place) => accepts(useProgram.getState().program, owner, place),
@@ -212,8 +204,8 @@ export function Canvas({ challenge }: { challenge?: Challenge }) {
           failed={failed}
           connector={readOnly ? undefined : connector}
           moves={readOnly ? undefined : moves}
-          flags={readOnly ? undefined : flags}
-          editor={readOnly || !selectedId || !editing ? undefined : <BlockEditor id={selectedId} />}
+          flagged={readOnly ? undefined : flagged}
+          editor={readOnly || edited === null ? undefined : <BlockEditor id={edited} />}
           overlay={<RunBar />}
           overlayRoom={RUN_BAR_ROOM}
           bar={<PathBar />}

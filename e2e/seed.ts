@@ -37,7 +37,7 @@ export async function seedPlayground(
 
 /**
  * A program whose print reads `total`, which a loop's body first assigns: its print carries the
- * diagnostic `E_DECLARE_FIRST`, with a fix, on the chart node `dgn-prnt-001`.
+ * diagnostic `E_DECLARE_FIRST` on the chart node `dgn-prnt-001`.
  */
 export function createDeclareFirstProgram(): Record<string, unknown> {
   const loop = {

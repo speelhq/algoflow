@@ -1,9 +1,9 @@
 // The explanation line at the foot of the editor: what the list highlights or the caret
 // is in, as a name and spans of text, each span marked when it is code; undefined leaves the
 // block's help.
-import { errorText, t, toCodeText, tParts, type MessageKey, type Params } from "@/i18n/t";
+import { t, toCodeText, tParts, type MessageKey, type Params } from "@/i18n/t";
 import { firstSetters, kindsAt, type Kinds } from "@/lang/kinds";
-import type { Diagnostic, Expr, Name, Kind, NodeId, Program } from "@/lang/types";
+import type { Expr, Name, Kind, NodeId, Program } from "@/lang/types";
 import { findVisibleLoop, getHoldingRoutine } from "@/lang/scope";
 import { getRoutineDef, isEmptyDraft } from "@/lang/walk";
 import {
@@ -31,7 +31,7 @@ import { blockNotation } from "@/blocks/registry";
 export type ExplanationSpan = NotationSpan & { code?: true };
 
 export type Explanation = {
-  /** What is explained: a name, as spans, a variable's drawn as a variable; none for a refusal. */
+  /** What is explained: a name, as spans, a variable's drawn as a variable; none on the editor itself. */
   name: ExplanationSpan[];
   spans: ExplanationSpan[];
 };
@@ -46,11 +46,6 @@ function sentenceSpans(key: MessageKey, params: Params = {}): ExplanationSpan[] 
   return tParts(key, params).map((part) =>
     part.code ? { text: part.text, code: true } : { text: part.text },
   );
-}
-
-/** A draft that Run or Submit led to: its error's message (`editor.md`, Value line, Drafts). */
-export function explainDraft(diagnostic: Diagnostic): Explanation {
-  return { name: [], spans: [{ text: errorText(diagnostic) }] };
 }
 
 /**

@@ -1,7 +1,7 @@
 // Editor-side UI state of a page: the panel tab, the selected node and how many selections
 // the page has made, whether its editor is open and the slot a click on it chose, the node outlined from a hovered Python line,
-// whether the canvas shows the solution, the diagnostic Run or Submit led to, the statement
-// whose editor has a field with the keyboard, and the lines of `Variables` the learner opened.
+// whether the canvas shows the solution, the diagnostic Run or Submit led to, whether the learner
+// is filling a field, and the lines of `Variables` the learner opened.
 import { create } from "zustand";
 import type { Diagnostic, NodeId } from "@/lang/types";
 import { isStatement } from "@/lang/scope";
@@ -44,10 +44,10 @@ export type EditorState = {
    */
   ledDiagnostic: Diagnostic | null;
   /**
-   * The statement a field of whose lines has the keyboard, which the learner hasn't finished
-   * (`chart.md`, Editing on the chart, Diagnostics).
+   * The learner is filling the field of the open editor that has the keyboard, which therefore
+   * shows no message (`editor.md`, Block editor, Diagnostics).
    */
-  typing: NodeId | null;
+  filling: boolean;
   /**
    * The paths of the lines of `Variables` the learner opened (`variableLines()`), kept across
    * steps, frames, and runs until the learner closes them or another program opens (`pages.md`,
@@ -60,12 +60,13 @@ export type EditorState = {
   closeEditor: () => void;
   /** Selects the block the block menu has just inserted and opens its editor, its caret at `caret`. */
   selectInserted: (id: NodeId, caret: number) => void;
-  setTyping: (id: NodeId | null) => void;
+  setFilling: (filling: boolean) => void;
   setHovered: (id: NodeId | null) => void;
   showSolution: (shown: boolean) => void;
   /**
    * `Run` or `Submit` leads to `diagnostic`: selects `owner`, the statement holding it, and opens
-   * its editor, or selects nothing for a function's, whose editor isn't built.
+   * its editor, where the learner is filling no field until the next change to a text, or selects
+   * nothing for a function's, whose editor isn't built.
    */
   lead: (owner: NodeId | null, diagnostic: Diagnostic) => void;
   /** Opens the line of `Variables` at `path`, or closes it when it is open. */
@@ -95,7 +96,7 @@ export const useEditor = create<EditorState>()((set) => ({
   hoveredId: null,
   solution: false,
   ledDiagnostic: null,
-  typing: null,
+  filling: false,
   openLines: new Set(),
   setTab: (tab) => set({ tab }),
   select: (id, slot, edit = true) =>
@@ -105,6 +106,7 @@ export const useEditor = create<EditorState>()((set) => ({
       slot: slot ?? null,
       insertedCaret: null,
       editing: id !== null && edit,
+      filling: false,
     })),
   selectInserted: (id, caret) =>
     set((s) => ({
@@ -113,9 +115,10 @@ export const useEditor = create<EditorState>()((set) => ({
       slot: null,
       insertedCaret: caret,
       editing: true,
+      filling: true,
     })),
-  closeEditor: () => set({ editing: false }),
-  setTyping: (id) => set({ typing: id }),
+  closeEditor: () => set({ editing: false, filling: false }),
+  setFilling: (filling) => set({ filling }),
   setHovered: (id) => set({ hoveredId: id }),
   showSolution: (shown) => set({ solution: shown }),
   toggleLine: (path) =>
@@ -132,6 +135,7 @@ export const useEditor = create<EditorState>()((set) => ({
       slot: null,
       insertedCaret: null,
       editing: owner !== null,
+      filling: false,
       ledDiagnostic: diagnostic,
       solution: false,
     })),
@@ -142,6 +146,7 @@ export const useEditor = create<EditorState>()((set) => ({
       slot: null,
       insertedCaret: null,
       editing: false,
+      filling: false,
       hoveredId: null,
       solution: false,
       ledDiagnostic: null,

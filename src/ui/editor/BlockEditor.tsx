@@ -1,10 +1,11 @@
 // The block editor: a popover beside the selected block's chart node holding its caption line
 // with `Duplicate` and `Delete`, the block's lines, each its notation with its slots editable in
-// place (values, targets, and lists of values as value lines), the value list of the
-// focused slot, and the explanation line. Reads slot roles, never a type. The editing state is a
-// session (`session.ts`) that only its transitions change.
-import { Copy, Trash2 } from "lucide-react";
+// place (values, targets, and lists of values as value lines) and the messages of its diagnostics
+// below them, the value list of the focused slot, and the explanation line. Reads slot roles, never
+// a type. The editing state is a session (`session.ts`) that only its transitions change.
+import { Copy, Trash2, TriangleAlertIcon } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useId,
   useMemo,
@@ -30,11 +31,10 @@ import { slotSpans } from "@/ui/chart/text";
 import { Tip } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
 import { Popover } from "@/ui/primitives/popover";
-import { DiagnosticMessage, editorDiagnostics, ledDraft } from "./diagnostics";
+import { editorDiagnostics, lineMessages } from "./diagnostics";
 import { apply, applyTyped } from "./edits";
 import { EditorList, rowId } from "./EditorList";
 import {
-  explainDraft,
   explainEditor,
   explainLine,
   helpSpans,
@@ -44,7 +44,6 @@ import {
 import {
   editedLines,
   fieldBeside,
-  fieldDraft,
   fieldHint,
   fieldLabel,
   fieldText,
@@ -55,6 +54,7 @@ import {
   receiverKind,
   findFieldValue,
   writeField,
+  type EditedLine,
   type Field,
   type FieldValue,
 } from "./fields";
@@ -104,8 +104,8 @@ function Body(props: {
 }) {
   const { stmt, program, initial, editor } = props;
   const ledDiagnostic = useEditor((s) => s.ledDiagnostic);
-  const typing = useEditor((s) => s.typing);
-  const setTyping = useEditor((s) => s.setTyping);
+  const filling = useEditor((s) => s.filling);
+  const setFilling = useEditor((s) => s.setFilling);
   const select = useEditor((s) => s.select);
   const closeEditor = useEditor((s) => s.closeEditor);
   const fields = stmtFields(stmt);
@@ -159,9 +159,9 @@ function Body(props: {
   // report as it leaves.
   useEffect(() => {
     if (!editor || focus !== null || editor.contains(document.activeElement)) return;
-    setTyping(null);
+    setFilling(false);
     editor.focus();
-  }, [editor, focus, setTyping]);
+  }, [editor, focus, setFilling]);
 
   const routine = getHoldingRoutine(program, stmt.id);
   const kinds = useMemo(() => kindsAt(program, stmt.id), [program, stmt.id]);
@@ -195,10 +195,12 @@ function Body(props: {
       receiver,
     };
   }, [program, stmt.id, kinds, binds, named, receiver]);
-  const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, typing);
-  const draftError = ledDraft(program, stmt, ledDiagnostic);
-  // A field of this editor no longer has the keyboard once the editor closes.
-  useEffect(() => () => setTyping(null), [setTyping]);
+  const lines = editedLines(stmt);
+  const diagnostics = editorDiagnostics(program, stmt.id, ledDiagnostic, filling ? focus : null);
+  const messagesId = useId();
+  const messages = lineMessages(lines, diagnostics).map((below, l) =>
+    below.map((message, i) => ({ ...message, id: `${messagesId}-${l}-${i}` })),
+  );
 
   // ------------------------------------------------------------ transitions
 
@@ -206,8 +208,14 @@ function Body(props: {
   const findCurrentStmt = () =>
     blocksById(useProgram.getState().program).get(stmt.id) as Stmt | undefined;
 
-  /** Writes a transition's values into the program and keeps the session it leaves. */
+  /**
+   * Writes a transition's values into the program and keeps the session it leaves. From the first
+   * change to the text of the field that keeps the keyboard, the learner is filling the field
+   * (`editor.md`, Block editor, Diagnostics).
+   */
   const applyTransition = (transition: Transition): Session => {
+    const { focus: next, line: changed } = transition.session;
+    if (isSameField(next, focus) && changed?.text !== line?.text) setFilling(true);
     for (const { field, value } of transition.edits) {
       applyTyped((p) => writeField(p, stmt.id, field, value), `${stmt.id}:${field.name}`);
     }
@@ -267,7 +275,11 @@ function Body(props: {
   const lineWidget = (field: Field, value: FieldValue | null): ReactNode => {
     const shown = isSameField(focus, field) ? line : null;
     const text = shown ? shown.text : fieldText(value);
-    const led = draftError !== undefined && fieldDraft(value)?.id === draftError.draft;
+    const from = diagnostics.find((d) => isSameField(d.field, field))?.underlineFrom ?? null;
+    const ids = messages
+      .flat()
+      .filter((message) => message.fields.some((each) => isSameField(each, field)))
+      .map((message) => message.id);
     return (
       <ValueLine
         key={field.name}
@@ -282,8 +294,8 @@ function Body(props: {
             : null
         }
         unmatched={shown ? unmatched : null}
-        error={led ? { start: draftError.from, end: text.length } : null}
-        invalid={led}
+        error={from === null ? null : { start: from, end: text.length }}
+        messages={ids.length > 0 ? ids.join(" ") : undefined}
         onKey={onValueKey}
         onChange={(typed, composing) => applyTransition(changeText(session, typed, composing))}
         onSelect={(start, end) => setSession((s) => selectText(s, start, end))}
@@ -304,9 +316,8 @@ function Body(props: {
 
   // Each line is its notation with no label, a slot that is no field drawn as its value
   // (`blocks.md`, Editor lines).
-  const lines = editedLines(stmt).map(({ tokens }, l) => (
-    // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
-    <div key={l} className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
+  const drawLine = ({ tokens }: EditedLine) => (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono">
       {tokens.map(({ token, drawn }, i) => {
         if ("text" in token) {
           const text = token.text.trim();
@@ -318,13 +329,12 @@ function Body(props: {
         return <Spans key={`v${i}`} spans={slotSpans(stmt, token.placeholder, program)} />;
       })}
     </div>
-  ));
+  );
 
   // ------------------------------------------------------------ the list and its explanation
 
   let list: ReactNode = null;
-  // A draft's message comes first, because the learner was sent to the draft to fix it.
-  let explanation: Explanation | undefined = draftError && explainDraft(draftError.diagnostic);
+  let explanation: Explanation | undefined;
   if (focus && line) {
     const { rows, sections, offersAll } = values;
     const typed = sessionWord(session) !== "";
@@ -346,7 +356,7 @@ function Body(props: {
         {...(offersAll ? { onShowAll: () => setSession((s) => showAll(s)) } : {})}
       />
     );
-    explanation ??= explainLine(
+    explanation = explainLine(
       line,
       ctx,
       highlighted === null ? undefined : rows[highlighted],
@@ -373,14 +383,6 @@ function Body(props: {
       data-testid="block-editor"
       data-block={stmt.id}
     >
-      {diagnostics.length > 0 && (
-        <div className="flex flex-col gap-2 p-2.5 pb-0">
-          {diagnostics.map((d, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- diagnostics have no id of their own
-            <DiagnosticMessage key={i} diagnostic={d} />
-          ))}
-        </div>
-      )}
       <div className="flex items-center gap-2 border-b p-2.5">
         <label htmlFor={captionId} className="w-16 shrink-0 text-xs text-muted-foreground">
           {t("editor.caption.label")}
@@ -421,21 +423,31 @@ function Body(props: {
           <Trash2 />
         </Tip>
       </div>
-      {lines.length > 0 && (
+      {(lines.length > 0 || diagnostics.length > 0) && (
         <div
           className="flex flex-col gap-2 border-b p-2.5"
           data-testid="editor-lines"
-          // While a field has the keyboard, the learner hasn't finished the block (`chart.md`,
-          // Editing on the chart, Diagnostics).
-          onFocus={() => setTyping(stmt.id)}
-          onBlur={(event) => {
-            // A window left behind keeps its field's keyboard.
-            const leaving =
-              !event.currentTarget.contains(event.relatedTarget) && document.hasFocus();
-            if (leaving) setTyping(null);
+          // The learner has filled a field once the keyboard leaves it. A window left behind keeps
+          // its field's keyboard.
+          onBlur={() => {
+            if (document.hasFocus()) setFilling(false);
           }}
         >
-          {lines}
+          {messages.map((below, l) => {
+            const edited = lines[l];
+            return (
+              // oxlint-disable-next-line react/no-array-index-key -- the lines keep their order
+              <Fragment key={l}>
+                {edited && drawLine(edited)}
+                {below.map(({ id, text }) => (
+                  <p key={id} id={id} role="alert" className="flex gap-1.5 text-destructive">
+                    <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <span className="min-w-0">{text}</span>
+                  </p>
+                ))}
+              </Fragment>
+            );
+          })}
         </div>
       )}
       {list && <div className="flex h-0 min-h-24 flex-1 flex-col border-b">{list}</div>}
