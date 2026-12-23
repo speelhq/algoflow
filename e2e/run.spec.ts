@@ -453,11 +453,11 @@ test("Run with a diagnostic leads to its node instead of running", async ({ page
   await seedProgram(page, "fizzbuzz", createStoredProgram([assign]));
   await page.goto("/#/p/fizzbuzz");
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  // A draft's message is on the explanation line, and its field draws a red border (`editor.md`,
-  // Value line, Drafts).
-  const explanation = page.getByTestId("block-editor").getByTestId("explanation");
-  await expect(explanation).toContainText("Fill in this field.");
-  // The value's line, after the target's; the target's draws no red border.
+  // The editor shows the draft's message and marks its field as an error (`editor.md`, Block
+  // editor, Diagnostics).
+  const message = page.getByTestId("block-editor").getByRole("alert");
+  await expect(message).toHaveText("Fill in this field.");
+  // The value's line, after the target's, which has no error.
   const fields = page.getByTestId("block-editor").locator("[data-value-line]");
   await expect(fields.last()).toHaveAttribute("aria-invalid", "true");
   await expect(fields.first()).not.toHaveAttribute("aria-invalid");
@@ -468,11 +468,11 @@ test("Run with a diagnostic leads to its node instead of running", async ({ page
     .locator('[data-block="asg-empty-01"][data-part="stmt"]')
     .click({ position: { x: 8, y: 20 } });
   await expect(fields.last()).toHaveAttribute("aria-invalid", "true");
-  await expect(explanation).toContainText("Fill in this field.");
-  // Once the slot is filled the message and the red border are gone.
+  await expect(message).toHaveText("Fill in this field.");
+  // Once the slot is filled, the message and the error mark are gone.
   await fields.last().click();
   await page.keyboard.type("1");
-  await expect(explanation).not.toContainText("Fill in this field.");
+  await expect(message).toHaveCount(0);
   await expect(fields.last()).not.toHaveAttribute("aria-invalid");
   await expect(page.locator('[data-block="asg-empty-01"][data-part="stmt"]')).toHaveAttribute(
     "data-selected",

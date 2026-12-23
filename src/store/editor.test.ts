@@ -57,6 +57,21 @@ describe("the selection", () => {
     expect(useEditor.getState().ledDiagnostic).toBeNull();
   });
 
+  it("says that the learner is filling a field from an insertion on, until Run leads or it closes", () => {
+    useProgram.setState({ program: program([shown], { functions: [fn] }) });
+    const filling = () => useEditor.getState().filling;
+    useEditor.getState().selectInserted(shown.id, 0);
+    expect(filling()).toBe(true);
+    useEditor.getState().lead(shown.id, createDiagnostic(shown.id));
+    expect(filling()).toBe(false);
+    useEditor.getState().setFilling(true);
+    useEditor.getState().closeEditor();
+    expect(filling()).toBe(false);
+    useEditor.getState().setFilling(true);
+    useEditor.getState().select(shown.id);
+    expect(filling()).toBe(false);
+  });
+
   it("opens a line of Variables, and closes it on a second toggle or with every line", () => {
     useEditor.getState().toggleLine("nums");
     useEditor.getState().toggleLine("grid");

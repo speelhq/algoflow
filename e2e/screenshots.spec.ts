@@ -181,9 +181,11 @@ test("Diagnostic", async ({ page }) => {
   await seedProgress(page, {});
   await seedProgram(page, "fizzbuzz", createDeclareFirstProgram());
   await page.goto("/#/p/fizzbuzz");
-  await page.locator('[data-block="dgn-prnt-001"][data-part="stmt"]').hover();
-  await expect(page.getByTestId("diagnostic-message")).toBeVisible();
+  await expect(page.getByTestId("diagnostic-mark")).toBeVisible();
   await page.screenshot({ path: shot("diagnostic"), animations: "disabled" });
+  await page.getByTestId("diagnostic-mark").click();
+  await expect(page.getByTestId("block-editor").getByRole("alert")).toBeVisible();
+  await page.screenshot({ path: shot("editor-diagnostic"), animations: "disabled" });
 });
 
 test("Playground program", async ({ page }) => {
@@ -580,7 +582,7 @@ test.describe("Block editor", () => {
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(editor(page).locator("[data-value-line]")).toHaveAttribute("aria-invalid", "true");
-    await expect(editor(page).getByTestId("explanation")).toContainText("Fill in this field.");
+    await expect(editor(page).getByRole("alert")).toHaveText("Fill in this field.");
     await page.screenshot({ path: shot("editor-led"), animations: "disabled" });
   });
 

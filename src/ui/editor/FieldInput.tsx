@@ -1,7 +1,7 @@
 // The application's input as the block editor draws each field: only the field that has the
 // keyboard draws the selection color's border and ring (`editor.md`, Block editor), and a field
-// that Run or Submit led to keeps its red border while it has the keyboard (`editor.md`, Value
-// line, Drafts).
+// marked as an error keeps its red border while it has the keyboard (`editor.md`, Block editor,
+// Diagnostics).
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/ui/primitives/input";

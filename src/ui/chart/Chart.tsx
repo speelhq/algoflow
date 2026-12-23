@@ -1,16 +1,14 @@
 // The flowchart as SVG from `layout()`. Shapes come from `ChartNode.shape`
-// and never from a block type. An HTML layer over the SVG,
-// under the same scale, holds the parts a learner interacts with (the Input chart nodes' menus,
-// the connectors, the editor) and a diagnostic's message beside its chart node. Below the chart,
-// one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
+// and never from a block type. An HTML layer over the SVG, under the same scale, holds the parts a
+// learner interacts with (the Input chart nodes' menus, the connectors, the editor). Below the
+// chart, one bar holds what the canvas puts at its left (the path bar) and the zoom at its right.
 import { useMemo, useRef, type ReactNode, type RefObject } from "react";
-import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, MinusIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { t } from "@/i18n/t";
 import type { NodeId } from "@/lang/types";
 import { cn } from "@/lib/utils";
 import { EDITOR_GAP, editorWidthPx } from "@/ui/editor/size";
 import { useElementSize } from "@/ui/hooks/useElementSize";
-import { isHovering } from "@/ui/app/touch";
 import { Button } from "@/ui/primitives/button";
 import { MarkIcon } from "@/ui/run/MarkIcon";
 import {
@@ -37,7 +35,7 @@ import {
 import type { Path } from "./path";
 import { spanStyle } from "./style";
 import { chartSpanFont } from "./measure";
-import { useHoverMessage, useClickToSelect, type OnSelect } from "./pointer";
+import { useClickToSelect, type OnSelect } from "./pointer";
 import { useDragToScroll, useEditorRoom, useScrollIntoSight, type Sight } from "./scroll";
 import { usePinchZoom, useWheelZoom, useZoom, type Zoom } from "./zoom";
 
@@ -70,8 +68,11 @@ type Props = {
   connector?: (edge: ChartEdge & { place: NonNullable<ChartEdge["place"]> }) => ReactNode;
   /** Dragging a chart node onto a connector; absent while read-only. */
   moves?: Moves;
-  /** Statements with a diagnostic to mark with a red dot, and what hovering one shows. */
-  flags?: { owners: ReadonlySet<NodeId>; message: (owner: NodeId) => ReactNode };
+  /**
+   * The statements and functions whose chart node shows the mark of a diagnostic; absent while
+   * read-only.
+   */
+  flagged?: ReadonlySet<NodeId>;
 } & Frame;
 
 /** What the canvas puts around the chart. */
@@ -245,6 +246,28 @@ function Breakpoint({ node }: { node: PlacedNode }) {
   );
 }
 
+/**
+ * The mark of a diagnostic: over the corner at the chart node's top right, or beside the first line
+ * of a diamond's condition, in the marks' column (`chart.md`, Editing on the chart, Diagnostics).
+ */
+function DiagnosticMark({ node }: { node: PlacedNode }) {
+  const size = 22;
+  const center: Point =
+    node.shape === "diamond"
+      ? toMarkCenter(node, Math.min(...node.spans.map((span) => span.dy)))
+      : { x: node.x + node.w - 3, y: node.y + 1 };
+  return (
+    <TriangleAlertIcon
+      x={center.x - size / 2}
+      y={center.y - size / 2}
+      size={size}
+      className="fill-background stroke-destructive"
+      data-testid="diagnostic-mark"
+      aria-hidden
+    />
+  );
+}
+
 function NodeView({ node, look, draggable }: { node: PlacedNode; look: Look; draggable: boolean }) {
   const { outline, taken, current } = look;
   const { setRef, listeners } = useNodeDrag(node, draggable);
@@ -317,15 +340,7 @@ function NodeView({ node, look, draggable }: { node: PlacedNode; look: Look; dra
           mark !== undefined && <ComparisonMark key={comparison} node={node} dy={dy} mark={mark} />
         );
       })}
-      {look.flagged && (
-        <circle
-          cx={node.x + node.w - 4}
-          cy={node.y + 4}
-          r={5}
-          className="fill-destructive stroke-background stroke-2"
-          data-testid="red-dot"
-        />
-      )}
+      {look.flagged && <DiagnosticMark node={node} />}
       {look.breakpoint && <Breakpoint node={node} />}
     </g>
   );
@@ -426,32 +441,6 @@ function Arrowheads() {
   );
 }
 
-/** A flagged chart node's diagnostic message beside it, held open while the pointer is over it. */
-function HoverMessage(props: {
-  node: PlacedNode;
-  owner: NodeId;
-  hover: (owner: NodeId | null) => void;
-  children: ReactNode;
-}) {
-  const { node, owner, hover, children } = props;
-  const box = toRowBox(node);
-  return (
-    <div
-      className="pointer-events-auto absolute w-72 rounded-lg border bg-background p-2 shadow-md"
-      style={{ left: box.x + box.w + 12, top: box.y }}
-      data-testid="diagnostic-message"
-      onPointerEnter={(event) => {
-        if (isHovering(event)) hover(owner);
-      }}
-      onPointerLeave={(event) => {
-        if (isHovering(event)) hover(null);
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 /**
  * The connector of every edge that carries a place, closed to a drop it doesn't accept, marked
  * when it would refuse the drop, with a refused drop's reason beside its connector.
@@ -544,7 +533,7 @@ export function Chart(props: Props) {
     connector,
     editor,
     moves,
-    flags,
+    flagged,
     overlay,
     overlayRoom,
     bar,
@@ -612,16 +601,12 @@ export function Chart(props: Props) {
     sight: currentNode ? toSight(currentNode, false) : null,
   });
   useDragToScroll(scroller, svg, controls);
-  const { messageOwner, hover } = useHoverMessage(svg, flags?.owners);
-  const messageNode = messageOwner === null ? undefined : findBlockNode(chart.nodes, messageOwner);
 
-  // The chart node that carries each flagged statement's dot.
+  // The chart node that shows the mark of each flagged statement or function.
   const flaggedNodes = useMemo(
     () =>
-      new Set(
-        [...(flags?.owners ?? [])].flatMap((owner) => findBlockNode(chart.nodes, owner)?.id ?? []),
-      ),
-    [flags, chart],
+      new Set([...(flagged ?? [])].flatMap((owner) => findBlockNode(chart.nodes, owner)?.id ?? [])),
+    [flagged, chart],
   );
 
   const joins = useMemo(() => toJoins(chart), [chart]);
@@ -693,17 +678,12 @@ export function Chart(props: Props) {
                     />
                   ))}
                 </svg>
-                {(cases || connector || edited || messageNode) && (
+                {(cases || connector || edited) && (
                   <div
                     ref={controls}
                     className="pointer-events-none absolute top-0 left-0 origin-top-left"
                     style={{ transform: `scale(${scale}) translate(${PAD}px, ${PAD}px)` }}
                   >
-                    {messageNode && flags && messageOwner !== null && (
-                      <HoverMessage node={messageNode} owner={messageOwner} hover={hover}>
-                        {flags.message(messageOwner)}
-                      </HoverMessage>
-                    )}
                     {editedBox && (
                       <div
                         className="absolute"
