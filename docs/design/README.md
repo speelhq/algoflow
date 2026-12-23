@@ -119,6 +119,19 @@ reason, as a statement of the spec does (`docs/spec/README.md`, Reasons).
   and move every edge around it.
 - A chart node's ring has the color of the edges. A ring in the border color
   was rejected, because it is too faint on the chart's muted canvas.
+- In the block menu and the value list, a hint is in a box of the muted
+  color. Gray text alone was rejected, because a hint then looked like a
+  heading.
+- A disabled block menu entry is at half opacity, as every disabled control
+  is. A disabled entry in gray text was rejected, because a hint is gray
+  too.
+- The widths of the block menu and the block editor are in rem, as their
+  text, fields, and padding are. A width in px was rejected, because a line
+  would break when a learner enlarges the browser's font size.
+- A field of the block editor has as much space inside its border as a row
+  of the value list. The space of the application's other inputs was
+  rejected. The space inside each field then outweighed the space between
+  the line's parts, and the line no longer read as one statement.
 
 ## Screens
 
