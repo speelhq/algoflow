@@ -483,10 +483,10 @@ that the learner aims at included.
 
 A chart node shows a mark when its block's editor is closed and would
 show a message (`editor.md`, Block editor, Diagnostics). The mark is a
-triangle with an exclamation mark, at the chart node's top right. On a
-diamond, it is right of the condition's first line, where a run marks a
-comparison (`run.md`, Path and marks, A comparison's mark). A loop over
-values shows it on its check (Shapes, Loops).
+triangle with an exclamation mark, at the top left of the chart node's
+shape. The top right was rejected, because a diamond's condition starts
+there, and the mark would read as part of the condition. A loop over
+values shows the mark on its check (Shapes, Loops).
 
 A click on the mark is a click on the chart node, so it opens the editor
 that shows the message (Selection and keys).
