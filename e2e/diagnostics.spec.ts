@@ -1,7 +1,7 @@
 // A chart node with a diagnostic shows a mark, and its block's editor shows the message below the
 // field to change (`chart.md`, Editing on the chart, Diagnostics; `editor.md`, Block editor,
 // Diagnostics).
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createDeclareFirstProgram, createStoredProgram, seedProgram, seedProgress } from "./seed";
 
@@ -14,6 +14,10 @@ test.beforeEach(async ({ page }) => {
 /** The chart node of a statement. */
 const chartNode = (page: Page, id: string) =>
   page.locator(`[data-block="${id}"][data-part="stmt"]`);
+
+/** Clicks a chart node's shape at its left edge, left of its text and below its mark. */
+const clickEdge = (node: Locator) =>
+  node.locator("[data-shape]").click({ position: { x: 4, y: 20 } });
 
 /** The marks on the chart, the open editor, its messages, and its fields. */
 const parts = (page: Page) => {
@@ -47,7 +51,7 @@ test("the editor shows the message below the field, wherever a click opens it, a
   await expect(page.getByText(NO_VALUE)).toHaveCount(0);
   const openers = {
     "the wrong value": () => node.getByText("total").click(),
-    "the block's edge": () => node.click({ position: { x: 4, y: 20 } }),
+    "the block's edge": () => clickEdge(node),
     "the mark": () => marks.click(),
   };
   for (const [name, open] of Object.entries(openers)) {
@@ -99,7 +103,7 @@ test("Run reports the field that the learner is still filling", async ({ page })
   await seedProgram(page, "fizzbuzz", createDeclareFirstProgram());
   await page.goto("/#/p/fizzbuzz");
   const { messages, fields } = parts(page);
-  await chartNode(page, "dgn-prnt-001").click({ position: { x: 4, y: 20 } });
+  await clickEdge(chartNode(page, "dgn-prnt-001"));
   await fields.fill("tot");
   await expect(messages).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+Enter");

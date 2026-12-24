@@ -247,19 +247,15 @@ function Breakpoint({ node }: { node: PlacedNode }) {
 }
 
 /**
- * The mark of a diagnostic: over the corner at the chart node's top right, or beside the first line
- * of a diamond's condition, in the marks' column (`chart.md`, Editing on the chart, Diagnostics).
+ * The mark of a diagnostic, over the top left of the chart node's shape (`chart.md`, Editing on the
+ * chart, Diagnostics).
  */
 function DiagnosticMark({ node }: { node: PlacedNode }) {
   const size = 22;
-  const center: Point =
-    node.shape === "diamond"
-      ? toMarkCenter(node, Math.min(...node.spans.map((span) => span.dy)))
-      : { x: node.x + node.w - 3, y: node.y + 1 };
   return (
     <TriangleAlertIcon
-      x={center.x - size / 2}
-      y={center.y - size / 2}
+      x={node.x + 3 - size / 2}
+      y={node.y + 1 - size / 2}
       size={size}
       className="fill-background stroke-destructive"
       data-testid="diagnostic-mark"
